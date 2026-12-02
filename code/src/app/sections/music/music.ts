@@ -57,7 +57,7 @@ export class Music implements AfterViewInit {
     { title: "Codin' in Cali",   src: '/audio/codin-in-cali.mp3',   cover: '/audio/codin-in-cali.jpg',  style: 'West Coast G-Funk' },
     { title: "SoCal Livin'",     src: '/audio/socal-livin.mp3',     cover: '/audio/socal-livin.webp',    style: 'West Coast G-Funk' },
     { title: 'Long Way Home',    src: '/audio/long-way-home.mp3',   cover: '/audio/long-way-home.jpg',  style: 'Midwest Hip Hop' },
-    { title: 'Just Like Me',     src: '/audio/just-like-me.mp3',    cover: '/audio/just-like-me.jpg',   style: 'Soulful Blues Rock', videoUrl: 'https://robbmorganmedia.blob.core.windows.net/media/just-like-me.mp4' },
+    { title: 'Just Like Me',     src: '/audio/just-like-me.mp3',    cover: '/audio/just-like-me.jpg',   style: 'Soulful Blues Rock' },
     { title: 'Sunshine Song',    src: '/audio/sunshine-song.mp3',   cover: '/audio/sunshine-song.jpg',  style: 'Acoustic Piano Pop', videoUrl: 'https://robbmorganmedia.blob.core.windows.net/media/sunshine-song.mp4' },
     { title: 'Sweetest Love',    src: '/audio/sweetest-love.mp3',   cover: '/audio/sweetest-love.jpg',  style: 'Contemporary Acoustic Pop' },
     { title: 'Whispers of Time', src: '/audio/whispers-of-time.mp3', cover: '/audio/whispers-of-time.jpg', style: 'Midwest Hip Hop', subtitle: 'Soundtrack' },
