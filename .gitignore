@@ -42,3 +42,10 @@ CLAUDE.md
 /opportunities
 # Local wave test copies (staged in artifacts/waves/, served from Azure Blob in prod)
 code/public/beach-wave-*.webp
+
+# Source videos are too big for GitHub (100 MB hard limit per file) and are
+# served from Azure Blob Storage anyway, so keep them out of git. Already-
+# tracked videos (Just Like Me.mov, mobile/rocket.mp4) are unaffected.
+artifacts/**/*.mov
+artifacts/**/*.mp4
+artifacts/**/*.m4v
