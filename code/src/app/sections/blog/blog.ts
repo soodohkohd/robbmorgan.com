@@ -24,6 +24,10 @@ interface Post {
   /** Hero image. Optional: the long-form essays don't carry one. */
   image?: string;
   imageAlt?: string;
+  /** Hero video, rendered in place of the image. Full HTTPS URL on Azure
+   *  Blob Storage (Safari needs Range support, which pm2 serve lacks).
+   *  `image` becomes its poster frame. */
+  video?: string;
   /** Pre-formatted HTML for the post body — paragraphs, lists, etc.
    *  Rendered via [innerHTML] in the template. Omitted when the post
    *  uses `parts` instead. */
@@ -46,6 +50,29 @@ export class Blog implements AfterViewInit {
    *  once stuck, so re-reading drifts the value upward on each call. */
   private headTop = 0;
   readonly posts: readonly Post[] = [
+    {
+      slug: 'passion',
+      label: 'Passion',
+      title: 'Passion.',
+      date: 'December 2, 2026',
+      video: 'https://robbmorganmedia.blob.core.windows.net/media/sunshine-song.mp4',
+      image: '/posts/passion.webp',
+      imageAlt: 'Sunshine Song, a music video Robb wrote about being a dad',
+      bodyHtml: `
+        <p>The video attached to this post is a song I wrote.</p>
+        <p>It&rsquo;s about being a dad. It isn&rsquo;t polished, and it won&rsquo;t top any charts. It&rsquo;s honest, though, and it says something I don&rsquo;t always know how to say out loud.</p>
+        <p>Being a father is the thing I care about most. Nothing else is close.</p>
+        <p>That made me think about where passion belongs, and I keep landing in the same place. It belongs everywhere.</p>
+        <p>We tend to split our lives in two. There&rsquo;s the personal side, where we&rsquo;re allowed to care deeply. Then there&rsquo;s the professional side, where we&rsquo;re supposed to be measured and efficient, and a little detached. Passion is for weekends. Work is for work.</p>
+        <p>I don&rsquo;t buy it.</p>
+        <p>I didn&rsquo;t get into technology because it looked like a safe career. I got into it because building things lights me up. Turning a blank screen into something that works. Chasing down a bug at midnight because I can&rsquo;t stand not knowing why. Seeing someone use a thing I made and not have to think about it. I still feel that, years in.</p>
+        <p>It&rsquo;s the same feeling I get writing a song for my kids. Different medium. Same source.</p>
+        <p>And you can tell when it&rsquo;s missing. You can see it in code written only to close a ticket, in a meeting run only to fill a calendar, and in a product that technically works and that nobody loves. The work gets done, but it&rsquo;s empty, and people notice even when they can&rsquo;t say what&rsquo;s wrong.</p>
+        <p>Passion doesn&rsquo;t mean loving every minute. Some days are a grind. It means caring how it turns out. It means doing the work in a way you&rsquo;d be proud to put your name on.</p>
+        <p>That&rsquo;s what I want my kids to see in me. I don&rsquo;t need them to see the job title. I want them to see a person who shows up fully, at home and at work, because he cares.</p>
+        <p>So here&rsquo;s my question for you. Where does your passion show up? And where have you been holding it back?</p>
+      `,
+    },
     {
       slug: 'the-wait',
       label: 'The Wait',

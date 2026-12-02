@@ -28,7 +28,17 @@
     <h2 class="post-title">{{ selectedPost().title }}</h2>
     <p class="post-date">{{ selectedPost().date }}</p>
 
-    @if (selectedPost().image) {
+    @if (selectedPost().video; as video) {
+      <video
+        class="post-image post-video"
+        [src]="video"
+        [poster]="selectedPost().image"
+        [attr.aria-label]="selectedPost().imageAlt"
+        controls
+        playsinline
+        preload="metadata"
+      ></video>
+    } @else if (selectedPost().image) {
       <img
         class="post-image"
         [src]="selectedPost().image"

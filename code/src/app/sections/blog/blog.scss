@@ -76,6 +76,12 @@
     0 10px 24px rgba(38, 24, 18, 0.14);
 }
 
+/* Reserve the 16:9 box before metadata loads so the prose doesn't jump. */
+.post-video {
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
 /* ---------- part strip, for a post split into parts ---------- */
 /* An underline tab strip rather than another row of brass pills: the row
    above it already uses pills to pick the post, and two identical pill rows
