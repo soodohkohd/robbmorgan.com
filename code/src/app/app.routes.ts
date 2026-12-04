@@ -54,7 +54,7 @@ export const routes: Routes = [
     path: 'music',
     loadComponent: () => import('./sections/music/music').then(m => m.Music),
     title: 'Music — Robb Morgan',
-    data: { description: 'A small catalogue of original songs by Robb Morgan — lyrics paired with AI-generated vocals, produced with Suno.ai.' },
+    data: { description: 'A small catalogue of original songs by Robb Morgan. The lyrics are his, the music made with AI using Suno.' },
   },
   {
     path: 'contact',

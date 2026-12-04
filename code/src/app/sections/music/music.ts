@@ -47,11 +47,11 @@ export class Music implements AfterViewInit {
   }
 
   readonly ledeHtml =
-    'A small catalogue of original songs — my lyrics mixed with AI-generated ' +
-    'vocals, produced with ' +
+    'A small catalogue of original songs. The lyrics are mine. The music was ' +
+    'made with AI using ' +
     '<a href="https://suno.com/@morganizedchaos" ' +
-    'target="_blank" rel="noopener noreferrer">Suno</a>. ' +
-    'Press play and have a listen.';
+    'target="_blank" rel="noopener noreferrer">Suno</a>, ' +
+    'and so were some of the voices. Press play and have a listen.';
 
   readonly tracks: readonly Track[] = [
     { title: "Codin' in Cali",   src: '/audio/codin-in-cali.mp3',   cover: '/audio/codin-in-cali.jpg',  style: 'West Coast G-Funk' },
