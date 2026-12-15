@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AmbientAudioService } from '../ambient-audio.service';
 import { Analytics } from '../analytics.service';
 import { DeskStateService } from './desk-state.service';
+import { HolidayLights } from './holiday-lights/holiday-lights';
 
 type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -35,7 +36,7 @@ interface CapturePoint { x: number; y: number; }
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink],
+  imports: [RouterLink, HolidayLights],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })
