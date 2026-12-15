@@ -52,6 +52,14 @@
       aria-hidden="true"
     />
 
+    <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
+         artifacts/make-night-stars.py). Sits right above the scene images so
+         the palm-breeze copies, birds, monitor etc. all paint over it. Only
+         once the night scene has settled (not mid-crossfade). -->
+    @if (activeTime() === 'night' && sceneSettled()) {
+      <app-night-stars aria-hidden="true" />
+    }
+
     <!-- Palm breeze: one copy of the scene per palm crown, each
          clipped to its captured polygon (fronds only — trunks
          excluded) and gently rocked by a CSS transform so the crowns

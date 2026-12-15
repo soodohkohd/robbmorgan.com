@@ -5,6 +5,7 @@ import { AmbientAudioService } from '../ambient-audio.service';
 import { Analytics } from '../analytics.service';
 import { DeskStateService } from './desk-state.service';
 import { HolidayLights } from './holiday-lights/holiday-lights';
+import { NightStars } from './night-stars/night-stars';
 
 type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -36,7 +37,7 @@ interface CapturePoint { x: number; y: number; }
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights],
+  imports: [RouterLink, HolidayLights, NightStars],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })
