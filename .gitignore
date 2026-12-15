@@ -49,3 +49,7 @@ code/public/beach-wave-*.webp
 artifacts/**/*.mov
 artifacts/**/*.mp4
 artifacts/**/*.m4v
+
+# Interactive traffic report (traffic-report.py) — contains analytics data
+/traffic-report.html
+/traffic-exclude.json
