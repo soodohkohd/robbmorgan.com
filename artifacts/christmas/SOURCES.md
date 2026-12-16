@@ -8,7 +8,6 @@ under 17 U.S.C. § 105. Each Internet Archive item is marked Public Domain Mark 
 | --- | --- | --- |
 | jesu-joy-of-mans-desiring.mp3 | US Navy Band | https://archive.org/details/HolidayWishes |
 | those-glorious-songs-of-olde.mp3 | US Navy Band | https://archive.org/details/HolidayWishes |
-| go-tell-it-on-the-mountain.mp3 | US Navy Band | https://archive.org/details/HappyHolidays_495 |
 | we-wish-you-a-merry-christmas.mp3 | US Navy Band | https://archive.org/details/HappyHolidays_495 |
 | away-in-a-manger.mp3 | US Marine Band | https://archive.org/details/Holiday_Music_Selections-10648 |
 | parade-of-the-wooden-soldiers.mp3 | US Marine Band | https://archive.org/details/ParadeOfTheWoodenSoldiers_513 |

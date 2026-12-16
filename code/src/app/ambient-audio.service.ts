@@ -15,7 +15,6 @@ const JSB_TRACKS: readonly string[] = [
 const CHRISTMAS_TRACKS: readonly string[] = [
   '/audio/christmas/deck-the-halls.mp3',
   '/audio/christmas/away-in-a-manger.mp3',
-  '/audio/christmas/go-tell-it-on-the-mountain.mp3',
   '/audio/christmas/we-wish-you-a-merry-christmas.mp3',
   '/audio/christmas/parade-of-the-wooden-soldiers.mp3',
   '/audio/christmas/jesu-joy-of-mans-desiring.mp3',
