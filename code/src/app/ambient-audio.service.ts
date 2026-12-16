@@ -13,12 +13,15 @@ const JSB_TRACKS: readonly string[] = [
  *  public/audio/christmas/; originals + provenance in artifacts/christmas/
  *  (US military band recordings, public domain as US government works). */
 const CHRISTMAS_TRACKS: readonly string[] = [
-  '/audio/christmas/deck-the-halls.mp3',
-  '/audio/christmas/away-in-a-manger.mp3',
-  '/audio/christmas/we-wish-you-a-merry-christmas.mp3',
-  '/audio/christmas/parade-of-the-wooden-soldiers.mp3',
-  '/audio/christmas/jesu-joy-of-mans-desiring.mp3',
-  '/audio/christmas/those-glorious-songs-of-olde.mp3',
+  '/audio/christmas/hark-the-herald-angels-sing.mp3',
+  '/audio/christmas/o-christmas-tree.mp3',
+  '/audio/christmas/we-three-kings.mp3',
+  '/audio/christmas/carol-of-the-bells.mp3',
+  '/audio/christmas/carol-of-the-bells-ukrainian.mp3',
+  '/audio/christmas/o-holy-night.mp3',
+  '/audio/christmas/o-holy-night-starlifter.mp3',
+  '/audio/christmas/jingle-bells.mp3',
+  '/audio/christmas/waltz-of-the-flowers.mp3',
 ];
 
 /**

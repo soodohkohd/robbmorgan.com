@@ -60,6 +60,14 @@
       <app-night-stars aria-hidden="true" />
     }
 
+    <!-- SEASONAL (tag: palm-lights): thin strand wrapped up the three tall
+         palm trunks, night scene only. Mounted BELOW the palm-breeze layers
+         so the swaying crowns paint over the top of each strand (trunks are
+         static; only crowns sway). Crown bulbs live inside the sway layers. -->
+    @if (activeTime() === 'night' && sceneSettled()) {
+      <app-palm-trunk-lights />
+    }
+
     <!-- Palm breeze: one copy of the scene per palm crown, each
          clipped to its captured polygon (fronds only — trunks
          excluded) and gently rocked by a CSS transform so the crowns
@@ -119,14 +127,26 @@
         </mask>
       </defs>
     </svg>
+    <!-- SEASONAL (tag: palm-lights): white lights in the 3 tall palm crowns,
+         night scene only. Rendered INSIDE each sway layer so the bulbs rock
+         with the fronds and are clipped by the crown mask. On/off/auto in
+         app/seasonal.ts; positions from artifacts/make-palm-lights.py. -->
     <div class="palm-breeze-layer palm-breeze-1"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
+      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="1" /> }
+    </div>
     <div class="palm-breeze-layer palm-breeze-2"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
+      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="2" /> }
+    </div>
     <div class="palm-breeze-layer palm-breeze-3a"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
+      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="3a" /> }
+    </div>
     <div class="palm-breeze-layer palm-breeze-3b"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
+      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="3b" /> }
+    </div>
     <div class="palm-breeze-layer palm-breeze-4"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-5"

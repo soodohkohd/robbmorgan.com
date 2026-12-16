@@ -32,6 +32,12 @@ export const SEASONAL = {
     from: [12, 1],
     to: [1, 6],
   },
+  'palm-lights': {
+    label: 'Warm-white lights spiral-wrapped up the 3 tall palm trunks, night scene only (landing/palm-lights)',
+    mode: 'auto',
+    from: [12, 1],
+    to: [1, 6],
+  },
   'christmas-music': {
     label: 'Radio plays classic Christmas music instead of the JSB ambient tracks (ambient-audio.service)',
     mode: 'auto',
