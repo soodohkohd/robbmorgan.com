@@ -14,18 +14,32 @@
   <ul class="certs">
     @for (cert of certs; track cert.url) {
       <li class="cert">
-        <p class="cert-school">{{ cert.school }}</p>
-        <h2 class="cert-title">{{ cert.title }}</h2>
-        <p class="cert-meta">Issued {{ cert.issued }}</p>
+        <!-- The certificate as issued (captured from the verify link),
+             hung in a walnut frame: moulding > gold liner > mat > glass. -->
         <a
-          class="cert-verify"
+          class="frame"
           [href]="cert.url"
           target="_blank"
           rel="noopener noreferrer"
+          [attr.aria-label]="'Verify ' + cert.title + ' certificate (opens in a new tab)'"
         >
-          Verify certificate
-          <span class="cert-verify-arrow" aria-hidden="true">↗</span>
+          <span class="mat">
+            <img
+              class="cert-image"
+              [src]="cert.image"
+              [alt]="cert.school + ' certificate: ' + cert.title + ', issued to Robb Morgan, ' + cert.issued"
+              [attr.width]="cert.width"
+              [attr.height]="cert.height"
+              loading="lazy"
+              decoding="async"
+            />
+          </span>
         </a>
+
+        <div class="plaque">
+          <h2 class="cert-title">{{ cert.title }}</h2>
+          <p class="cert-meta">{{ cert.school }} · {{ cert.issued }}</p>
+        </div>
       </li>
     }
   </ul>

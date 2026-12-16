@@ -8,6 +8,9 @@ interface Novel {
   title: string;
   cover: string;
   coverAlt: string;
+  /** Optional back cover, shown below the front cover. */
+  backCover?: string;
+  backCoverAlt?: string;
   /** Paragraphs of the description. Each may contain inline HTML
    *  (currently just <em> for italicized titles). */
   description: readonly string[];
@@ -47,6 +50,8 @@ export class Novels implements AfterViewInit {
       title: 'Whispers of Time',
       cover: '/book-covers/whispers-of-time.webp',
       coverAlt: 'Whispers of Time — book cover',
+      backCover: '/book-covers/whispers-of-time-back.webp',
+      backCoverAlt: 'Whispers of Time — back cover, with the author bio and the story synopsis',
       description: [
         'Raymond Harris has everything he never wanted.',
         'A house in upstate New York. A wife who stopped being his partner years ago. A career that once electrified him, reduced to routine. And a daughter — June — whose love is the only thing that still feels real.',

@@ -39,13 +39,24 @@
   <!-- Selected novel below -->
   <ul class="novels">
     <li class="novel">
-      <img
-        class="novel-cover"
-        [src]="selectedNovel().cover"
-        [alt]="selectedNovel().coverAlt"
-        loading="lazy"
-        decoding="async"
-      />
+      <div class="novel-covers">
+        <img
+          class="novel-cover"
+          [src]="selectedNovel().cover"
+          [alt]="selectedNovel().coverAlt"
+          loading="lazy"
+          decoding="async"
+        />
+        @if (selectedNovel().backCover; as back) {
+          <img
+            class="novel-cover is-back"
+            [src]="back"
+            [alt]="selectedNovel().backCoverAlt ?? ''"
+            loading="lazy"
+            decoding="async"
+          />
+        }
+      </div>
       <div class="novel-body">
         <h2 class="novel-title">{{ selectedNovel().title }}</h2>
         <div class="novel-desc">

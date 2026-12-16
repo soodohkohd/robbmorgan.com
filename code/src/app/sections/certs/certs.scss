@@ -4,73 +4,150 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: clamp(2.5rem, 6vw, 4rem);
 }
 
 .cert {
-  padding: clamp(1.1rem, 2.5vw, 1.5rem) clamp(1.1rem, 2.5vw, 1.75rem);
-  background: var(--parchment-card);
-  border: 1px solid rgba(58, 42, 31, 0.18);
-  border-radius: 10px;
-}
-
-.cert-school {
-  margin: 0 0 0.35rem;
-  font-family: var(--sans);
-  font-size: 0.74rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--brass);
-}
-
-.cert-title {
-  margin: 0 0 0.5rem;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: clamp(1.2rem, 1.8vw + 0.5rem, 1.55rem);
-  color: var(--walnut-deep);
-  line-height: 1.2;
-}
-
-.cert-meta {
-  margin: 0 0 1rem;
-  font-family: var(--sans);
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-}
-
-.cert-verify {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.55rem 1rem;
-  background: var(--brass);
-  color: var(--walnut-deep);
-  font-family: var(--sans);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(38, 24, 18, 0.18);
+  /* Frames hang a touch narrower than the content column, like art on a wall. */
+  max-width: 760px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ---------- Frame ----------
+   The certificate is the one the school issued (captured from its verify
+   link), so the logos and signatures are theirs. The frame is ours:
+   walnut moulding (wood-grain gradients + bevel shadows) > thin gold
+   liner > cream mat > glass sheen. */
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: clamp(12px, 2.6vw, 24px);
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 230, 190, 0.035) 0 2px,
+      transparent 2px 6px,
+      rgba(0, 0, 0, 0.05) 6px 7px,
+      transparent 7px 13px
+    ),
+    linear-gradient(
+      135deg,
+      #5b3a22 0%,
+      #3a2315 30%,
+      #4d301c 55%,
+      #2f1c10 80%,
+      #452a18 100%
+    );
+  box-shadow:
+    /* outer edge + bevel: light on the top/left, dark on the bottom/right */
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 2px 2px 0 rgba(255, 214, 160, 0.22),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    /* hung on the wall */
+    0 22px 40px -8px rgba(38, 24, 18, 0.45),
+    0 6px 12px rgba(38, 24, 18, 0.25);
   transition:
-    background var(--dur-quick) var(--ease-soft),
-    transform var(--dur-quick) var(--ease-soft),
-    box-shadow var(--dur-quick) var(--ease-soft);
+    transform var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
+
+  /* Glass: a soft diagonal sheen across the mat + certificate. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: clamp(12px, 2.6vw, 24px);
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.2) 0%,
+      rgba(255, 255, 255, 0.04) 28%,
+      transparent 45%,
+      transparent 70%,
+      rgba(255, 255, 255, 0.07) 82%,
+      transparent 95%
+    );
+  }
 
   &:hover, &:focus-visible {
-    background: var(--brass-soft);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(38, 24, 18, 0.22);
+    transform: translateY(-2px);
     outline: none;
-    .cert-verify-arrow { transform: translate(2px, -2px); }
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+      inset 2px 2px 0 rgba(255, 214, 160, 0.22),
+      inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+      inset 0 0 18px rgba(0, 0, 0, 0.35),
+      0 28px 48px -8px rgba(38, 24, 18, 0.5),
+      0 8px 16px rgba(38, 24, 18, 0.28);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 4px;
   }
 }
 
-.cert-verify-arrow {
-  font-size: 0.95rem;
+/* Gold liner (the thin inset line) + cream mat with a recessed edge. */
+.mat {
+  display: block;
+  padding: clamp(14px, 3.6vw, 36px);
+  background: #f7f2e6;
+  box-shadow:
+    inset 0 0 0 2px #b8924a,
+    inset 0 0 0 3px rgba(80, 55, 20, 0.5),
+    inset 2px 3px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* The bevelled window cut in the mat: a bright cut edge, then the paper. */
+.cert-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow:
+    0 0 0 3px #fffdf7,
+    0 0 0 4px rgba(120, 98, 64, 0.35),
+    1px 2px 5px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------- Brass plaque ---------- */
+.plaque {
+  margin-top: 1.4rem;
+  padding: 0.6rem 1.4rem 0.65rem;
+  text-align: center;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #e2c27c 0%, #c49d4f 45%, #a98236 55%, #d6b468 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 210, 0.7),
+    inset 0 -1px 0 rgba(90, 60, 15, 0.5),
+    0 2px 5px rgba(38, 24, 18, 0.3);
+}
+
+.cert-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
   font-weight: 600;
-  transition: transform var(--dur-quick) var(--ease-soft);
+  font-size: clamp(1rem, 1.2vw + 0.6rem, 1.25rem);
+  line-height: 1.25;
+  color: #3a2410;
+  /* engraved */
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.55);
+}
+
+.cert-meta {
+  margin: 0.2rem 0 0;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #4a3216;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame:hover, .frame:focus-visible { transform: none; }
 }
