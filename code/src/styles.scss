@@ -649,6 +649,35 @@ button {
 }
 
 /* ============================================================
+   LANDING — radio hint (first visit per session)
+   Kept here rather than landing.scss, which is already over its
+   per-component style budget. The component sets .hint on the
+   sound hotspot (and .is-hint on .radio-face-glow) for 4.8s once
+   per session: 3 x 1.6s pulses of the normal hover look (fill,
+   outline glow, "ON" label) so visitors notice the radio plays.
+   `app-landing` prefix outranks the component's encapsulated rules.
+   ============================================================ */
+@keyframes radio-hint-pulse {
+  0%, 100% { opacity: 0; }
+  45%, 60% { opacity: 1; }
+}
+@keyframes radio-hint-fill {
+  0%, 100% { background: transparent; }
+  45%, 60% { background: rgba(255, 255, 255, 0.25); }
+}
+app-landing .hotspot[data-spot="sound"].hint {
+  animation: radio-hint-fill 1.6s ease-in-out 3;
+}
+app-landing .hotspot[data-spot="sound"].hint + .hotspot-outline,
+app-landing .hotspot[data-spot="sound"].hint .hotspot-label,
+app-landing .radio-face-glow.is-hint {
+  animation: radio-hint-pulse 1.6s ease-in-out 3;
+}
+app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
+  transform: translate(-50%, -50%);
+}
+
+/* ============================================================
    COFFEE STEAM (ambient motion above the mug on the landing scene)
    Five wisps cycle through three keyframe variants with offset
    durations + delays — no two wisps ever follow the same path so

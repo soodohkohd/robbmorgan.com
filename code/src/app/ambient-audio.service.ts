@@ -1,4 +1,27 @@
 import { Injectable, signal } from '@angular/core';
+import { seasonalActive } from './seasonal';
+
+const JSB_TRACKS: readonly string[] = [
+  '/audio/JSB.mp3',
+  '/audio/JSB2.mp3',
+  '/audio/JSP3.mp3',
+  '/audio/JSP4.mp3',
+  '/audio/JSB5.mp3',
+];
+
+/** Seasonal radio playlist (tag `christmas-music`). Files live in
+ *  public/audio/christmas/; originals + provenance in artifacts/christmas/
+ *  (US military band recordings, public domain as US government works). */
+const CHRISTMAS_TRACKS: readonly string[] = [
+  '/audio/christmas/joy-to-the-world.mp3',
+  '/audio/christmas/deck-the-halls.mp3',
+  '/audio/christmas/away-in-a-manger.mp3',
+  '/audio/christmas/go-tell-it-on-the-mountain.mp3',
+  '/audio/christmas/we-wish-you-a-merry-christmas.mp3',
+  '/audio/christmas/parade-of-the-wooden-soldiers.mp3',
+  '/audio/christmas/jesu-joy-of-mans-desiring.mp3',
+  '/audio/christmas/those-glorious-songs-of-olde.mp3',
+];
 
 /**
  * Singleton ambient-music player. Outlives route navigation (it's
@@ -23,14 +46,18 @@ import { Injectable, signal } from '@angular/core';
 @Injectable({ providedIn: 'root' })
 export class AmbientAudioService {
   private readonly storageKey = 'rm-ambient-audio-playing';
-  private readonly orderKey = 'rm-ambient-audio-order';
-  private readonly tracks: readonly string[] = [
-    '/audio/JSB.mp3',
-    '/audio/JSB2.mp3',
-    '/audio/JSP3.mp3',
-    '/audio/JSP4.mp3',
-    '/audio/JSB5.mp3',
-  ];
+  /** Seasonal playlist swap — see seasonal.ts tag `christmas-music`.
+   *  Decided once per service construction (i.e. per page load). */
+  private readonly christmas =
+    seasonalActive('christmas-music') && CHRISTMAS_TRACKS.length > 0;
+  /** Separate order key per playlist so a stored JSB shuffle is never
+   *  mistaken for a Christmas one (or vice versa) across the season edge. */
+  private readonly orderKey = this.christmas
+    ? 'rm-ambient-audio-order-christmas'
+    : 'rm-ambient-audio-order';
+  private readonly tracks: readonly string[] = this.christmas
+    ? CHRISTMAS_TRACKS
+    : JSB_TRACKS;
 
   /** Shuffled play order for this session — indices into `tracks`.
    *  Built once per session (persisted to sessionStorage). */

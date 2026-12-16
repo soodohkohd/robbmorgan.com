@@ -32,6 +32,12 @@ export const SEASONAL = {
     from: [12, 1],
     to: [1, 6],
   },
+  'christmas-music': {
+    label: 'Radio plays classic Christmas music instead of the JSB ambient tracks (ambient-audio.service)',
+    mode: 'auto',
+    from: [12, 1],
+    to: [12, 26],
+  },
 } as const satisfies Record<string, SeasonalDecoration>;
 
 export type SeasonalTag = keyof typeof SEASONAL;

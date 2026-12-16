@@ -118,7 +118,36 @@ export class Landing {
   slotBSrc = signal<string>('');
   activeSlot = signal<'a' | 'b'>('a');
 
+  /** First-visit "you can play music" hint on the radio: the sound
+   *  hotspot + dial glow pulse a few times. Once per session; skipped
+   *  if music is already on; cancelled by clicking the radio. Styles
+   *  live in styles.scss under "LANDING — radio hint". */
+  radioHint = signal(false);
+  private readonly radioHintKey = 'rm-radio-hint-shown';
+  private radioHintTimers: number[] = [];
+
+  private scheduleRadioHint(): void {
+    if (typeof window === 'undefined') return;
+    if (sessionStorage.getItem(this.radioHintKey)) return;
+    let scheduled = false;
+    effect(() => {
+      // Wait for the desk image (and the veil fade) before pulsing.
+      if (scheduled || !this.sceneReady()) return;
+      scheduled = true;
+      this.radioHintTimers.push(window.setTimeout(() => {
+        if (this.audioPlaying()) return;
+        sessionStorage.setItem(this.radioHintKey, '1');
+        this.radioHint.set(true);
+        // 3 pulses x 1.6s, matching the CSS animation.
+        this.radioHintTimers.push(window.setTimeout(() => this.radioHint.set(false), 4800));
+      }, 1200));
+    });
+    this.destroyRef.onDestroy(() => this.radioHintTimers.forEach(clearTimeout));
+  }
+
   constructor() {
+    this.scheduleRadioHint();
+
     // Seed slot A with the initial scene; slot B gets a 1x1 blank
     // until it picks up its first real src on the first swap.
     this.slotASrc.set(this.sceneSrc());
@@ -418,6 +447,7 @@ export class Landing {
   /** Toggle ambient playback via the root-scoped service so the
    *  state persists across route navigation and tab refresh. */
   toggleSound(): void {
+    this.radioHint.set(false);
     this.ambient.toggle();
     this.analytics.track('sound_toggle', { playing: this.ambient.playing() });
   }
