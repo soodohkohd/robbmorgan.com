@@ -6,7 +6,6 @@ under 17 U.S.C. § 105. Each Internet Archive item is marked Public Domain Mark 
 
 | File | Performer | Internet Archive item |
 | --- | --- | --- |
-| joy-to-the-world.mp3 | US Navy Band | https://archive.org/details/HolidayWishes |
 | jesu-joy-of-mans-desiring.mp3 | US Navy Band | https://archive.org/details/HolidayWishes |
 | those-glorious-songs-of-olde.mp3 | US Navy Band | https://archive.org/details/HolidayWishes |
 | go-tell-it-on-the-mountain.mp3 | US Navy Band | https://archive.org/details/HappyHolidays_495 |

@@ -13,7 +13,6 @@ const JSB_TRACKS: readonly string[] = [
  *  public/audio/christmas/; originals + provenance in artifacts/christmas/
  *  (US military band recordings, public domain as US government works). */
 const CHRISTMAS_TRACKS: readonly string[] = [
-  '/audio/christmas/joy-to-the-world.mp3',
   '/audio/christmas/deck-the-halls.mp3',
   '/audio/christmas/away-in-a-manger.mp3',
   '/audio/christmas/go-tell-it-on-the-mountain.mp3',
