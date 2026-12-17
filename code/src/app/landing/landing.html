@@ -127,26 +127,14 @@
         </mask>
       </defs>
     </svg>
-    <!-- SEASONAL (tag: palm-lights): white lights in the 3 tall palm crowns,
-         night scene only. Rendered INSIDE each sway layer so the bulbs rock
-         with the fronds and are clipped by the crown mask. On/off/auto in
-         app/seasonal.ts; positions from artifacts/make-palm-lights.py. -->
     <div class="palm-breeze-layer palm-breeze-1"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
-      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="1" /> }
-    </div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-2"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
-      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="2" /> }
-    </div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-3a"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
-      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="3a" /> }
-    </div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-3b"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true">
-      @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights crown="3b" /> }
-    </div>
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-4"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-5"
@@ -158,13 +146,29 @@
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
 
     <!-- Distant airplane + contrail crossing the high sky, left -> right.
-         Mounted ABOVE the palm-breeze layers: a per-time frond mask hides it
-         behind real fronds only (it shows through the sky gaps), its clip
+         Mounted ABOVE the palm-breeze layers and UNDER the frond covers below
+         (so it hides behind real fronds only and shows in sky gaps), its clip
          hides it behind the window frames and monitor, and a second blurred
          copy is seen faintly through the sheer curtain on the far left. -->
     <app-sky-plane route="east" [time]="activeTime()" />
     <!-- A second, further-off jet: right -> left, higher, smaller, fainter. -->
     <app-sky-plane route="west" [time]="activeTime()" />
+    <!-- Fronds-only copies of the 4 tall crowns, painted back OVER the planes:
+         same box + sway as the .palm-breeze-* layer below (classes shared, so
+         the animations run in lock-step), masked to real fronds by
+         sky-plane/fronds-<time>.png (artifacts/make-palm-frond-covers.py). The
+         jet hides behind the leaves and shows through every sky gap.
+         SEASONAL (tag: palm-lights): white lights in the 3 tall palm crowns,
+         night scene only, live in these covers so the bulbs rock with the
+         fronds and stay on top. On/off/auto in app/seasonal.ts; positions
+         from artifacts/make-palm-lights.py. -->
+    @for (c of ['1', '2', '3a', '3b']; track c) {
+      <div [class]="'palm-breeze-layer palm-frond-cover palm-breeze-' + c"
+           [style.background-image]="'url(' + sceneSrc() + ')'"
+           [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" aria-hidden="true">
+        @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights [crown]="c" /> }
+      </div>
+    }
 
     <!-- Beach surf: a pre-rendered LOOPING WARP — the surf/foam dragged up
          the sand by an inverse-distance-weighted (Shepard) warp that can't

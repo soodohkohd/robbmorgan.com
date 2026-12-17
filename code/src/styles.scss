@@ -1996,3 +1996,48 @@ app-landing .scene.scene-swapping .mullion-patch {
   opacity: 0;
   transition: none;
 }
+
+/* ============================================================
+   LANDING — palm frond covers (sky plane occlusion)
+   Offloaded from landing.scss (over its per-component style budget).
+   Fronds-only copies of the 4 tall crowns, mounted ABOVE <app-sky-plane>.
+   Each shares its .palm-breeze-* class (box, background offset, sway
+   animation + timing) and adds a second mask layer: the per-time frond
+   PNG from artifacts/make-palm-frond-covers.py (fronds opaque, sky clear
+   inside the flight band, opaque below it, clear on the mullion),
+   positioned like the background. Intersected with the crown mask.
+   ============================================================ */
+/* .scene in the selector outranks the scoped .palm-breeze-N { mask: ... }
+   shorthand, which would otherwise reset size/repeat/composite. */
+app-landing .scene .palm-frond-cover {
+  -webkit-mask-size: auto, 100cqw auto;
+  mask-size: auto, 100cqw auto;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+app-landing .palm-frond-cover.palm-breeze-1 {
+  -webkit-mask-image: url(#palm1-mask), var(--frond-mask);
+  mask-image: url(#palm1-mask), var(--frond-mask);
+  -webkit-mask-position: 0 0, -62.5cqw -0.06cqw;
+  mask-position: 0 0, -62.5cqw -0.06cqw;
+}
+app-landing .palm-frond-cover.palm-breeze-2 {
+  -webkit-mask-image: url(#palm2-mask), var(--frond-mask);
+  mask-image: url(#palm2-mask), var(--frond-mask);
+  -webkit-mask-position: 0 0, -72.3cqw -0.79cqw;
+  mask-position: 0 0, -72.3cqw -0.79cqw;
+}
+app-landing .palm-frond-cover.palm-breeze-3a {
+  -webkit-mask-image: url(#palm3a-mask), var(--frond-mask);
+  mask-image: url(#palm3a-mask), var(--frond-mask);
+  -webkit-mask-position: 0 0, -79.2cqw -5.86cqw;
+  mask-position: 0 0, -79.2cqw -5.86cqw;
+}
+app-landing .palm-frond-cover.palm-breeze-3b {
+  -webkit-mask-image: url(#palm3b-mask), var(--frond-mask);
+  mask-image: url(#palm3b-mask), var(--frond-mask);
+  -webkit-mask-position: 0 0, -85.5cqw -5.35cqw;
+  mask-position: 0 0, -85.5cqw -5.35cqw;
+}

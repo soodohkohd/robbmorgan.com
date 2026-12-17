@@ -12,8 +12,9 @@ import {
  * trailing a contrail that thins out and fades behind it.
  *
  * Layering: landing.html mounts this AFTER (above) the .palm-breeze-* layers;
- * a per-time frond mask (public/sky-plane/, from make-sky-plane-masks.py)
- * hides it behind real fronds only, so it still shows through sky gaps. The
+ * fronds-only copies of the swaying crowns (.palm-frond-cover, masks from
+ * artifacts/make-palm-frond-covers.py) are painted back over it, so it hides
+ * behind real fronds only and still shows through every sky gap. The
  * static occluders (sheer curtain on the left, the two dark window frames,
  * the monitor top) are cut out by the #sky-plane-mask clipPath below, in
  * objectBoundingBox units of the full scene (1670 x 941 scene px).
@@ -59,7 +60,7 @@ interface Route {
 
 /* One plane at a time, alternating:
      page load -> 9-12 s -> EAST (big, L->R, 2 min)
-     EAST ends -> 23-33 s -> WEST (small, R->L, higher, 3m40s)
+     EAST ends -> 23-33 s -> WEST (small, R->L, higher, 5 min)
      WEST ends -> 1.5-2.5 min -> EAST ... */
 const ROUTES: Record<string, Route> = {
   east: {
@@ -68,7 +69,7 @@ const ROUTES: Record<string, Route> = {
     top: '3.6%', plane: '1cqw', len: '26cqw', trailH: '0.55cqw', fade: 1,
   },
   west: {
-    dir: 'rtl', ms: 220_000,
+    dir: 'rtl', ms: 300_000,
     then: { route: 'east', after: [90_000, 150_000] },
     top: '1.8%', plane: '0.7cqw', len: '19cqw', trailH: '0.4cqw', fade: 0.7,
   },
@@ -169,25 +170,13 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
        so the crisp trail neither shows over the fabric nor leaves a gap). */
     .is-clear {
       clip-path: url(#sky-plane-mask);
-      /* Two mask layers, intersected: the curtain-edge fade, and the palm
-         mask (sky = opaque, fronds = clear, grown a few px to cover the
-         crowns' sway) from artifacts/make-sky-plane-masks.py. The plane
-         flies ABOVE the palm-breeze layers, so this is what hides it behind
-         real fronds while letting it show through the sky gaps. The mask
-         PNG covers only the flight band (scene y 0-140 = 14.878%). */
-      --palm-mask: url(/sky-plane/mask-afternoon.png);
-      -webkit-mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%), var(--palm-mask);
-      mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%), var(--palm-mask);
-      -webkit-mask-size: 100% 100%, 100% 14.878%;
-      mask-size: 100% 100%, 100% 14.878%;
-      -webkit-mask-repeat: no-repeat;
-      mask-repeat: no-repeat;
-      -webkit-mask-composite: source-in;
-      mask-composite: intersect;
+      /* The palm fronds are NOT masked here: the plane flies above the
+         palm-breeze layers, and fronds-only copies of the swaying crowns
+         (.palm-frond-cover, landing.html) are painted back on top of it, so
+         it hides behind real fronds and shows in every sky gap. */
+      -webkit-mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%);
+      mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%);
     }
-    .is-clear[data-time='morning'] { --palm-mask: url(/sky-plane/mask-morning.png); }
-    .is-clear[data-time='evening'] { --palm-mask: url(/sky-plane/mask-evening.png); }
-    .is-clear[data-time='night']   { --palm-mask: url(/sky-plane/mask-night.png); }
     /* Behind the sheer curtain: same high band, far left only, fading out
        across the same edge. */
     .is-curtain {
