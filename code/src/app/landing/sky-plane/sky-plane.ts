@@ -36,7 +36,7 @@ import {
 
 const FLIGHT_MS = 120_000;                      // one crossing
 const FIRST_DELAY_MS: [number, number] = [23_000, 36_000];
-const FLIGHT_GAP_MS: [number, number] = [13 * 60_000, 19 * 60_000];
+const FLIGHT_GAP_MS: [number, number] = [2 * 60_000, 5 * 60_000];
 
 let flightStartedAt = 0;   // wall-clock ms of the current flight, 0 = none
 let nextFlightAt = 0;      // wall-clock ms of the next scheduled flight
