@@ -8,6 +8,7 @@ import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
 import { PalmLights } from './palm-lights/palm-lights';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
+import { SkyPlane } from './sky-plane/sky-plane';
 
 type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -39,7 +40,7 @@ interface CapturePoint { x: number; y: number; }
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, NightStars, PalmLights, PalmTrunkLights],
+  imports: [RouterLink, HolidayLights, NightStars, PalmLights, PalmTrunkLights, SkyPlane],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
 })

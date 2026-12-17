@@ -151,6 +151,18 @@
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-5"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <!-- Static strip of the scene over the right-window mullion, above the
+         swaying crowns: palm3's crown is split across the mullion (3a/3b) and
+         its sway would otherwise drag fronds over the frame. -->
+    <div class="mullion-patch"
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+
+    <!-- Distant airplane + contrail crossing the high sky, left -> right.
+         Mounted ABOVE the palm-breeze layers: a per-time frond mask hides it
+         behind real fronds only (it shows through the sky gaps), its clip
+         hides it behind the window frames and monitor, and a second blurred
+         copy is seen faintly through the sheer curtain on the far left. -->
+    <app-sky-plane [time]="activeTime()" />
 
     <!-- Beach surf: a pre-rendered LOOPING WARP — the surf/foam dragged up
          the sand by an inverse-distance-weighted (Shepard) warp that can't

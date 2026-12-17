@@ -1969,3 +1969,30 @@ app-web-apps .topic-body:has(.as-stage) { max-width: none; }
   .subtab-nav { flex-direction: column; }
   .subtab-nav-next { text-align: left; margin-left: 0; }
 }
+
+/* ============================================================
+   LANDING — right-window mullion patch
+   Lives here rather than landing.scss (already over its per-component
+   style budget). A static, non-swaying copy of the scene over the
+   mullion between the middle and right windows (scene px 1383-1431,
+   down to below palm3's crown), painted ABOVE the .palm-breeze-*
+   layers so palm3a/3b's sway can never drag fronds across the frame.
+   Same background technique as the breeze layers (100cqw scene, offset
+   by the box's left in cqw). Hidden during a scene swap, like them.
+   ============================================================ */
+app-landing .mullion-patch {
+  position: absolute;
+  left: 82.81%;
+  top: 0;
+  width: 2.87%;
+  height: 27%;
+  background-repeat: no-repeat;
+  background-size: 100cqw auto;
+  background-position: -82.81cqw 0;
+  pointer-events: none;
+  transition: opacity 350ms var(--ease-soft);
+}
+app-landing .scene.scene-swapping .mullion-patch {
+  opacity: 0;
+  transition: none;
+}
