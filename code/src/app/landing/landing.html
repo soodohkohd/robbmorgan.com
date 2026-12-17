@@ -162,7 +162,9 @@
          behind real fronds only (it shows through the sky gaps), its clip
          hides it behind the window frames and monitor, and a second blurred
          copy is seen faintly through the sheer curtain on the far left. -->
-    <app-sky-plane [time]="activeTime()" />
+    <app-sky-plane route="east" [time]="activeTime()" />
+    <!-- A second, further-off jet: right -> left, higher, smaller, fainter. -->
+    <app-sky-plane route="west" [time]="activeTime()" />
 
     <!-- Beach surf: a pre-rendered LOOPING WARP — the surf/foam dragged up
          the sand by an inverse-distance-weighted (Shepard) warp that can't

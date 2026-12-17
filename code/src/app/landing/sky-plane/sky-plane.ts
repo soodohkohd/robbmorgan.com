@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 
 /**
- * A distant airplane crossing the sky left -> right, high above the monitor,
+ * A distant airplane crossing the high sky above the monitor,
  * trailing a contrail that thins out and fades behind it.
  *
  * Layering: landing.html mounts this AFTER (above) the .palm-breeze-* layers;
@@ -28,18 +28,58 @@ import {
  * evening = warm sunset-tinted trail; night = blinking nav lights + faint
  * moonlit trail.
  *
- * Scheduling: first pass a few seconds after the first desk visit, then every
- * FLIGHT_GAP_MS. Timestamps live at module scope so a desk -> content -> desk
+ * Routes: two planes share this component via the `route` input. 'east'
+ * flies left -> right (the big one); 'west' flies right -> left, higher and
+ * further away (smaller, thinner/fainter trail, slower across the sky).
+ * They strictly alternate (see ROUTES): each is queued only when the other
+ * one FINISHES, so both are never on screen at once.
+ *
+ * Timestamps live at module scope (per route) so a desk -> content -> desk
  * round-trip resumes mid-flight instead of restarting (same idea as the
- * DeskStateService timers).
+ * DeskStateService timers); a flight that ended while away is settled on
+ * return, so the hand-off still happens.
  */
 
-const FLIGHT_MS = 120_000;                      // one crossing
-const FIRST_DELAY_MS: [number, number] = [5_000, 12_000];
-const FLIGHT_GAP_MS: [number, number] = [90_000, 3 * 60_000];
+interface Route {
+  dir: 'ltr' | 'rtl';
+  /** one crossing, ms (bound as animation-duration) */
+  ms: number;
+  /** First pass after page load, ms — only the route that opens the cycle. */
+  first?: [number, number];
+  /** When this flight ENDS, queue `then.route` to take off `then.after` ms
+   *  later. The two routes hand off to each other, so only one plane is
+   *  ever in the sky. */
+  then: { route: string; after: [number, number] };
+  top: string;               // altitude: .flight top, % of scene height
+  plane: string;             // plane length (cqw)
+  len: string;               // visible contrail length (cqw)
+  trailH: string;            // contrail width at its widest (cqw)
+  fade: number;              // contrail opacity multiplier
+}
 
-let flightStartedAt = 0;   // wall-clock ms of the current flight, 0 = none
-let nextFlightAt = 0;      // wall-clock ms of the next scheduled flight
+/* One plane at a time, alternating:
+     page load -> 9-12 s -> EAST (big, L->R, 2 min)
+     EAST ends -> 23-33 s -> WEST (small, R->L, higher, 3m40s)
+     WEST ends -> 1.5-2.5 min -> EAST ... */
+const ROUTES: Record<string, Route> = {
+  east: {
+    dir: 'ltr', ms: 120_000, first: [9_000, 12_000],
+    then: { route: 'west', after: [23_000, 33_000] },
+    top: '3.6%', plane: '1cqw', len: '26cqw', trailH: '0.55cqw', fade: 1,
+  },
+  west: {
+    dir: 'rtl', ms: 220_000,
+    then: { route: 'east', after: [90_000, 150_000] },
+    top: '1.8%', plane: '0.7cqw', len: '19cqw', trailH: '0.4cqw', fade: 0.7,
+  },
+};
+
+/** Per-route wall-clock state: current flight start (0 = none) and the
+ *  next scheduled flight. Module scope = survives component remounts. */
+const STATE: Record<string, { started: number; next: number }> = {};
+
+/** Live instances, so a leader's take-off can queue its followers. */
+const INSTANCES = new Set<SkyPlane>();
 
 const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 
@@ -47,6 +87,9 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
   selector: 'app-sky-plane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (route() === 'east') {
+    <!-- Shared defs, rendered once (by the 'east' instance) so the two
+         planes don't emit duplicate ids. -->
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
       <defs>
         <!-- Visible high sky, scene px / (1670, 941). Left window (right of
@@ -69,6 +112,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
         </filter>
       </defs>
     </svg>
+    }
     <!-- Two synchronized copies of the same flight (same keyframes, same
          delay): "curtain" is visible only behind the sheer curtain, blurred
          and faded; "clear" only in open sky. They cross-fade over the
@@ -77,8 +121,18 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       <div class="sky-plane-area" [class]="'sky-plane-area is-' + layer"
            [attr.data-time]="time()" aria-hidden="true">
         @if (flying()) {
-          <div class="flight" [style.animation-delay.ms]="-elapsed()"
+          <div class="flight" [class.rtl]="cfg.dir === 'rtl'"
+               [style.animation-delay.ms]="-elapsed()"
+               [style.animation-duration.ms]="cfg.ms"
+               [style.top]="cfg.top"
+               [style.--len]="cfg.len"
+               [style.--plane-w]="cfg.plane"
+               [style.--trail-h]="cfg.trailH"
+               [style.--fade]="cfg.fade"
                (animationend)="layer === 'clear' && onFlightEnd()">
+            <!-- .craft is mirrored for right-to-left so the trail stays
+                 behind the jet and the jet faces its direction of travel. -->
+            <div class="craft">
             <span class="trail"></span>
             <svg class="plane" viewBox="0 0 20 8">
               <!-- side-on silhouette: fuselage, swept wing, tail fin -->
@@ -88,6 +142,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
               <circle class="nav nav-red" cx="1" cy="1.6" r="0.7" />
               <circle class="nav nav-white" cx="9" cy="4.9" r="0.7" />
             </svg>
+            </div>
           </div>
         }
       </div>
@@ -104,7 +159,8 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       --trail-a: 0.75;
       --plane: #3b4250;
     }
-    .sky-plane-area[data-time='evening'] { --trail: 255, 226, 214; --trail-a: 0.7; --plane: #2c2a33; }
+    /* evening: contrail lit by the low sun — warm gold, a touch softer */
+    .sky-plane-area[data-time='evening'] { --trail: 255, 206, 138; --trail-a: 0.6; --plane: #2c2a33; }
     .sky-plane-area[data-time='night']   { --trail: 196, 206, 230; --trail-a: 0.09; --plane: transparent; }
 
     /* Open sky: window-frame clip + fade in across the curtain's soft edge
@@ -145,34 +201,44 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
     }
     /* Behind the fabric the trail should barely register (the jet is the
        thing you notice): ~8% of its open-sky strength overall. */
-    .is-curtain .trail { opacity: 0.12; }
+    .is-curtain .trail { opacity: calc(0.12 * var(--fade)); }
 
     /* The plane + its trail travel as one unit. Width = trail length; the
        plane sits at its right end. Starts fully off the left edge, ends past
        the right edge, climbing a touch (perspective of a distant jet). */
     .flight {
-      --len: 26cqw;
+      /* --len / --plane-w / --trail-h / --fade / top / duration are bound
+         per route from ROUTES. */
       position: absolute;
       left: 0;
-      top: 3.6%;
       width: var(--len);
       height: 1.2cqw;
       transform: translate(calc(-1 * var(--len) - 2cqw), 0) rotate(-0.9deg);
-      animation: sky-plane-fly 120s linear both; /* = FLIGHT_MS */
+      animation: sky-plane-fly 120s linear both;
       will-change: transform;
     }
     @keyframes sky-plane-fly {
       from { transform: translate(calc(-1 * var(--len) - 2cqw), 1.1cqw) rotate(-0.9deg); }
       to   { transform: translate(102cqw, -0.4cqw) rotate(-0.9deg); }
     }
+    /* Right to left: enter past the right edge, exit past the left (behind
+       the curtain), climbing gently as it goes. */
+    .flight.rtl { animation-name: sky-plane-fly-rtl; }
+    @keyframes sky-plane-fly-rtl {
+      from { transform: translate(102cqw, 0.5cqw) rotate(0.5deg); }
+      to   { transform: translate(calc(-1 * var(--len) - 2cqw), -0.3cqw) rotate(0.5deg); }
+    }
+    .craft { position: absolute; inset: 0; }
+    .flight.rtl .craft { transform: scaleX(-1); }
 
     .trail {
       position: absolute;
       top: 50%;
       right: 1.5cqw;              /* gap between the jet and the condensed trail */
       width: calc(100% - 1.5cqw);
-      height: 0.55cqw;
+      height: var(--trail-h);
       translate: 0 -50%;
+      opacity: var(--fade);
       /* tapered wedge: thin at the plane, widening as it disperses */
       clip-path: polygon(0 0, 100% 42%, 100% 58%, 0 100%);
       background: linear-gradient(
@@ -190,7 +256,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       position: absolute;
       right: 0;
       top: 50%;
-      width: 1cqw;                /* far off: ~17 scene px nose to tail */
+      width: var(--plane-w);      /* far off: ~17 scene px nose to tail (east) */
       translate: 0 -55%;
       overflow: visible;
     }
@@ -216,39 +282,80 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 export class SkyPlane {
   /** 'morning' | 'afternoon' | 'evening' | 'night' — picks the look. */
   readonly time = input.required<string>();
+  /** Which route this instance flies: 'east' (L->R) or 'west' (R->L). */
+  readonly route = input<string>('east');
   readonly layers = ['curtain', 'clear'] as const;
 
   readonly flying = signal(false);
   /** ms already flown when (re)mounting mid-flight → negative animation-delay. */
   readonly elapsed = signal(0);
+  cfg: Route = ROUTES['east'];
+  private st = { started: 0, next: 0 };
   private timer?: number;
 
   constructor() {
     if (typeof window === 'undefined') return;
+    // Inputs aren't available in the constructor; start on the next tick.
+    queueMicrotask(() => this.init());
+    INSTANCES.add(this);
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      INSTANCES.delete(this);
+    });
+  }
+
+  private init(): void {
+    const key = this.route();
+    this.cfg = ROUTES[key] ?? ROUTES['east'];
+    this.st = STATE[key] ??= { started: 0, next: 0 };
     const now = Date.now();
-    if (flightStartedAt && now - flightStartedAt < FLIGHT_MS) {
-      this.elapsed.set(now - flightStartedAt);     // resume mid-flight
-      this.flying.set(true);
-    } else {
-      flightStartedAt = 0;
-      if (!nextFlightAt) nextFlightAt = now + rand(FIRST_DELAY_MS);
+    if (this.st.started) {
+      if (now - this.st.started < this.cfg.ms) {
+        this.elapsed.set(now - this.st.started);    // resume mid-flight
+        this.flying.set(true);
+        return;
+      }
+      // Ended while the desk wasn't mounted: settle it as of when it ended.
+      this.finish(this.st.started + this.cfg.ms);
+      return;
+    }
+    if (this.st.next) {
+      this.schedule();                              // already queued
+    } else if (this.cfg.first && !Object.values(STATE).some(v => v.started || v.next)) {
+      this.st.next = now + rand(this.cfg.first);    // opens the cycle
       this.schedule();
     }
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  /** Queue this route to take off at `at` (wall-clock ms). */
+  private queueAt(at: number): void {
+    clearTimeout(this.timer);
+    this.st.next = at;
+    this.schedule();
   }
 
   private schedule(): void {
     this.timer = window.setTimeout(() => {
-      flightStartedAt = Date.now();
+      this.st.next = 0;
+      this.st.started = Date.now();
       this.elapsed.set(0);
       this.flying.set(true);
-    }, Math.max(0, nextFlightAt - Date.now()));
+    }, Math.max(0, this.st.next - Date.now()));
   }
 
   onFlightEnd(): void {
+    this.finish(Date.now());
+  }
+
+  /** This flight is over (at `endedAt`): hand off to the other route. */
+  private finish(endedAt: number): void {
     this.flying.set(false);
-    flightStartedAt = 0;
-    nextFlightAt = Date.now() + rand(FLIGHT_GAP_MS);
-    this.schedule();
+    this.st.started = 0;
+    this.st.next = 0;
+    const { route, after } = this.cfg.then;
+    const at = endedAt + rand(after);
+    const target = [...INSTANCES].find(i => i.route() === route);
+    if (target) target.queueAt(at);
+    else (STATE[route] ??= { started: 0, next: 0 }).next = at;   // picked up by its init()
   }
 }
