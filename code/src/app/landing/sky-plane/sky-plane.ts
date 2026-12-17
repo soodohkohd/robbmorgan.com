@@ -35,8 +35,8 @@ import {
  */
 
 const FLIGHT_MS = 120_000;                      // one crossing
-const FIRST_DELAY_MS: [number, number] = [23_000, 36_000];
-const FLIGHT_GAP_MS: [number, number] = [2 * 60_000, 5 * 60_000];
+const FIRST_DELAY_MS: [number, number] = [5_000, 12_000];
+const FLIGHT_GAP_MS: [number, number] = [90_000, 3 * 60_000];
 
 let flightStartedAt = 0;   // wall-clock ms of the current flight, 0 = none
 let nextFlightAt = 0;      // wall-clock ms of the next scheduled flight
@@ -105,11 +105,12 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       --plane: #3b4250;
     }
     .sky-plane-area[data-time='evening'] { --trail: 255, 226, 214; --trail-a: 0.7; --plane: #2c2a33; }
-    .sky-plane-area[data-time='night']   { --trail: 196, 206, 230; --trail-a: 0.22; --plane: transparent; }
+    .sky-plane-area[data-time='night']   { --trail: 196, 206, 230; --trail-a: 0.09; --plane: transparent; }
 
     /* Open sky: window-frame clip + fade in across the curtain's soft edge
-       (at the flight band the curtain edge sits at ~304 scene px = 18.2%; the
-       fade starts there so the crisp trail never shows over the fabric). */
+       (at the trail's height the curtain edge sits at 298-302 scene px =
+       17.9-18.1%, measured from the scenes; a tight 8 px hand-off right on it,
+       so the crisp trail neither shows over the fabric nor leaves a gap). */
     .is-clear {
       clip-path: url(#sky-plane-mask);
       /* Two mask layers, intersected: the curtain-edge fade, and the palm
@@ -119,8 +120,8 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
          real fronds while letting it show through the sky gaps. The mask
          PNG covers only the flight band (scene y 0-140 = 14.878%). */
       --palm-mask: url(/sky-plane/mask-afternoon.png);
-      -webkit-mask-image: linear-gradient(to right, transparent 18.1%, #000 19.7%), var(--palm-mask);
-      mask-image: linear-gradient(to right, transparent 18.1%, #000 19.7%), var(--palm-mask);
+      -webkit-mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%), var(--palm-mask);
+      mask-image: linear-gradient(to right, transparent 17.9%, #000 18.4%), var(--palm-mask);
       -webkit-mask-size: 100% 100%, 100% 14.878%;
       mask-size: 100% 100%, 100% 14.878%;
       -webkit-mask-repeat: no-repeat;
@@ -134,17 +135,17 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
     /* Behind the sheer curtain: same high band, far left only, fading out
        across the same edge. */
     .is-curtain {
-      clip-path: polygon(0 0, 19.7% 0, 19.7% 14.88%, 0 14.88%);
-      -webkit-mask-image: linear-gradient(to right, #000 18.1%, transparent 19.7%);
-      mask-image: linear-gradient(to right, #000 18.1%, transparent 19.7%);
+      clip-path: polygon(0 0, 18.4% 0, 18.4% 14.88%, 0 14.88%);
+      -webkit-mask-image: linear-gradient(to right, #000 17.9%, transparent 18.4%);
+      mask-image: linear-gradient(to right, #000 17.9%, transparent 18.4%);
     }
     .is-curtain .flight {
       filter: url(#sky-plane-sheer);
       opacity: 0.65;
     }
     /* Behind the fabric the trail should barely register (the jet is the
-       thing you notice): ~20% of its open-sky strength overall. */
-    .is-curtain .trail { opacity: 0.3; }
+       thing you notice): ~8% of its open-sky strength overall. */
+    .is-curtain .trail { opacity: 0.12; }
 
     /* The plane + its trail travel as one unit. Width = trail length; the
        plane sits at its right end. Starts fully off the left edge, ends past

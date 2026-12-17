@@ -124,20 +124,33 @@ export class AmbientAudioService {
     this.ensure();
     if (!this.audio) return;
     if (this.playing()) {
-      this.audio.pause();
+      this.pauseSelf();
       this.setState(false);
     } else {
+      this.selfPaused = false;
       this.audio.play()
         .then(() => this.setState(true))
-        .catch(() => this.setState(false));
+        .catch(e => this.onStartFailed(e));
     }
+  }
+
+  /** play() was refused when the user turned the radio on. A blocked
+   *  autoplay (NotAllowedError) means stay OFF; anything else is a bad
+   *  track, so keep the user's intent ON and move on to the next one. */
+  private onStartFailed(e: unknown): void {
+    if ((e as DOMException)?.name === 'NotAllowedError') {
+      this.setState(false);
+      return;
+    }
+    this.setState(true);
+    this.onTrackFailed();
   }
 
   private tryStart(): void {
     this.ensure();
     this.audio?.play()
       .then(() => this.setState(true))
-      .catch(() => this.setState(false));
+      .catch(e => this.onStartFailed(e));
   }
 
   /** Best-effort autoplay used at first landing-page mount. Marks
@@ -172,17 +185,152 @@ export class AmbientAudioService {
       });
   }
 
+  /* ---------- Resilient playback ----------
+     The site's static server (pm2 serve) ignores HTTP Range requests.
+     Browsers buffer long tracks in pieces and resume with a Range request,
+     which this server answers with the whole file from byte 0 — the
+     browser treats that as a network error and the element goes silent
+     (no 'ended', so the playlist used to stop for good, ~an hour in).
+     So: every track after the first is downloaded WHOLE in the background
+     (fetch -> blob: URL) while the previous one plays, and plays from
+     memory. The first track streams from its URL as before, because
+     play() must be called promptly inside the click gesture. On top of
+     that, errors and long stalls skip to the next track, and pauses from
+     outside the page (media keys, headphones unplugged, OS audio focus)
+     are reflected in the ON/OFF state instead of leaving it stale. */
+
+  /** Track URL -> promise of a blob: URL for the fully downloaded file. */
+  private readonly prefetched = new Map<string, Promise<string>>();
+  /** blob: URL currently loaded in the element (revoked when replaced),
+   *  and the track it belongs to, so its cache entry is dropped with it. */
+  private currentBlobUrl?: string;
+  private currentBlobTrack?: string;
+  /** Consecutive failed tracks; stops the radio if every track fails. */
+  private failures = 0;
+  /** True from our own pause() until we next start playing, so the
+   *  (asynchronous) 'pause' event can tell an external pause — headphones
+   *  unplugged, a media key, OS audio focus — from our own. */
+  private selfPaused = false;
+  private lastProgress = { time: -1, at: 0 };
+  private watchdog?: number;
+
+  private prefetch(url: string): Promise<string> {
+    let p = this.prefetched.get(url);
+    if (!p) {
+      p = fetch(url)
+        .then(r => {
+          if (!r.ok) throw new Error(`${r.status} ${url}`);
+          return r.blob();
+        })
+        .then(b => URL.createObjectURL(b));
+      // A failed prefetch must not stick: drop it so a later pass retries.
+      p.catch(() => this.prefetched.delete(url));
+      this.prefetched.set(url, p);
+    }
+    return p;
+  }
+
+  private nextTrackUrl(): string {
+    return this.tracks[this.order[(this.playlistPos + 1) % this.order.length]];
+  }
+
+  /** Move to the next playlist slot and start it (from memory if the
+   *  prefetch finished, else from the network). */
+  private advance(): void {
+    const audio = this.audio;
+    if (!audio) return;
+    this.playlistPos = (this.playlistPos + 1) % this.order.length;
+    const url = this.currentTrack();
+    const start = (src: string, blob: boolean) => {
+      // Free the finished track's memory AND forget its cache entry in the
+      // same step, so a later loop re-downloads it instead of handing the
+      // element a revoked blob: URL (which errors and skips a good track).
+      if (this.currentBlobUrl && this.currentBlobUrl !== src) {
+        URL.revokeObjectURL(this.currentBlobUrl);
+        if (this.currentBlobTrack) this.prefetched.delete(this.currentBlobTrack);
+      }
+      this.currentBlobUrl = blob ? src : undefined;
+      this.currentBlobTrack = blob ? url : undefined;
+      audio.src = src;
+      this.playCurrent(1);
+    };
+    const pending = this.prefetched.get(url);
+    if (pending) pending.then(u => start(u, true), () => start(url, false));
+    else start(url, false);
+  }
+
+  /** play() with one retry — an auto-advance can be refused transiently
+   *  (e.g. while the OS hands audio focus back). */
+  private playCurrent(retries: number): void {
+    this.selfPaused = false;
+    this.audio?.play()
+      .then(() => {
+        this.failures = 0;
+        this.setState(true);
+        this.prefetch(this.nextTrackUrl()).catch(() => undefined);
+      })
+      .catch(() => {
+        if (retries > 0) window.setTimeout(() => this.playCurrent(retries - 1), 1500);
+        else this.setState(false);
+      });
+  }
+
+  /** A track failed to load/decode or stalled: skip it. Give up (radio
+   *  OFF) only if every track in the playlist failed in a row. */
+  private onTrackFailed(): void {
+    if (!this.playing() || this.suspended) return;
+    if (++this.failures >= this.order.length) {
+      this.failures = 0;
+      this.setState(false);
+      return;
+    }
+    this.advance();
+  }
+
   private ensure(): void {
     if (this.audio || typeof window === 'undefined') return;
     const audio = new Audio(this.currentTrack());
     audio.preload = 'auto';
-    audio.addEventListener('ended', () => {
-      // Advance through the session's shuffled playlist, looping forever.
-      this.playlistPos = (this.playlistPos + 1) % this.order.length;
-      audio.src = this.currentTrack();
-      audio.play().catch(() => this.setState(false));
+    // Advance through the session's shuffled playlist, looping forever.
+    audio.addEventListener('ended', () => this.advance());
+    audio.addEventListener('error', () => this.onTrackFailed());
+    audio.addEventListener('playing', () => {
+      // Once the current track is going, fetch the next one whole.
+      this.prefetch(this.nextTrackUrl()).catch(() => undefined);
     });
+    audio.addEventListener('pause', () => {
+      // Paused by something outside the page: show the radio as OFF so a
+      // click restarts it, rather than claiming to play in silence. Checked
+      // a beat later so a track change (src swap -> play) isn't mistaken
+      // for one.
+      window.setTimeout(() => {
+        if (audio.paused && !audio.ended && !this.selfPaused && !this.suspended && this.playing()) {
+          this.setState(false);
+        }
+      }, 600);
+    });
+    // Stall watchdog: playing, not paused, but the clock hasn't moved
+    // for 20 s (a stuck network stream) -> skip to the next track.
+    this.watchdog = window.setInterval(() => {
+      if (!this.playing() || audio.paused || audio.ended) {
+        this.lastProgress = { time: -1, at: Date.now() };
+        return;
+      }
+      if (audio.currentTime !== this.lastProgress.time) {
+        this.lastProgress = { time: audio.currentTime, at: Date.now() };
+      } else if (Date.now() - this.lastProgress.at > 20_000) {
+        this.lastProgress = { time: -1, at: Date.now() };
+        this.onTrackFailed();
+      }
+    }, 5_000);
     this.audio = audio;
+  }
+
+  /** Pause the element without the 'pause' listener treating it as an
+   *  external pause. */
+  private pauseSelf(): void {
+    this.selfPaused = true;
+    this.audio?.pause();
   }
 
   private setState(playing: boolean): void {
@@ -201,7 +349,7 @@ export class AmbientAudioService {
     this.suspended = true;
     this.wasPlayingBeforeSuspend = this.playing();
     if (this.audio && this.playing()) {
-      this.audio.pause();
+      this.pauseSelf();
       this.playing.set(false);
     }
   }
@@ -210,6 +358,7 @@ export class AmbientAudioService {
     if (!this.suspended) return;
     this.suspended = false;
     if (this.wasPlayingBeforeSuspend && this.audio) {
+      this.selfPaused = false;
       this.audio.play()
         .then(() => this.playing.set(true))
         .catch(() => this.playing.set(false));
