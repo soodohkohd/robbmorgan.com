@@ -20,7 +20,6 @@ const CHRISTMAS_TRACKS: readonly string[] = [
   '/audio/christmas/carol-of-the-bells-ukrainian.mp3',
   '/audio/christmas/o-holy-night.mp3',
   '/audio/christmas/o-holy-night-starlifter.mp3',
-  '/audio/christmas/jingle-bells.mp3',
   '/audio/christmas/waltz-of-the-flowers.mp3',
 ];
 
