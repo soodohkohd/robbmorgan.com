@@ -61,7 +61,8 @@
 }
 
 /* Flying: 680 px source canvas (500 px file) shown at 680 scene px, body centered.
-   The clips' bird faces LEFT; '.to-left' keeps it, otherwise mirrored. */
+   The dove as filmed turns its head to its right (OUR right); '.to-left'
+   keeps it as filmed, otherwise mirrored (see visit() in seagull.ts). */
 .fly {
   left: calc(-340 * 0.05988cqw);
   top: calc(-340 * 0.05988cqw);

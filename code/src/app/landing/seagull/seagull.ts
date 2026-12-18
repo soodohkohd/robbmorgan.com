@@ -189,7 +189,6 @@ export class Seagull {
     this.leaving = false;
     this.lift.set(0);
     this.fading.set(false);
-    this.facing.set(Math.random() < 0.5 ? 'l' : 'r');
     // dev only: ?gull=1500 forces the perch spot (head x, scene px)
     const forced = isDevMode() ? Number(new URLSearchParams(location.search).get('gull')) : 0;
     this.px = forced > 0 ? forced : Math.round(rand(pick(PERCH_SPOTS)));
@@ -200,6 +199,11 @@ export class Seagull {
     // more room (randomly when the perch is in the middle)
     const side = this.px < 1300 ? 1 : this.px > 1480 ? -1 : (Math.random() < 0.5 ? -1 : 1);
     const dx = side * rand([200, 320]);
+    // it LOOKS where it's going: side > 0 = starts on the right, flies LEFT.
+    // The dove as filmed turns its head to ITS right (our right); '.fly'
+    // mirrors it unless facing is 'l', so flying left needs 'r' here.
+    const travel: Side = side > 0 ? 'l' : 'r';
+    this.facing.set(travel === 'l' ? 'r' : 'l');
     const start = at(this.lx + 1.9 * dx, -220, 0.3);
     this.base.set(start);
     this.phase.set('flying');
@@ -223,6 +227,7 @@ export class Seagull {
     // on the sill: a beat, then the head pops up
     this.anim?.cancel();          // drop the flight's held end position
     this.pose.set(pick<Pose>(['cam', 'side']));
+    this.facing.set(travel);      // perches facing the way it flew in (perched sprites face right; 'l' mirrors)
     this.base.set(at(this.px, DOWN_Y));
     this.phase.set('perched');
     await rendered();
