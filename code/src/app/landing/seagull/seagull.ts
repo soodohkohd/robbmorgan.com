@@ -23,7 +23,7 @@ import { Analytics } from '../../analytics.service';
  *  5. Untapped, it leaves the same way after 90 s.
  *
  * Schedule: first visit 10-21 s after load; next one 1-3 min after it leaves.
- * Not at night (gulls roost); the glass still knocks.
+ * Visits at night too, darkened and cooled to the moonlight (seagull.scss).
  *
  * Occlusion: #gull-mask (scene px) shows it only through the window glass;
  * the monitor, frames, books, mug and desk are in front of it.
@@ -179,7 +179,7 @@ export class Seagull {
   /* ---------- arrive ---------- */
 
   private async visit(): Promise<void> {
-    if (this.time() === 'night' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.scheduleNext();
       return;
     }

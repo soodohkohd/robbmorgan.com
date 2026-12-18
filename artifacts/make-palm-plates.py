@@ -33,8 +33,9 @@ LAYERS = {
     '4':  ((69.3, 32.2, 4.6, 7.9), '.565,0 .826,.076 1,.316 1,.57 .957,.81 .739,1 .543,.987 .348,.962 .109,.81 0,.532 .043,.241 .283,.013'),
     '5':  ((75.4, 38.0, 3.0, 6.1), '.5,0 .8,.098 .967,.311 1,.639 .8,.787 .567,1 .267,.984 .033,.803 0,.541 .067,.164'),
 }
-TOP_KEEP = 9        # px: the top rows stay original (border + frond tops),
-                    # so a tilting crown never uncovers sky at the top edge
+TOP_KEEP = 1        # px, EVENING only: its 1-px dark top border row stays original. Other
+                    # scenes have no border, so nothing is kept (keeping 9 rows left the
+                    # original frond TIPS still while the crown swayed: a static band)
 GROW_OUT = 4        # px: erase a little beyond each crown mask (outer tips)
 GROW_OUT_3B = 6     # (a bigger margin erased open sky + clouds: don't)
 TRUNK_HALF = 7      # px: half-width of the protected trunk column
@@ -133,7 +134,6 @@ def main():
     for (tx0, ty0), (tx1, ty1) in TRUNKS:
         cx = tx0 + (tx1 - tx0) * (yy - ty0) / (ty1 - ty0)
         reg &= ~((np.abs(xx - cx) <= TRUNK_HALF) & (yy >= ty0 - 6))
-    reg[:TOP_KEEP - y0, :] = False                        # the scene's top border rows stay
     # the mullion stays; it LEANS (1384-1427 at the top, 1376-1417 at y 507)
     for yy_ in range(y1 - y0):
         f = (yy_ + y0) / 507
@@ -153,6 +153,8 @@ def main():
         near = np.asarray(Image.fromarray((palm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
         palm |= halo & near
         palm_all = palm.copy()
+        if t == 'evening':
+            palm[:TOP_KEEP - y0, :] = False                # its top border row stays
         palm &= reg
         palm = np.asarray(Image.fromarray((palm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * GROW + 1))) > 0
         palm &= reg

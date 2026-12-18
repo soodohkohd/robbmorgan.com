@@ -63,6 +63,8 @@
       <app-night-stars aria-hidden="true" />
       <!-- moonlight glittering on the ocean + a rare shooting star -->
       <app-night-sky aria-hidden="true" />
+      <!-- seasonal fireworks (New Year's Eve, July 4th): night only -->
+      <app-fireworks aria-hidden="true" />
     }
 
 
@@ -181,7 +183,7 @@
     <!-- Static strips of the scene over the mullion and the top edge, ABOVE
          the swaying crowns AND their frond covers, so nothing that sways can
          ever slide over the window frame. -->
-    <div class="top-edge-patch" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <div class="top-edge-patch" [class.is-evening]="activeTime() === 'evening'" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="mullion-patch"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
 
@@ -244,9 +246,14 @@
          so the clock plane reads as on the screen surface, not over it.
          Paints above .monitor-code so it isn't subject to the blur. -->
     <div class="monitor-clock" aria-hidden="true">
-      <span class="monitor-clock-hh">{{ clockTime().hh }}</span>
-      <span class="monitor-clock-sep">:</span>
-      <span class="monitor-clock-mm">{{ clockTime().mm }}</span>
+      @if (nyClock(); as ny) {
+        <!-- New Year's: countdown to midnight, then HAPPY <year> -->
+        <span class="monitor-clock-ny">{{ ny }}</span>
+      } @else {
+        <span class="monitor-clock-hh">{{ clockTime().hh }}</span>
+        <span class="monitor-clock-sep">:</span>
+        <span class="monitor-clock-mm">{{ clockTime().mm }}</span>
+      }
     </div>
 
 
@@ -323,7 +330,19 @@
     <!-- SEASONAL (tag: christmas-lights): lights around the monitor. After the
          weather layers: the lights are inside the room, in front of fog / rain. On/off/
          auto-window is controlled in app/seasonal.ts. -->
+    <!-- St. Patrick's shamrock clings on the window glass -->
+    <app-shamrock-clings [time]="activeTime()" />
     <app-holiday-lights />
+    <!-- July 4th bunting along the monitor top -->
+    <app-bunting [time]="activeTime()" />
+    <!-- New Year's tinsel along the monitor top -->
+    <app-tinsel [time]="activeTime()" />
+    <!-- New Year's letter banner across the monitor -->
+    <app-ny-banner [time]="activeTime()" />
+    <!-- New Year's balloons tied to the succulent -->
+    <app-ny-balloons [time]="activeTime()" />
+    <!-- July 4th flag in the succulent pot -->
+    <app-desk-flag [time]="activeTime()" />
 
     <!-- Matching glow over the radio face/display strip — clipped
          to the captured parallelogram, pulses with the sound. -->
@@ -434,37 +453,60 @@
       <div
         class="time-picker"
         role="dialog"
-        aria-label="Choose the scene's weather and time of day"
+        aria-label="Scene: weather, time of day and seasonal effects"
         (click)="$event.stopPropagation()"
       >
-        <div class="time-picker-rows">
-          <div class="time-picker-row" role="group" aria-label="Weather">
+        <div class="tp-head">
+          <span class="tp-title">Scene</span>
+          @if (pickerDirty()) {
+            <button type="button" class="tp-live" (click)="resetPicks()">Back to live</button>
+          }
+          <button
+            type="button"
+            class="time-picker-close"
+            aria-label="Close scene picker"
+            (click)="closePicker()"
+          >×</button>
+        </div>
+        <div class="tp-grid">
+          <span class="tp-label" id="tp-weather">Weather</span>
+          <div class="tp-seg" role="group" aria-labelledby="tp-weather">
             @for (opt of weatherOptions; track opt.value) {
               <button
                 type="button"
                 class="time-picker-btn"
                 [class.is-active]="weather() === opt.value"
+                [class.is-live]="liveWeather() === opt.value"
                 (click)="setWeatherPick(opt.value)"
               >{{ opt.label }}</button>
             }
           </div>
-          <div class="time-picker-row" role="group" aria-label="Time of day">
+          <span class="tp-label" id="tp-time">Time</span>
+          <div class="tp-seg" role="group" aria-labelledby="tp-time">
             @for (opt of timeOptions; track opt.value) {
               <button
                 type="button"
                 class="time-picker-btn"
                 [class.is-active]="activeTime() === opt.value"
+                [class.is-live]="timeOfDay() === opt.value"
                 (click)="setPickerSelection(opt.value)"
               >{{ opt.label }}</button>
             }
           </div>
+          <span class="tp-label" id="tp-season">Season</span>
+          <div class="tp-seg" role="group" aria-labelledby="tp-season">
+            @for (opt of seasonOptions; track opt.value) {
+              <button
+                type="button"
+                class="time-picker-btn"
+                [class.is-active]="activeSeason() === opt.value"
+                [class.is-live]="liveSeason === opt.value"
+                (click)="setSeasonPick(opt.value)"
+              >{{ opt.label }}</button>
+            }
+          </div>
         </div>
-        <button
-          type="button"
-          class="time-picker-close"
-          aria-label="Close scene picker"
-          (click)="closePicker()"
-        >×</button>
+        <p class="tp-foot"><span class="tp-dot" aria-hidden="true"></span> live now</p>
       </div>
     }
 

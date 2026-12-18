@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { seasonalActive } from '../../seasonal';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { seasonalShown } from '../../seasonal';
 
 /**
  * TEMPORARY holiday decoration: a string of C9-style Christmas lights
@@ -132,7 +132,7 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
   selector: 'app-holiday-lights',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (show) {
+    @if (show()) {
       <svg class="holiday-lights" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           @for (c of colors; track $index) {
@@ -201,7 +201,8 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
   `,
 })
 export class HolidayLights {
-  readonly show = seasonalActive('christmas-lights');
+  /** Date window, or the scene picker's Season pick (reactive). */
+  readonly show = computed(() => seasonalShown('christmas-lights'));
   readonly colors = COLORS;
   readonly notes = NOTES;
   private readonly pts = wirePoints();
@@ -213,11 +214,12 @@ export class HolidayLights {
   constructor() {
     const reduce =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!this.show || reduce) return;
+    if (reduce) return;           // (runs even while hidden: the Season pick can turn the lights on)
     const until = this.bulbs.map(() => 0);
     const level = this.bulbs.map(() => 1);
     const rand = ([lo, hi]: number[]) => lo + Math.random() * (hi - lo);
     const id = setInterval(() => {
+      if (!this.show()) return;
       const now = performance.now();
       let changed = false;
       for (let i = 0; i < until.length; i++) {

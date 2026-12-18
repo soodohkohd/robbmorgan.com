@@ -31,7 +31,20 @@
   filter: blur(0.35px) sepia(0.12) saturate(1.05) brightness(0.96);
 }
 :host([data-time='morning']) .layer { filter: blur(0.35px) brightness(1.02) saturate(0.92); }
-:host([data-time='evening']) .layer { filter: blur(0.35px) sepia(0.45) saturate(1.35) brightness(0.8); }
+:host([data-time='evening']) .layer,
+:host([data-time='night']) .layer { filter: blur(0.45px); }
+/* Evening and night grades go on the IMAGE, not .layer: a filter on the
+   layer is dropped where it combines with the window mask. */
+/* evening: the sun sets BEHIND the bird over the ocean, so it's backlit:
+   darker, warm amber, the sunset glow on it */
+:host([data-time='evening']) .sprite img {
+  filter: sepia(0.85) saturate(2.2) hue-rotate(-16deg) brightness(0.27) contrast(1.15);
+}
+/* night: moonlit, dark and blue like everything outside (a neutral grey
+   read as glowing) */
+:host([data-time='night']) .sprite img {
+  filter: brightness(0.075) sepia(1) hue-rotate(185deg) saturate(2.2) contrast(1.05);
+}
 
 /* Anchor at 0,0; moved by translate() in cqw, scaled around the anchor. */
 .bird {

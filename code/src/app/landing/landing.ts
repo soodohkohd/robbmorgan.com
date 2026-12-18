@@ -3,10 +3,18 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
 import { Analytics } from '../analytics.service';
+import { availableThemes, liveTheme, seasonalShown, seasonPick, type SeasonTheme } from '../seasonal';
 import { DeskStateService } from './desk-state.service';
 import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
 import { NightSky } from './night-sky/night-sky';
+import { Fireworks } from './fireworks/fireworks';
+import { Bunting } from './bunting/bunting';
+import { DeskFlag } from './desk-flag/desk-flag';
+import { Tinsel } from './tinsel/tinsel';
+import { NyBanner } from './ny-banner/ny-banner';
+import { NyBalloons } from './ny-balloons/ny-balloons';
+import { ShamrockClings } from './shamrock-clings/shamrock-clings';
 import { PalmLights } from './palm-lights/palm-lights';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { SkyPlane } from './sky-plane/sky-plane';
@@ -44,9 +52,15 @@ interface Spot {
 type CaptureState = 'idle' | 'naming' | 'capturing' | 'done';
 interface CapturePoint { x: number; y: number; }
 
+/** The scene picker's weather / time picks live at module scope (like the
+ *  Season pick in seasonal.ts), so they survive closing the picker AND
+ *  leaving the desk; only "Back to live" clears them. */
+const weatherPickState = signal<Weather | null>(null);
+const timePickState = signal<TimeOfDay | null>(null);
+
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, NightStars, NightSky, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, ShamrockClings, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -82,7 +96,7 @@ export class Landing {
      Live San Diego weather (Open-Meteo), overridable from the keyboard
      picker's top row while it's open (reset on close, like the time). */
   private sdWeather = inject(SanDiegoWeather);
-  weatherPick = signal<Weather | null>(null);
+  weatherPick = weatherPickState;
   weather = computed<Weather>(() => this.weatherPick() ?? this.sdWeather.current());
   readonly weatherOptions: readonly { label: string; value: Weather }[] = [
     { label: 'Clear', value: 'clear' },
@@ -92,17 +106,45 @@ export class Landing {
     { label: 'Wind',  value: 'wind' },
   ];
 
+  /* ---------- Seasonal effects ----------
+     The picker's bottom row: each theme that has decorations (seasonal.ts),
+     plus None. Live = the date decides (Christmas lights in December, ...);
+     a pick overrides it while the picker is open (reset on close). */
+  readonly seasonOptions: readonly { label: string; value: SeasonTheme | 'none' }[] = [
+    ...availableThemes(),
+    { label: 'None', value: 'none' },
+  ];
+  activeSeason = computed<SeasonTheme | 'none'>(() => seasonPick() ?? liveTheme());
+  /** What each picker row would show with no pick (marked with a dot). */
+  readonly liveSeason = liveTheme();
+  liveWeather = computed<Weather>(() => this.sdWeather.current());
+  /** Anything picked? Then the picker offers "Back to live". */
+  pickerDirty = computed(() => this.weatherPick() !== null || this.pickerSelection() !== null || seasonPick() !== null);
+
+  /** Drop every pick (picker stays open). */
+  resetPicks(): void {
+    this.pickerSelection.set(null);
+    this.weatherPick.set(null);
+    seasonPick.set(null);
+  }
+
+  setSeasonPick(value: SeasonTheme | 'none'): void {
+    seasonPick.set(value);
+    this.analytics.track('season_set', { season: value, via: 'picker' });
+  }
+
   setWeatherPick(value: Weather): void {
     this.weatherPick.set(value);
     this.analytics.track('weather_set', { weather: value, via: 'picker' });
   }
 
   /** Dev only: `?time=night` (or morning / afternoon / evening) forces the scene. */
-  pickerSelection = signal<TimeOfDay | null>((() => {
-    if (!isDevMode() || typeof location === 'undefined') return null;
+  pickerSelection = timePickState;
+  private readonly devTime = (() => {
+    if (!isDevMode() || typeof location === 'undefined') return;
     const t = new URLSearchParams(location.search).get('time');
-    return t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night' ? t : null;
-  })());
+    if (t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night') timePickState.set(t);
+  })();
 
   readonly timeOptions: readonly { label: string; value: TimeOfDay }[] = [
     { label: 'Morning', value: 'morning'   },
@@ -258,6 +300,8 @@ export class Landing {
         this.clockTime.set(this.formatClock(new Date()));
       }, 30_000);
       this.destroyRef.onDestroy(() => clearInterval(clockId));
+      const nyId = window.setInterval(() => { if (this.nyOn()) this.nyNow.set(new Date()); }, 1000);
+      this.destroyRef.onDestroy(() => clearInterval(nyId));
 
       // Monitor typewriter — one char every codeTickMs, looping
       // through codeSource forever. Buffer trimmed so the rendered
@@ -595,6 +639,19 @@ export class Landing {
      the hh/mm values refresh from this signal every 30s so a
      minute rollover always lands within half a minute. */
   clockTime = signal(this.formatClock(new Date()));
+  /** New Year's (tag `new-year-countdown`): the clock counts down to the
+   *  visitor's midnight, ticking every second; from midnight on Jan 1 it
+   *  reads HAPPY <year>. null = the normal clock. */
+  private readonly nyOn = computed(() => seasonalShown('new-year-countdown'));
+  private readonly nyNow = signal(new Date());
+  nyClock = computed<string | null>(() => {
+    if (!this.nyOn()) return null;
+    const d = this.nyNow();
+    if (d.getMonth() === 0 && d.getDate() === 1) return `HAPPY ${d.getFullYear()}`;
+    const left = Math.max(0, Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - d.getTime()) / 1000));
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    return `${p2(Math.floor(left / 3600))}:${p2(Math.floor(left / 60) % 60)}:${p2(left % 60)}`;
+  });
 
   /** 24-hour HH:MM (military time). getHours() natively returns 0-23. */
   private formatClock(d: Date): { hh: string; mm: string } {
@@ -1057,10 +1114,9 @@ The monitor should show a typing session now. Hot reload picks it up.
     this.analytics.track('time_of_day_set', { time: next, via: 'mobile_cycle' });
   }
 
+  /** Close the panel. The picks STAY (until "Back to live"). */
   closePicker(): void {
     this.pickerOpen.set(false);
-    this.pickerSelection.set(null);
-    this.weatherPick.set(null);
   }
 
   onSceneMouseMove(ev: MouseEvent): void {

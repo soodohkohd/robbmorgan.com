@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { seasonalActive } from '../../seasonal';
+import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { seasonalShown } from '../../seasonal';
 
 /**
  * SEASONAL (tag: 'palm-lights', with palm-lights.ts): a thin strand of
@@ -72,7 +72,7 @@ function buildBulbs(): Bulb[] {
   selector: 'app-palm-trunk-lights',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (show) {
+    @if (show()) {
       <svg class="trunk-lights" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <radialGradient id="ptl-glow">
@@ -127,6 +127,7 @@ function buildBulbs(): Bulb[] {
   `,
 })
 export class PalmTrunkLights {
-  readonly show = seasonalActive('palm-lights');
+  /** Date window, or the scene picker's Season pick (reactive). */
+  readonly show = computed(() => seasonalShown('palm-lights'));
   readonly bulbs = buildBulbs();
 }

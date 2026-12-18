@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { seasonalActive } from '../../seasonal';
+import { seasonalShown } from '../../seasonal';
 import { PALM_LIGHTS } from './palm-lights.data';
 
 /**
@@ -26,7 +26,7 @@ import { PALM_LIGHTS } from './palm-lights.data';
   selector: 'app-palm-lights',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (show) {
+    @if (show()) {
       @for (b of bulbs(); track $index) {
         <span [class]="'bulb t' + ($index % 3)"
               [style.left.%]="b[0]" [style.top.%]="b[1]" [style.--b]="b[2]"
@@ -76,6 +76,7 @@ import { PALM_LIGHTS } from './palm-lights.data';
 })
 export class PalmLights {
   readonly crown = input.required<string>();
-  readonly show = seasonalActive('palm-lights');
+  /** Date window, or the scene picker's Season pick (reactive). */
+  readonly show = computed(() => seasonalShown('palm-lights'));
   readonly bulbs = computed(() => PALM_LIGHTS[this.crown()] ?? []);
 }

@@ -1,5 +1,5 @@
-import { Injectable, signal } from '@angular/core';
-import { seasonalActive } from './seasonal';
+import { effect, Injectable, signal } from '@angular/core';
+import { seasonalShown } from './seasonal';
 
 const JSB_TRACKS: readonly string[] = [
   '/audio/JSB.mp3',
@@ -21,6 +21,43 @@ const CHRISTMAS_TRACKS: readonly string[] = [
   '/audio/christmas/o-holy-night.mp3',
   '/audio/christmas/waltz-of-the-flowers.mp3',
 ];
+
+/** July 4th playlist (tag `july-4-music`). Files in public/audio/july-4/;
+ *  originals + provenance in artifacts/july-4/ (US military bands, public
+ *  domain; Sousa marches and traditional patriotic songs). */
+const JULY4_TRACKS: readonly string[] = [
+  '/audio/july-4/stars-and-stripes-forever.mp3',
+  '/audio/july-4/washington-post.mp3',
+  '/audio/july-4/liberty-bell.mp3',
+  '/audio/july-4/semper-fidelis.mp3',
+  '/audio/july-4/battle-hymn-of-the-republic.mp3',
+  '/audio/july-4/yankee-doodle.mp3',
+  '/audio/july-4/america-the-beautiful.mp3',
+];
+
+/** New Year's playlist (tag `new-year-music`): Strauss and "Auld Lang Syne",
+ *  US Marine Band (public domain). Provenance in artifacts/new-year/. */
+const NEW_YEAR_TRACKS: readonly string[] = [
+  '/audio/new-year/blue-danube.mp3',
+  '/audio/new-year/radetzky-march.mp3',
+  '/audio/new-year/auld-lang-syne.mp3',
+];
+
+/** St. Patrick's playlist (tag `st-patricks-music`): Irish tunes by US
+ *  military bands (public domain). Provenance in artifacts/st-patricks/. */
+const ST_PATRICKS_TRACKS: readonly string[] = [
+  '/audio/st-patricks/irish-rover.mp3',
+  '/audio/st-patricks/wearing-of-the-green.mp3',
+  '/audio/st-patricks/believe-me.mp3',
+  '/audio/st-patricks/minstrel-boy.mp3',
+  '/audio/st-patricks/garryowen.mp3',
+];
+
+type Playlist = 'jsb' | 'christmas' | 'july-4' | 'new-year' | 'st-patricks';
+const PLAYLISTS: Record<Playlist, readonly string[]> = {
+  jsb: JSB_TRACKS, christmas: CHRISTMAS_TRACKS, 'july-4': JULY4_TRACKS, 'new-year': NEW_YEAR_TRACKS,
+  'st-patricks': ST_PATRICKS_TRACKS,
+};
 
 /**
  * Singleton ambient-music player. Outlives route navigation (it's
@@ -45,18 +82,40 @@ const CHRISTMAS_TRACKS: readonly string[] = [
 @Injectable({ providedIn: 'root' })
 export class AmbientAudioService {
   private readonly storageKey = 'rm-ambient-audio-playing';
-  /** Seasonal playlist swap — see seasonal.ts tag `christmas-music`.
-   *  Decided once per service construction (i.e. per page load). */
-  private readonly christmas =
-    seasonalActive('christmas-music') && CHRISTMAS_TRACKS.length > 0;
-  /** Separate order key per playlist so a stored JSB shuffle is never
-   *  mistaken for a Christmas one (or vice versa) across the season edge. */
-  private readonly orderKey = this.christmas
-    ? 'rm-ambient-audio-order-christmas'
-    : 'rm-ambient-audio-order';
-  private readonly tracks: readonly string[] = this.christmas
-    ? CHRISTMAS_TRACKS
-    : JSB_TRACKS;
+  /** Seasonal playlist swap — see seasonal.ts tags `christmas-music` and
+   *  `july-4-music`. Follows the date AND the scene picker's Season row
+   *  (reactive: picking None switches the radio to JSB right away). */
+  private playlist: Playlist = 'jsb';
+  /** Separate order key per playlist so a stored shuffle of one is never
+   *  mistaken for another across a season edge. */
+  private orderKey = 'rm-ambient-audio-order';
+  private tracks: readonly string[] = JSB_TRACKS;
+
+  private usePlaylist(p: Playlist): void {
+    this.playlist = p;
+    this.orderKey = p === 'jsb' ? 'rm-ambient-audio-order' : `rm-ambient-audio-order-${p}`;
+    this.tracks = PLAYLISTS[p];
+  }
+
+  /** The season changed (scene picker): swap playlists, and if the radio is
+   *  on, start the other playlist's current track right away. */
+  private switchPlaylist(p: Playlist): void {
+    if (p === this.playlist) return;
+    this.usePlaylist(p);
+    this.order = this.loadOrCreateOrder();
+    this.playlistPos = 0;
+    const audio = this.audio;
+    if (!audio) return;
+    if (this.currentBlobUrl) {
+      URL.revokeObjectURL(this.currentBlobUrl);
+      if (this.currentBlobTrack) this.prefetched.delete(this.currentBlobTrack);
+      this.currentBlobUrl = this.currentBlobTrack = undefined;
+    }
+    const wasOn = this.playing() && !this.suspended;
+    this.selfPaused = true;
+    audio.src = this.currentTrack();
+    if (wasOn) this.playCurrent(1);
+  }
 
   /** Shuffled play order for this session — indices into `tracks`.
    *  Built once per session (persisted to sessionStorage). */
@@ -75,7 +134,18 @@ export class AmbientAudioService {
   readonly playing = signal(false);
 
   constructor() {
+    const want = (): Playlist =>
+      seasonalShown('new-year-music') && NEW_YEAR_TRACKS.length ? 'new-year'
+      : seasonalShown('christmas-music') && CHRISTMAS_TRACKS.length ? 'christmas'
+      : seasonalShown('july-4-music') && JULY4_TRACKS.length ? 'july-4'
+      : seasonalShown('st-patricks-music') && ST_PATRICKS_TRACKS.length ? 'st-patricks'
+      : 'jsb';
+    this.usePlaylist(want());
     if (typeof window === 'undefined') return;
+    effect(() => {
+      const c = want();
+      queueMicrotask(() => this.switchPlaylist(c));
+    });
     // Establish the session's shuffled playlist on site entry, regardless
     // of whether the music is ever turned ON.
     this.order = this.loadOrCreateOrder();
