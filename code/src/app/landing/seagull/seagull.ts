@@ -56,7 +56,8 @@ const LAND = { y: 470 };
 /** Touchdown ends here: body low enough that even raised wingtips are
  *  below the desk edge (~507). Reached SLOWLY (see visit): a fast plunge
  *  looked like it fell, and fading it out looked like it dissolved. */
-const SETTLE_Y = 760;   // just low enough that the raised wingtips (~250 px above the body at 1.42x) are below the edge
+const SETTLE_Y = 658;   // the flying head (~113 px above the body at 1.2x) ends exactly where the
+                        // sitting head starts (y ~545, just below the sill): one swaps for the other
 /** Take-off starts with the body here (the standing bird's body, behind the desk edge). */
 const LIFT_Y = 500;
 
@@ -209,34 +210,42 @@ export class Seagull {
     // a diagonal glide in, growing; it BRAKES just short of the sill, pulls
     // back and up a little, hovers a beat, then comes in toward the window
     // and down onto the sill (still angling, still growing), beating hard
-    // the whole time. Ends with even the raised wingtips below the desk edge.
+    // the whole time, until the touchdown below takes over.
     await this.run([
-      { transform: start, offset: 0, easing: 'cubic-bezier(0.3, 0.15, 0.6, 0.9)' },
-      { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.32, easing: 'linear' },
-      { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.5, easing: 'cubic-bezier(0.2, 0.5, 0.4, 1)' },
-      { transform: at(this.lx + 0.85 * dx, 440, 1.08), offset: 0.6, easing: 'ease-in-out' },    // brake (a gentle approach)
-      { transform: at(this.lx + 0.95 * dx, 412, 1.02), offset: 0.68, easing: 'ease-in-out' },    // back + up
-      { transform: at(this.lx + 0.94 * dx, 406, 1.01), offset: 0.75, easing: 'ease-in-out' },    // hover
-      { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 0.81, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
-      { transform: at(this.lx + 0.45 * dx, 500, 1.28), offset: 0.9, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
-      { transform: at(this.lx, SETTLE_Y, 1.42), offset: 1 },
-    ], 7000, 'linear');
+      { transform: start, offset: 0.0, easing: 'cubic-bezier(0.3, 0.15, 0.6, 0.9)' },
+      { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.358, easing: 'linear' },
+      { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.559, easing: 'cubic-bezier(0.2, 0.5, 0.4, 1)' },
+      { transform: at(this.lx + 0.85 * dx, 440, 1.08), offset: 0.67, easing: 'ease-in-out' },    // brake (a gentle approach)
+      { transform: at(this.lx + 0.95 * dx, 412, 1.02), offset: 0.759, easing: 'ease-in-out' },    // back + up
+      { transform: at(this.lx + 0.94 * dx, 406, 1.01), offset: 0.885, easing: 'ease-in-out' },    // hover
+      { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 1.0, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
+    ], 6270, 'linear');
+    if (this.destroyed) return;
+    // TOUCHDOWN: fastest beats all the way, a quick drop in toward the
+    // window until its head is just below the sill, exactly where the
+    // sitting dove's head starts; there the sitting dove replaces it in the
+    // same frame and pops straight up (a slow one-shot downstroke was tried:
+    // it read as a pause). No slowing, no hold.
+    await this.run([
+      { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 0 },
+      { transform: at(this.lx, SETTLE_Y, 1.2), offset: 1 },
+    ], 520, 'cubic-bezier(0.45, 0.05, 0.6, 1)');
     if (this.destroyed) return;
 
-    // on the sill: a beat, then the head pops up
+    // the swap: the flying dove goes and the sitting one appears in the same
+    // render, head in the same place, and pops straight up
     this.anim?.cancel();          // drop the flight's held end position
     this.facing.set(travel);      // perches facing the way it flew in (perched sprites face right; 'l' mirrors)
     this.base.set(at(this.px, DOWN_Y));
     this.phase.set('perched');
     await rendered();
-    this.later(250, async () => {
-      await this.run([{ transform: at(this.px, DOWN_Y) }, { transform: at(this.px, UP_Y - 6), offset: 0.75 }, { transform: at(this.px, UP_Y) }],
-        600, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
-      if (this.destroyed) return;
-      this.y = UP_Y;
-      this.base.set(at(this.px, UP_Y));
-      this.idle();
-    });
+    if (this.destroyed) return;
+    await this.run([{ transform: at(this.px, DOWN_Y) }, { transform: at(this.px, UP_Y - 6), offset: 0.75 }, { transform: at(this.px, UP_Y) }],
+      380, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
+    if (this.destroyed) return;
+    this.y = UP_Y;
+    this.base.set(at(this.px, UP_Y));
+    this.idle();
     perched = { px: this.px, leaveAt: Date.now() + STAY_MS };
     this.later(STAY_MS, () => this.leave());
   }
@@ -267,32 +276,45 @@ export class Seagull {
     this.leaving = true;
     perched = null;
     clearTimeout(this.idleTimer);
-    // crouch, then spring up into the real take-off clip
-    await this.run([{ transform: at(this.px, this.y) }, { transform: at(this.px, this.y + 18) }], 140, 'ease-in');
-    if (this.destroyed) return;
     this.n.update(v => v + 1);
     this.wing.set('takeoff');
     this.fading.set(false);
-    // the sprite as filmed (not mirrored)
-    this.facing.set('l');
-    this.base.set(at(this.lx, LIFT_Y));
+    // it leaves the way it's facing. The take-off clip (a three-quarter side
+    // view) heads RIGHT as filmed; '.fly' keeps it as filmed when facing is
+    // 'l', so flying right needs 'l' here.
+    const dir = this.facing() === 'r' ? 1 : -1;
+    this.facing.set(dir > 0 ? 'l' : 'r');
+    this.base.set(at(this.lx, 455, 0.85));
     this.phase.set('flying');
     await rendered();
-    // fast beats back AWAY from the window and UP (it shrinks), a split-second hover, then it climbs back up and
-    // OVER the house: rising fast while growing again (coming back toward
-    // us, overhead), leaving out the top of the window while still well
-    // short of full size, so it clears the roof instead of flying at the glass
-    await this.run([
-      { transform: at(this.lx, LIFT_Y, 1), offset: 0, easing: 'cubic-bezier(0.25, 0.7, 0.45, 1)' },
-      { transform: at(this.lx, 175, 0.27), offset: 0.33, easing: 'ease-in-out' },
-      { transform: at(this.lx, 167, 0.265), offset: 0.4, easing: 'ease-in-out' },
-      { transform: at(this.lx, 173, 0.26), offset: 0.46, easing: 'cubic-bezier(0.45, 0, 0.75, 0.75)' },
-      // no bank: straight up, higher and higher, growing as it comes back
-      // toward the building and passes over it
-      { transform: at(this.lx, 20, 0.42), offset: 0.57, easing: 'cubic-bezier(0.3, 0.2, 0.7, 1)' },
-      { transform: at(this.lx, -300, 0.68), offset: 0.75, easing: 'cubic-bezier(0.3, 0.2, 0.7, 1)' },
-      { transform: at(this.lx, -820, 1.15), offset: 1 },
-    ], 2600, 'linear');
+    // Scared off: ONE quick, seamless bolt out, away and DOWN together (no
+    // head-down pivot: tried, dropped). It never rises,
+    // so its vertical motion never reverses (that read as a pause at the
+    // furthest point out): it starts dropping at once, slowly, the drop
+    // accelerating as it goes; it shrinks at a constant rate (steadily
+    // receding), and tips head-down while still flying out, steepening into
+    // the dive. Sampled from smooth curves, linear between samples. Ends with
+    // even the raised wingtips below the desk edge.
+    const N = 64;                                              // fine enough for the frantic wobble
+    const frames: Keyframe[] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const sc = 0.85 * Math.pow(0.15 / 0.85, t);              // constant-rate recession
+      const y = 455 + 170 * Math.pow(t, 1.8);                  // dropping from the start (visible above the edge for the first half)
+      const x = this.lx + dir * 210 * Math.pow(t, 1.4);
+      // startled: a burst of craziness as it scrambles off the ledge, wild
+      // rocking (+-35 deg, ~14 swings/s) and jolts in position, dying away as
+      // it gets clear (first ~45%), then the clean bolt out, away and down
+      const c = t < 0.45 ? Math.pow(1 - t / 0.45, 1.3) : 0;
+      const wob = 35 * c * Math.sin(t * Math.PI * 2 / 0.175);    // 0.175 x 800 ms = 140 ms/cycle (~14 swings/s)
+      const jx = c * 14 * Math.sin(t * 97 + 1.3) * Math.cos(t * 41);
+      const jy = c * 9 * Math.sin(t * 83 + 0.4);
+      // and the whole body leans the way it's flying (right = tilted right)
+      const kb = Math.min(1, Math.max(0, (t - 0.15) / 0.4));
+      const lean = dir * 24 * kb * kb * (3 - 2 * kb);
+      frames.push({ transform: at(x + jx, y + jy, sc) + ` rotate(${(wob + lean).toFixed(1)}deg)`, offset: t });
+    }
+    await this.run(frames, 800, 'linear');                     // scared: chaos, then gone in a flash
     if (this.destroyed) return;
     this.phase.set('away');
     this.scheduleNext();
