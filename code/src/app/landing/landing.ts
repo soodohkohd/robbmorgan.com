@@ -6,9 +6,14 @@ import { Analytics } from '../analytics.service';
 import { DeskStateService } from './desk-state.service';
 import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
+import { NightSky } from './night-sky/night-sky';
 import { PalmLights } from './palm-lights/palm-lights';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { SkyPlane } from './sky-plane/sky-plane';
+import { DeskTerminal } from './desk-terminal/desk-terminal';
+import { Seagull } from './seagull/seagull';
+import { WeatherFx, type Weather } from './weather/weather';
+import { SanDiegoWeather } from './weather/san-diego-weather.service';
 
 type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -18,7 +23,8 @@ type SpotKey =
   | 'break'    | 'desk'        | 'rocket'
   | 'not-me'   // easter egg — briefly flashes "NOT ME!" on click
   | 'sound'    // toggles ambient JSB playback (no navigation)
-  | 'keyboard'; // not a destination — opens the time-of-day picker
+  | 'keyboard' // not a destination — opens the time-of-day picker
+  | 'terminal'; // the monitor's input box — opens the desk terminal
 
 interface Spot {
   key: SpotKey;
@@ -40,9 +46,10 @@ interface CapturePoint { x: number; y: number; }
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, NightStars, PalmLights, PalmTrunkLights, SkyPlane],
+  imports: [RouterLink, HolidayLights, NightStars, NightSky, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
+  host: { '(document:keydown)': 'onDocKey($event)' },
 })
 export class Landing {
   private router = inject(Router);
@@ -71,7 +78,31 @@ export class Landing {
      When open, the user can preview any time-of-day. Closing restores
      the scene to the live local-time variant. */
   pickerOpen = signal(false);
-  pickerSelection = signal<TimeOfDay | null>(null);
+  /* ---------- Weather on the window ----------
+     Live San Diego weather (Open-Meteo), overridable from the keyboard
+     picker's top row while it's open (reset on close, like the time). */
+  private sdWeather = inject(SanDiegoWeather);
+  weatherPick = signal<Weather | null>(null);
+  weather = computed<Weather>(() => this.weatherPick() ?? this.sdWeather.current());
+  readonly weatherOptions: readonly { label: string; value: Weather }[] = [
+    { label: 'Clear', value: 'clear' },
+    { label: 'Rain',  value: 'rain' },
+    { label: 'Storm', value: 'storm' },
+    { label: 'Fog',   value: 'fog' },
+    { label: 'Wind',  value: 'wind' },
+  ];
+
+  setWeatherPick(value: Weather): void {
+    this.weatherPick.set(value);
+    this.analytics.track('weather_set', { weather: value, via: 'picker' });
+  }
+
+  /** Dev only: `?time=night` (or morning / afternoon / evening) forces the scene. */
+  pickerSelection = signal<TimeOfDay | null>((() => {
+    if (!isDevMode() || typeof location === 'undefined') return null;
+    const t = new URLSearchParams(location.search).get('time');
+    return t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night' ? t : null;
+  })());
 
   readonly timeOptions: readonly { label: string; value: TimeOfDay }[] = [
     { label: 'Morning', value: 'morning'   },
@@ -789,6 +820,14 @@ The monitor should show a typing session now. Hot reload picks it up.
       polygon: '0,0.3 100,0 100,98.7 1.0,100',
     },
     {
+      // The Claude Code input box at the bottom of the monitor screen. After
+      // web-apps in the array so its button sits ABOVE the monitor's. No
+      // route: opens the desk terminal (so no mobile-nav entry either).
+      key: 'terminal',
+      label: 'Terminal',
+      polygon: '0,0 100,0 100,100 0,100',
+    },
+    {
       key: 'mobile-apps',
       label: 'Mobile Apps',
       route: '/mobile-apps',
@@ -883,6 +922,54 @@ The monitor should show a typing session now. Hot reload picks it up.
     },
   ];
 
+  /* ---------- Desk terminal ----------
+     Opened by the monitor's input-box hotspot, or by just starting to type
+     on the desk (the first key is carried into the prompt). */
+  terminalOpen = signal(false);
+  terminalInitial = signal('');
+
+  openTerminal(via: 'hotspot' | 'typing', initial = ''): void {
+    if (this.terminalOpen()) return;
+    this.terminalInitial.set(initial);
+    this.terminalOpen.set(true);
+    this.analytics.track('terminal_open', { via });
+  }
+
+  closeTerminal(): void {
+    this.terminalOpen.set(false);
+  }
+
+  onTerminalGo(route: string): void {
+    this.terminalOpen.set(false);
+    this.open(route);
+  }
+
+  onTerminalTime(t: TimeOfDay): void {
+    this.pickerSelection.set(t);
+    this.analytics.track('time_of_day_set', { time: t, via: 'terminal' });
+  }
+
+  /** Type-to-open: a plain printable key on the desk opens the terminal. */
+  onDocKey(ev: KeyboardEvent): void {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    if (this.terminalOpen()) {
+      // Keys typed in the instant before the terminal has mounted would be
+      // lost: buffer them into the initial text it reads when it focuses.
+      if (ev.key.length === 1 && !document.querySelector('app-desk-terminal input')) {
+        ev.preventDefault();
+        this.terminalInitial.update(s => s + ev.key);
+      }
+      return;
+    }
+    if (this.pickerOpen() || this.debug() || this.opening()) return;
+    if (ev.key.length !== 1 || ev.key === ' ') return;
+    const t = ev.target as HTMLElement | null;
+    if (t?.closest('input, textarea, select, [contenteditable]')) return;
+    if (!document.querySelector('.scene')?.getClientRects().length) return; // mobile card layout
+    ev.preventDefault();
+    this.openTerminal('typing', ev.key);
+  }
+
   open(route: string): void {
     if (this.opening()) return;
     this.opening.set(true);
@@ -915,6 +1002,10 @@ The monitor should show a typing session now. Hot reload picks it up.
     }
     if (spot.key === 'sound') {
       this.toggleSound();
+      return;
+    }
+    if (spot.key === 'terminal') {
+      this.openTerminal('hotspot');
       return;
     }
     if (spot.key === 'not-me') {
@@ -969,6 +1060,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   closePicker(): void {
     this.pickerOpen.set(false);
     this.pickerSelection.set(null);
+    this.weatherPick.set(null);
   }
 
   onSceneMouseMove(ev: MouseEvent): void {

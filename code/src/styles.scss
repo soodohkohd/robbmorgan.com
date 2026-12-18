@@ -834,12 +834,24 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   padding: 0.5rem 0.55rem;
   background: rgba(38, 24, 18, 0.88);
   border: 1px solid rgba(176, 136, 80, 0.55);
-  border-radius: 999px;
+  border-radius: 22px;
   box-shadow:
     0 8px 22px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(244, 234, 213, 0.08);
   transform: translateX(-50%);
   animation: time-picker-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* two rows: weather on top, time of day below, centered on each other */
+.time-picker-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.time-picker-row {
+  display: flex;
+  gap: 0.4rem;
 }
 
 @keyframes time-picker-in {
@@ -2038,6 +2050,92 @@ app-landing .palm-frond-cover.palm-breeze-3a {
 app-landing .palm-frond-cover.palm-breeze-3b {
   -webkit-mask-image: url(#palm3b-mask), var(--frond-mask);
   mask-image: url(#palm3b-mask), var(--frond-mask);
-  -webkit-mask-position: 0 0, -85.5cqw -5.35cqw;
-  mask-position: 0 0, -85.5cqw -5.35cqw;
+  -webkit-mask-position: 0 0, -84.9cqw -5.35cqw;
+  mask-position: 0 0, -84.9cqw -5.35cqw;
+}
+
+/* ============================================================
+   LANDING — terminal hotspot (monitor input box)
+   Offloaded from code/src/app/landing/landing.scss to keep that file
+   under its per-component style budget. Bbox measured from the
+   .vsc-input box inside .monitor-code; opens the desk terminal.
+   ============================================================ */
+app-landing .hotspot-outline[data-spot="terminal"],
+app-landing .hotspot[data-spot="terminal"] {
+  left: 42.06%;
+  top: 39.21%;
+  width: 20.74%;
+  height: 5.19%;
+}
+app-landing .hotspot[data-spot="terminal"] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* ============================================================
+   LANDING — wind (weather)
+   Offloaded from landing.scss (budget). .scene.windy (wind / storm
+   weather) scales the palm sway (--wind is read by the palm-sway
+   keyframes) and quickens it; covers share the classes, so they stay
+   in lock-step.
+   ============================================================ */
+app-landing .scene.windy .palm-breeze-layer { --wind: 1.7; }
+app-landing .scene.windy .palm-breeze-1 { animation-duration: 3.1s; }
+app-landing .scene.windy .palm-breeze-2 { animation-duration: 3.6s; }
+app-landing .scene.windy .palm-breeze-3a,
+app-landing .scene.windy .palm-breeze-3b { animation-duration: 2.8s; }
+app-landing .scene.windy .palm-breeze-4 { animation-duration: 3.3s; }
+app-landing .scene.windy .palm-breeze-5 { animation-duration: 2.9s; }
+
+
+/* ============================================================
+   LANDING — palm clean plate
+   Offloaded from landing.scss (budget). The scene with the swaying
+   crowns painted out (scene px 1030-1530 x 0-430), laid over the scene
+   image and under the .palm-breeze-* copies so the original palms never
+   ghost beside a swaying copy. Hidden during a scene swap like them.
+   ============================================================ */
+app-landing .palm-plate {
+  position: absolute;
+  left: calc(1030 / 1670 * 100%);
+  top: 0;
+  width: calc(500 / 1670 * 100%);
+  height: calc(430 / 941 * 100%);
+  background-size: 100% 100%;
+  pointer-events: none;
+  transition: opacity 350ms var(--ease-soft);
+}
+app-landing .scene.scene-swapping .palm-plate { opacity: 0; transition: none; }
+@media (prefers-reduced-motion: reduce) { app-landing .palm-plate { display: none; } }
+
+/* ============================================================
+   LANDING — palm 3b texture
+   Palm3's right half sways rigidly with its left half (shared pivot), so
+   at the frame it moves a few px. Its layer starts under the mullion and
+   uses its own texture (artifacts/make-palm-plates.py: the scene with the
+   frame + highlight replaced by the fronds continued leftward), so a
+   swing never shows a gap or drags a copy of the frame.
+   ============================================================ */
+app-landing .scene .palm-breeze-3a {
+  background-image: var(--p3a) !important;
+  background-size: 100% 100% !important;
+  background-position: 0 0 !important;
+}
+app-landing .scene .palm-breeze-3b {
+  background-image: var(--p3b) !important;
+  background-size: 100% 100% !important;
+  background-position: 0 0 !important;
+}
+
+/* The painting's top border (a dark line in the evening scene): a static
+   2 px strip over the crowns, so palm 1's swaying copy never tilts it. */
+app-landing .top-edge-patch {
+  position: absolute;
+  left: calc(1030 / 1670 * 100%);
+  top: 0;
+  width: calc(500 / 1670 * 100%);
+  height: calc(5 / 941 * 100%);
+  background-repeat: no-repeat;
+  background-size: 100cqw auto;
+  background-position: calc(-1030 / 1670 * 100cqw) 0;
+  pointer-events: none;
 }

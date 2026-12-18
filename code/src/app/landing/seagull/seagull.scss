@@ -1,0 +1,74 @@
+:host {
+  display: contents;
+}
+
+/* Tappable window glass (scene %, from scene px / 1670 x 941):
+   left   = left window, right of the curtain's slanted edge, above the radio
+   top    = middle window above the monitor (x 570-1085, y 0-125)
+   mid    = middle window right of the monitor, above the books
+   right  = right window past the mullion, above the mug */
+.glass {
+  position: absolute;
+  top: 0;
+  pointer-events: auto;
+}
+.glass-left  {
+  left: 17.07%; width: 13.77%; height: 35.07%;
+  clip-path: polygon(8.7% 0, 100% 0, 100% 100%, 0 100%);   /* curtain edge 305 -> 285 px */
+}
+.glass-top   { left: 34.13%; width: 30.84%; height: 13.28%; }
+.glass-mid   { left: 64.97%; width: 17.9%;  height: 46.4%; }
+.glass-right { left: 85.57%; width: 14.43%; height: 50.4%; }
+
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: url(#gull-mask);
+  mask: url(#gull-mask);
+  /* photographed in bright midday sun: a touch softer + warmer to sit in
+     the scene's light and depth of field */
+  filter: blur(0.35px) sepia(0.12) saturate(1.05) brightness(0.96);
+}
+:host([data-time='morning']) .layer { filter: blur(0.35px) brightness(1.02) saturate(0.92); }
+:host([data-time='evening']) .layer { filter: blur(0.35px) sepia(0.45) saturate(1.35) brightness(0.8); }
+
+/* Anchor at 0,0; moved by translate() in cqw, scaled around the anchor. */
+.bird {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.sprite {
+  position: absolute;
+  img { display: block; width: 100%; height: 100%; }
+}
+
+/* Perched: 360x320 source shown at 240x213 scene px (1 px = 0.05988cqw).
+   Feet = bottom edge, head at 73% across: the anchor is (head x, feet). */
+.perch {
+  left: calc(-175 * 0.05988cqw);
+  top: calc(-213 * 0.05988cqw);
+  width: calc(240 * 0.05988cqw);
+  height: calc(213 * 0.05988cqw);
+  transform-origin: 73% 45%;            /* the neck */
+  transform: rotate(var(--lift, 0deg));
+  transition: transform 0.22s ease-out;
+  &.to-left img { transform: scaleX(-1); transform-origin: 73% 50%; }
+}
+
+/* Flying: 680 px source canvas (500 px file) shown at 680 scene px, body centered.
+   The clips' bird faces LEFT; '.to-left' keeps it, otherwise mirrored. */
+.fly {
+  left: calc(-340 * 0.05988cqw);
+  top: calc(-340 * 0.05988cqw);
+  width: calc(680 * 0.05988cqw);
+  height: calc(680 * 0.05988cqw);
+  transition: opacity 0.35s ease-in;
+  img { transform: scaleX(-1); }
+  &.to-left img { transform: none; }
+  &.fading { opacity: 0; }
+}

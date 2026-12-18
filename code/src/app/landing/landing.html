@@ -27,6 +27,9 @@
     [class.debug]="debug()"
     [class.capturing]="captureState() === 'capturing'"
     [class.scene-swapping]="!sceneSettled()"
+    [style.--p3b]="'url(/palm3b-' + activeTime() + '.webp)'"
+    [style.--p3a]="'url(/palm3a-' + activeTime() + '.webp)'"
+    [class.windy]="weather() === 'wind' || weather() === 'storm'"
     [class.wave-loading]="!waveReady()"
     (mousemove)="onSceneMouseMove($event)"
     (click)="onSceneClick($event)"
@@ -58,15 +61,10 @@
          once the night scene has settled (not mid-crossfade). -->
     @if (activeTime() === 'night' && sceneSettled()) {
       <app-night-stars aria-hidden="true" />
+      <!-- moonlight glittering on the ocean + a rare shooting star -->
+      <app-night-sky aria-hidden="true" />
     }
 
-    <!-- SEASONAL (tag: palm-lights): thin strand wrapped up the three tall
-         palm trunks, night scene only. Mounted BELOW the palm-breeze layers
-         so the swaying crowns paint over the top of each strand (trunks are
-         static; only crowns sway). Crown bulbs live inside the sway layers. -->
-    @if (activeTime() === 'night' && sceneSettled()) {
-      <app-palm-trunk-lights />
-    }
 
     <!-- Palm breeze: one copy of the scene per palm crown, each
          clipped to its captured polygon (fronds only — trunks
@@ -102,11 +100,11 @@
         </filter>
         <filter id="palm3a-feather" primitiveUnits="objectBoundingBox"
                 x="-35%" y="-25%" width="170%" height="150%">
-          <feGaussianBlur stdDeviation="0.053 0.021" />
+          <feGaussianBlur stdDeviation="0.042 0.021" />
         </filter>
         <filter id="palm3b-feather" primitiveUnits="objectBoundingBox"
                 x="-45%" y="-25%" width="190%" height="150%">
-          <feGaussianBlur stdDeviation="0.079 0.024" />
+          <feGaussianBlur stdDeviation="0.063 0.024" />
         </filter>
 
         <mask id="palm1-mask" maskContentUnits="objectBoundingBox">
@@ -119,14 +117,26 @@
         </mask>
         <mask id="palm3a-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm3a-feather)" fill="#fff"
-            points="1,0 0.971,1 0.676,0.948 0.382,0.851 0.176,0.721 0.029,0.578 0.235,0.396 0,0.351 0.324,0.286 0.265,0.182 0.618,0.11" />
+            points="1,0 1,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0" />
         </mask>
         <mask id="palm3b-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm3b-feather)" fill="#fff"
-            points="0.043,0 0.478,0.075 0.826,0.231 0.957,0.403 1,0.657 0.652,0.851 0.304,0.978 0,1" />
+            points="0,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 0,1" />
         </mask>
       </defs>
     </svg>
+    <!-- Clean plate: the scene with the swaying crowns painted OUT
+         (artifacts/make-palm-plates.py), under the breeze layers, so the
+         static palms never show beside a swaying copy. -->
+    <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + activeTime() + '.webp)'" aria-hidden="true"></div>
+    <!-- SEASONAL (tag: palm-lights): thin strand wrapped up the three tall
+         palm trunks, night scene only. Mounted ABOVE the palm clean plate (which
+         contains the trunks and would hide it) and BELOW the palm-breeze layers
+         so the swaying crowns paint over the top of each strand (trunks are
+         static; only crowns sway). Crown bulbs live inside the sway layers. -->
+    @if (activeTime() === 'night' && sceneSettled()) {
+      <app-palm-trunk-lights />
+    }
     <div class="palm-breeze-layer palm-breeze-1"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="palm-breeze-layer palm-breeze-2"
@@ -142,8 +152,7 @@
     <!-- Static strip of the scene over the right-window mullion, above the
          swaying crowns: palm3's crown is split across the mullion (3a/3b) and
          its sway would otherwise drag fronds over the frame. -->
-    <div class="mullion-patch"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+
 
     <!-- Distant airplane + contrail crossing the high sky, left -> right.
          Mounted ABOVE the palm-breeze layers and UNDER the frond covers below
@@ -169,6 +178,13 @@
         @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights [crown]="c" /> }
       </div>
     }
+    <!-- Static strips of the scene over the mullion and the top edge, ABOVE
+         the swaying crowns AND their frond covers, so nothing that sways can
+         ever slide over the window frame. -->
+    <div class="top-edge-patch" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <div class="mullion-patch"
+         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+
 
     <!-- Beach surf: a pre-rendered LOOPING WARP — the surf/foam dragged up
          the sand by an inverse-distance-weighted (Shepard) warp that can't
@@ -233,9 +249,6 @@
       <span class="monitor-clock-mm">{{ clockTime().mm }}</span>
     </div>
 
-    <!-- SEASONAL (tag: christmas-lights): lights around the monitor. On/off/
-         auto-window is controlled in app/seasonal.ts. -->
-    <app-holiday-lights />
 
     <!-- iPhone "New Message" notification — pre-rendered image
          (opaque, perspective-warped, tint baked in). One element
@@ -293,7 +306,26 @@
            alt="" />
     </div>
 
-<!-- Matching glow over the radio face/display strip — clipped
+    <!-- Weather, part 1: fog / overcast out in the world, behind the gull. -->
+    <app-weather part="outside" [kind]="weather()" [time]="activeTime()" />
+    <!-- (After the distant birds so the gull, much nearer, is in front of
+         them.) A seagull lands on the sill OUTSIDE the right window (lower than
+         the desk), peeks over the coffee mug, looks around, and flies off.
+         Tap the glass to knock; two quick taps scare it away. No visits at
+         night (gulls roost), but the glass still knocks. -->
+    @if (sceneSettled()) {
+      <app-seagull [time]="activeTime()" />
+    }
+
+<!-- Weather, part 2: rain on the glass, in front of the gull. -->
+    <app-weather part="glass" [kind]="weather()" [time]="activeTime()" />
+
+    <!-- SEASONAL (tag: christmas-lights): lights around the monitor. After the
+         weather layers: the lights are inside the room, in front of fog / rain. On/off/
+         auto-window is controlled in app/seasonal.ts. -->
+    <app-holiday-lights />
+
+    <!-- Matching glow over the radio face/display strip — clipped
          to the captured parallelogram, pulses with the sound. -->
     <div class="radio-face-glow" [class.is-active]="audioPlaying()" [class.is-hint]="radioHint()" aria-hidden="true"></div>
 
@@ -388,6 +420,13 @@
       }
     }
 
+    <!-- Desk terminal: opened from the monitor's input box (terminal hotspot)
+         or by typing on the desk. Fixed overlay; zooms out of the monitor. -->
+    @if (terminalOpen()) {
+      <app-desk-terminal [initial]="terminalInitial()" (closed)="closeTerminal()"
+                         (go)="onTerminalGo($event)" (time)="onTerminalTime($event)" />
+    }
+
     <!-- Time-of-day picker (opened by the keyboard hotspot). Floats
          centered at the bottom of the scene. Click-stop so picker
          interactions don't register as scene clicks during capture. -->
@@ -395,17 +434,31 @@
       <div
         class="time-picker"
         role="dialog"
-        aria-label="Choose scene time of day"
+        aria-label="Choose the scene's weather and time of day"
         (click)="$event.stopPropagation()"
       >
-        @for (opt of timeOptions; track opt.value) {
-          <button
-            type="button"
-            class="time-picker-btn"
-            [class.is-active]="activeTime() === opt.value"
-            (click)="setPickerSelection(opt.value)"
-          >{{ opt.label }}</button>
-        }
+        <div class="time-picker-rows">
+          <div class="time-picker-row" role="group" aria-label="Weather">
+            @for (opt of weatherOptions; track opt.value) {
+              <button
+                type="button"
+                class="time-picker-btn"
+                [class.is-active]="weather() === opt.value"
+                (click)="setWeatherPick(opt.value)"
+              >{{ opt.label }}</button>
+            }
+          </div>
+          <div class="time-picker-row" role="group" aria-label="Time of day">
+            @for (opt of timeOptions; track opt.value) {
+              <button
+                type="button"
+                class="time-picker-btn"
+                [class.is-active]="activeTime() === opt.value"
+                (click)="setPickerSelection(opt.value)"
+              >{{ opt.label }}</button>
+            }
+          </div>
+        </div>
         <button
           type="button"
           class="time-picker-close"

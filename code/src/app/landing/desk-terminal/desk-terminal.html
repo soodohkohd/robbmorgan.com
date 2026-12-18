@@ -1,0 +1,31 @@
+<div class="backdrop" (click)="onBackdrop($event)">
+  <div class="window" #panel (click)="focusField()">
+    <div class="chrome">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="title">guest&#64;robbmorgan.com: ~/desk</span>
+      <button type="button" class="x" aria-label="Close terminal" (click)="close(); $event.stopPropagation()">✕</button>
+    </div>
+
+    <div class="scroll" #scroller>
+      <div class="welcome">
+        <p><span class="accent">✻</span> Welcome to <b>Robb's desk</b>!</p>
+        <p class="dim">Try <span class="cmd">help</span>, <span class="cmd">ls</span>, <span class="cmd">cat resume.txt</span>, <span class="cmd">whoami</span>, or <span class="cmd">sudo make coffee</span>.</p>
+        <p class="dim">cwd: /home/robb/desk</p>
+      </div>
+
+      <div class="out" aria-live="polite">
+        @for (line of lines(); track $index) {
+          <div class="line">@for (s of line; track $index) {<span [class]="s.c ?? ''">{{ s.t }}</span>}</div>
+        }
+      </div>
+    </div>
+
+    <label class="input" [class.busy]="busy()">
+      <span class="prompt" aria-hidden="true">&gt;</span>
+      <input #field type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+             aria-label="Terminal command" [placeholder]="lines().length ? '' : 'Type a command...'"
+             (input)="onInput($event)" (keydown)="onKey($event)" />
+    </label>
+    <div class="hint">tab to complete · ↑↓ history · esc to close</div>
+  </div>
+</div>

@@ -116,8 +116,8 @@
    + alternate decelerates at each end, the way a frond settles before
    the breeze pushes it back — reads as a continuous, gentle sway. */
 @keyframes palm-sway {
-  from { transform: rotate(calc(var(--sway, 0.8deg) * -1)); }
-  to   { transform: rotate(var(--sway, 0.8deg)); }
+  from { transform: rotate(calc(var(--sway, 0.8deg) * var(--wind, 1) * -1)); }
+  to   { transform: rotate(calc(var(--sway, 0.8deg) * var(--wind, 1))); }
 }
 
 /* palm1 — leftmost crown. */
@@ -162,20 +162,18 @@
 .palm-breeze-3a {
   left: 79.2%;
   top: 10.4%;
-  width: 3.4%;
+  width: 4.34%;  /* runs UNDER the mullion (texture: palm3a-<time>.webp) */
   height: 15.4%;
-  background-position: -79.2cqw -5.86cqw;
-  transform-origin: 141.2% 94.8%; /* shared palm3 pivot ~84%/25% */
+  transform-origin: 110.6% 94.8%; /* shared palm3 pivot ~84%/25% */
   -webkit-mask: url(#palm3a-mask);
   mask: url(#palm3a-mask);
 }
 .palm-breeze-3b {
-  left: 85.5%;
+  left: 84.9%;   /* starts UNDER the mullion (texture: palm3b-<time>.webp) */
   top: 9.5%;
-  width: 2.3%;
+  width: 2.9%;
   height: 13.4%;
-  background-position: -85.5cqw -5.35cqw;
-  transform-origin: -65.2% 115.7%;
+  transform-origin: -31% 115.7%; /* shared palm3 pivot */
   -webkit-mask: url(#palm3b-mask);
   mask: url(#palm3b-mask);
 }
@@ -341,6 +339,7 @@
   [data-spot="music"],
   [data-spot="contact"],
   [data-spot="keyboard"],
+  [data-spot="terminal"],
   [data-spot="roots"],
   [data-spot="break"],
   [data-spot="desk"],
@@ -826,6 +825,7 @@
   [data-spot="music"],
   [data-spot="contact"],
   [data-spot="keyboard"],
+  [data-spot="terminal"],
   [data-spot="roots"],
   [data-spot="break"],
   [data-spot="desk"],

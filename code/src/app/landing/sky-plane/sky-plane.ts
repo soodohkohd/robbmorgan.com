@@ -59,12 +59,12 @@ interface Route {
 }
 
 /* One plane at a time, alternating:
-     page load -> 9-12 s -> EAST (big, L->R, 2 min)
+     page load -> EAST right away (big, L->R, 2 min), like the birds
      EAST ends -> 23-33 s -> WEST (small, R->L, higher, 5 min)
      WEST ends -> 1.5-2.5 min -> EAST ... */
 const ROUTES: Record<string, Route> = {
   east: {
-    dir: 'ltr', ms: 120_000, first: [9_000, 12_000],
+    dir: 'ltr', ms: 120_000, first: [0, 0],
     then: { route: 'west', after: [23_000, 33_000] },
     top: '3.6%', plane: '1cqw', len: '26cqw', trailH: '0.55cqw', fade: 1,
   },

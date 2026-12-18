@@ -1,0 +1,217 @@
+#!/usr/bin/python3
+"""Clean plates under the swaying palm crowns: code/public/palm-plate-<time>.webp.
+
+The .palm-breeze-* layers are masked COPIES of the scene that rotate. The
+scene image underneath still has the original crowns, so whenever a copy
+swings aside the static palm shows through as a ghost (obvious in the
+'wind' weather). This paints the crowns OUT of a crop of each scene: inside
+each breeze layer's mask (+ a margin), palm pixels (fronds and the trunk
+tops they carry) are filled from the surrounding sky / ocean by normalized
+convolution at growing radii (a smooth inpaint). The page lays the plate over
+the scene image and under the breeze layers.
+
+Region: scene px PLATE_BOX. Rerun if a desk-scene image or a palm-breeze
+bbox / mask changes.
+
+Usage: /usr/bin/python3 artifacts/make-palm-plates.py [--preview DIR]
+"""
+import os, sys
+from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+W, H = 1670, 941
+PLATE_BOX = (1030, 0, 1530, 430)
+
+# palm-breeze layer bboxes (% of the scene, from landing.scss) + their masks
+# (objectBoundingBox points from landing.html / clip-path % from landing.scss)
+LAYERS = {
+    '1':  ((62.5, 0.1, 10.0, 17.9), '0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.26,0.788 0.21,0.709 0.09,0.698 0,0.62 0.02,0.425 0.09,0.179'),
+    '2':  ((72.3, 1.4, 9.0, 18.1), '0.522,0 0.722,0.044 0.867,0.122 0.967,0.254 1,0.414 0.978,0.525 0.933,0.624 0.867,0.768 0.744,0.873 0.622,0.972 0.522,1 0.389,0.989 0.278,0.923 0.156,0.845 0.056,0.713 0.022,0.552 0,0.414 0.067,0.254 0.244,0.061'),
+    '3a': ((79.2, 10.4, 4.34, 15.4), '1,0 1,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0'),
+    '3b': ((84.9, 9.5, 2.9, 13.4), '0,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 0,1'),
+    '4':  ((69.3, 32.2, 4.6, 7.9), '.565,0 .826,.076 1,.316 1,.57 .957,.81 .739,1 .543,.987 .348,.962 .109,.81 0,.532 .043,.241 .283,.013'),
+    '5':  ((75.4, 38.0, 3.0, 6.1), '.5,0 .8,.098 .967,.311 1,.639 .8,.787 .567,1 .267,.984 .033,.803 0,.541 .067,.164'),
+}
+TOP_KEEP = 9        # px: the top rows stay original (border + frond tops),
+                    # so a tilting crown never uncovers sky at the top edge
+GROW_OUT = 4        # px: erase a little beyond each crown mask (outer tips)
+GROW_OUT_3B = 6     # (a bigger margin erased open sky + clouds: don't)
+TRUNK_HALF = 7      # px: half-width of the protected trunk column
+# trunk centerlines (scene px), same as palm-trunk-lights.ts: top -> bottom
+TRUNKS = [((1124, 172), (1102, 360)), ((1276.5, 186), (1251, 432)), ((1374, 248), (1341, 412))]
+GROW = 5            # px around palm pixels (the photo's soft frond halo)
+MULLION = (1376, 1430)
+
+def palm_pixels(t, a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    if t == 'night':
+        return lum < 17
+    if t == 'evening':
+        return lum < 100
+    return (lum < 115) | ((g > b + 6) & (lum < 195))
+
+def blur(x, r):
+    """Float Gaussian-ish blur: three passes of a separable box filter."""
+    k = max(1, int(r))
+    for _ in range(3):
+        for ax in (0, 1):
+            c = np.cumsum(np.pad(x, [(k + 1, k) if i == ax else (0, 0) for i in range(x.ndim)], mode='edge'), axis=ax)
+            hi = np.take(c, range(2 * k + 1, c.shape[ax]), axis=ax)
+            lo = np.take(c, range(0, c.shape[ax] - 2 * k - 1), axis=ax)
+            x = (hi - lo) / (2 * k + 1)
+    return x
+
+def inpaint(a, hole, dirty=None):
+    """Row-wise fill: sky and ocean change mostly top-to-bottom (and the
+    horizon is a hard line), so each hole run in a row is spanned linearly
+    between the real pixels just left and right of it (a few px in, to skip
+    anti-aliased edges). Then a light blur INSIDE the hole only."""
+    out = a.copy()
+    Hh, Ww = hole.shape
+    unfilled = np.zeros(hole.shape, bool)
+    for y in range(Hh):
+        row = hole[y]
+        x = 0
+        while x < Ww:
+            if not row[x]:
+                x += 1; continue
+            x2 = x
+            while x2 < Ww and row[x2]: x2 += 1
+            # sample the nearest CLEAN pixels (skip kept trunks, other palms)
+            bad = dirty[y] if dirty is not None else row
+            xl = x - 1
+            while xl >= 0 and x - xl < 40 and (bad[xl] or row[xl]): xl -= 1
+            if xl >= 0 and (bad[xl] or row[xl]): xl = -1          # too far: no left sample
+            xr = x2
+            while xr < Ww and xr - x2 < 40 and (bad[xr] or row[xr]): xr += 1
+            if xr < Ww and (bad[xr] or row[xr]): xr = Ww
+            l = a[y, max(0, xl - 2):xl + 1].mean(0) if xl >= 0 else None
+            r = a[y, xr:min(Ww, xr + 3)].mean(0) if xr < Ww else None
+            if l is None: l = r
+            if r is None: r = l
+            if l is None:                      # nothing clean in this row
+                unfilled[y, x:x2] = True; x = x2; continue
+            n = x2 - x
+            t = (np.arange(n) + 1) / (n + 1)
+            out[y, x:x2] = l[None] * (1 - t[:, None]) + r[None] * t[:, None]
+            x = x2
+    # rows with no clean pixel: fill those columns from the nearest filled
+    # pixels above and below instead
+    if unfilled.any():
+        for x in np.nonzero(unfilled.any(0))[0]:
+            col = unfilled[:, x]
+            for y in np.nonzero(col)[0]:
+                # copy the nearest filled pixel ABOVE (the sky), never from
+                # below (city lights / shore would smear up into the sky)
+                above = np.nonzero(~col[:y])[0]
+                src = above[-1] if len(above) else np.nonzero(~col)[0][0]
+                out[y, x] = out[src, x]
+    sm = blur(out, 2)
+    out[hole] = sm[hole]
+    return out
+
+def main():
+    prev = sys.argv[sys.argv.index('--preview') + 1] if '--preview' in sys.argv else None
+    x0, y0, x1, y1 = PLATE_BOX
+    # Erase every frond in and just around each crown mask (grown OUT a few
+    # px, so even the outer tips and the drooping lower fronds go; the swaying
+    # copy carries them). Only a narrow column around each TRUNK is kept, so
+    # the trunk never shows a gap under the swaying crown.
+    reg = np.zeros((y1 - y0, x1 - x0), bool)
+    for key, ((l, t, w, h), pts) in LAYERS.items():
+        if key in ('4', '5'):
+            continue          # the small distant palms barely sway: leave them (a fill there shows as a halo)
+        L, T, Wd, Ht = l / 100 * W, t / 100 * H, w / 100 * W, h / 100 * H
+        poly = [(L + float(p.split(',')[0]) * Wd - x0, T + float(p.split(',')[1]) * Ht - y0) for p in pts.split()]
+        m = Image.new('L', (x1 - x0, y1 - y0), 0)
+        ImageDraw.Draw(m).polygon(poly, fill=255)
+        g = GROW_OUT_3B if (l, t) == LAYERS['3b'][0][:2] else GROW_OUT
+        reg |= np.asarray(m.filter(ImageFilter.MaxFilter(2 * g + 1))) > 0
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    for (tx0, ty0), (tx1, ty1) in TRUNKS:
+        cx = tx0 + (tx1 - tx0) * (yy - ty0) / (ty1 - ty0)
+        reg &= ~((np.abs(xx - cx) <= TRUNK_HALF) & (yy >= ty0 - 6))
+    reg[:TOP_KEEP - y0, :] = False                        # the scene's top border rows stay
+    # the mullion stays; it LEANS (1384-1427 at the top, 1376-1417 at y 507)
+    for yy_ in range(y1 - y0):
+        f = (yy_ + y0) / 507
+        reg[yy_, int(1383 - 8 * f) - x0:int(1428 - 10 * f) - x0] = False
+    for t in ('morning', 'afternoon', 'evening', 'night'):
+        im = Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(PLATE_BOX)
+        a = np.asarray(im).astype(np.float64)
+        palm = palm_pixels(t, a)
+        # + the soft halo: pixels clearly darker / greener than this row's sky,
+        # but ONLY right next to real fronds (darker evening clouds are not palms)
+        halo = np.zeros_like(palm)
+        for yy in range(a.shape[0]):
+            row = a[yy]; lum = row.sum(1)
+            sky = np.median(row[lum >= np.percentile(lum, 80)], 0)
+            d = np.sqrt(((row - sky) ** 2).sum(1))
+            halo[yy] = (d > 28) & (lum < sky.sum() - 15)
+        near = np.asarray(Image.fromarray((palm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+        palm |= halo & near
+        palm_all = palm.copy()
+        palm &= reg
+        palm = np.asarray(Image.fromarray((palm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * GROW + 1))) > 0
+        palm &= reg
+        dirty = np.asarray(Image.fromarray((palm_all * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+        dirty[118 - y0:, :1090 - x0] = True        # the monitor (its screen glows): never sample it
+        out = inpaint(a, palm, dirty)
+        # a touch of grain so the fill doesn't read as a flat smear
+        out[palm] += np.random.default_rng(1).normal(0, 1.2, (palm.sum(), 3))
+        plate = Image.fromarray(out.clip(0, 255).astype(np.uint8))
+        p = os.path.join(ROOT, 'code', 'public', f'palm-plate-{t}.webp')
+        plate.save(p, 'webp', quality=88, method=6)
+        print(t, os.path.getsize(p), 'bytes')
+        if prev:
+            plate.save(os.path.join(prev, f'plate-{t}.png'))
+
+def sample_cols(a, xs):
+    """Columns of a at fractional x positions (linear interpolation)."""
+    x0 = np.clip(np.floor(xs).astype(int), 0, a.shape[1] - 2)
+    f = (xs - x0)[None, :, None]
+    return a[:, x0] * (1 - f) + a[:, x0 + 1] * f
+
+def palm3a_textures():
+    """Same idea for .palm-breeze-3a (scene px 1323-1395 x 98-243): its box
+    runs right UNDER the mullion; the frame (x > 1380) is covered by the
+    fronds just left of it, smoothly stretched. 3x size."""
+    box = (1323, 98, 1395, 243)
+    for t in ('morning', 'afternoon', 'evening', 'night'):
+        a = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(box)).astype(np.float64)
+        # STRETCH the real fronds of x 1365-1380 smoothly over 1365-1395
+        # (identity at 1365, so the join is seamless; streaks and a mirror
+        # both looked fake)
+        xs = np.arange(1365, 1395).astype(float)
+        u = (xs - 1365) / 30
+        src = 1365 + 30 * u - 15 * u * u
+        a[:, 1365 - box[0]:1395 - box[0]] = sample_cols(a, src - box[0])
+        im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
+        p = os.path.join(ROOT, 'code', 'public', f'palm3a-{t}.webp')
+        im.save(p, 'webp', quality=90, method=6)
+        print('palm3a', t, os.path.getsize(p))
+
+def palm3b_textures():
+    """Texture for the .palm-breeze-3b layer (scene px 1418-1466 x 89-215,
+    i.e. its box, which starts UNDER the mullion): the scene, with the frame
+    and its bright highlight (x < 1432) covered by the fronds just right
+    of it, smoothly stretched, so they continue under the frame. 3x size."""
+    box = (1418, 89, 1466, 215)
+    for t in ('morning', 'afternoon', 'evening', 'night'):
+        a = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(box)).astype(np.float64)
+        # STRETCH the real fronds of x 1432-1448 smoothly over 1418-1448
+        xs = np.arange(1418, 1449).astype(float)
+        u = (1448 - xs) / 30
+        src = 1448 - 30 * u + 14 * u * u
+        a[:, 0:1449 - box[0]] = sample_cols(a, src - box[0])
+        im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
+        p = os.path.join(ROOT, 'code', 'public', f'palm3b-{t}.webp')
+        im.save(p, 'webp', quality=90, method=6)
+        print('palm3b', t, os.path.getsize(p))
+
+if __name__ == '__main__':
+    main()
+    palm3a_textures()
+    palm3b_textures()

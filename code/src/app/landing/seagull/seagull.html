@@ -1,0 +1,49 @@
+<!-- Where the outside world shows through the right side of the window, in
+     scene px (scaled to the scene box): white = the gull may show. The
+     monitor, mullion, book stack, mug and desk are cut out (black). -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <mask id="gull-mask" maskContentUnits="objectBoundingBox">
+      <g transform="scale(0.000598802 0.001062699)">
+        <!-- middle window: the strip above the monitor and everything right
+             of it, and the right window; all down to the desk's back edge
+             (~507). The mullion between them LEANS (perspective): measured
+             1384-1426 at the top, 1376-1417 at sill height. -->
+        <rect x="570" y="0" width="515" height="122" fill="#fff" />
+        <polygon points="1085,0 1384,0 1376,507 1085,507" fill="#fff" />
+        <polygon points="1427,0 1670,0 1670,507 1418,507 1417,420" fill="#fff" />
+        <!-- book stack -->
+        <polygon points="1202,438 1468,462 1468,520 1100,520 1100,478 1137,473" fill="#000" />
+        <!-- coffee mug: rim ellipse + body -->
+        <ellipse cx="1568" cy="490" rx="70" ry="15" fill="#000" />
+        <rect x="1498" y="490" width="140" height="30" fill="#000" />
+      </g>
+    </mask>
+  </defs>
+</svg>
+
+<!-- Every window pane: tap it (knock sound); two quick taps scare the gull.
+     Under the hotspots in DOM order, so the desk objects still click through. -->
+<div class="glass glass-left" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-top" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-mid" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-right" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
+
+<div class="layer" aria-hidden="true">
+  @if (phase() !== 'away') {
+    <div class="bird" #bird [style.transform]="base()">
+      @if (phase() === 'perched') {
+        <!-- standing on the sill: feet on the anchor, head over the gap -->
+        <div class="sprite perch" [class.to-left]="facing() === 'l'"
+             [style.--lift]="(facing() === 'l' ? lift() : -lift()) + 'deg'">
+          <img [src]="src()" alt="" />
+        </div>
+      } @else {
+        <!-- flying: body on the anchor -->
+        <div class="sprite fly" [class.to-left]="facing() === 'l'" [class.fading]="fading()">
+          <img [src]="src()" alt="" />
+        </div>
+      }
+    </div>
+  }
+</div>
