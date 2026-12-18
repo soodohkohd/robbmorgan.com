@@ -8,15 +8,17 @@
         <!-- middle window: the strip above the monitor and everything right
              of it, and the right window; all down to the desk's back edge
              (~507). The mullion between them LEANS (perspective): measured
-             1384-1426 at the top, 1376-1417 at sill height. -->
+             1386-1429 at the top, 1379-1419 at sill height (its soft edge
+             included); the openings stop 2-3 px short of it so the whole
+             frame always stays in front of the bird. -->
         <rect x="570" y="0" width="515" height="122" fill="#fff" />
-        <polygon points="1085,0 1384,0 1376,507 1085,507" fill="#fff" />
-        <polygon points="1427,0 1670,0 1670,507 1418,507 1417,420" fill="#fff" />
+        <polygon points="1083,0 1382,0 1374,507 1140,507 1083,502" fill="#fff" />  <!-- right up to the monitor edge (~1083); the desk edge there is ~503 -->
+        <polygon points="1432,0 1670,0 1670,507 1421,507 1421,420" fill="#fff" />
         <!-- book stack -->
-        <polygon points="1202,438 1468,462 1468,520 1100,520 1100,478 1137,473" fill="#000" />
+        <polygon points="1202,438 1461,462 1459,520 1127,520 1128,479 1134,471" fill="#000" />
         <!-- coffee mug: rim ellipse + body -->
-        <ellipse cx="1568" cy="490" rx="70" ry="15" fill="#000" />
-        <rect x="1498" y="490" width="140" height="30" fill="#000" />
+        <ellipse cx="1568" cy="491" rx="70" ry="15" transform="rotate(4.2 1568 491)" fill="#000" /> <!-- the rim tilts: right side ~10 px lower -->
+        <polygon points="1498,486 1638,496 1638,520 1498,520" fill="#000" />
       </g>
     </mask>
   </defs>

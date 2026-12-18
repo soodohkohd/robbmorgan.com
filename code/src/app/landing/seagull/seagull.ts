@@ -39,16 +39,25 @@ const PX = 100 / 1670;
 const at = (x: number, y: number, s = 1) =>
   `translate(${(x * PX).toFixed(3)}cqw, ${(y * PX).toFixed(3)}cqw) scale(${s})`;
 
-/** Perched: x = the head (in the gap between books ~1468 and mug ~1499);
- *  y = the FEET on the sill. UP shows head + neck over the desk edge (~507);
- *  DOWN is out of sight below it. */
+/** Perched: x = the head; y = the FEET on the sill. UP shows head + neck
+ *  over the desk edge (~507); DOWN is out of sight below it.
+ *  Each visit lands at a random spot along the sill (head x, scene px)
+ *  anywhere from the monitor to the mug, except right behind the leaning
+ *  mullion (~1376-1426). Always the same height: the sill is level, so
+ *  behind the books or the mug it is partly (or fully) hidden by them.
+ *  (Standing taller behind them was tried and looked wrong.) */
+const PERCH_SPOTS: [number, number][] = [[1092, 1368], [1434, 1600]];
 const PERCH_X = 1484;
 const UP_Y = 593;
 const DOWN_Y = 705;
 /** Flying: anchor = the body. Touchdown + the drop behind the desk. */
-const LAND = { x: 1478, y: 470 };
-/** Arrival ends here: body low enough that even raised wingtips are below the desk edge. */
-const BELOW_Y = 820;
+/** Body is this far left of the head when it touches down. */
+const LAND_DX = -6;
+const LAND = { y: 470 };
+/** Touchdown ends here: body low enough that even raised wingtips are
+ *  below the desk edge (~507). Reached SLOWLY (see visit): a fast plunge
+ *  looked like it fell, and fading it out looked like it dissolved. */
+const SETTLE_Y = 790;   // at 1.5x the raised wingtips are ~265 px above the body: all below the edge
 /** Take-off starts with the body here (the standing bird's body, behind the desk edge). */
 const LIFT_Y = 500;
 
@@ -59,6 +68,9 @@ const DOUBLE_TAP_MS = 550;
 
 /** Module scope: survives desk -> page -> desk round trips. */
 let nextVisitAt = 0;
+/** Set while a bird sits on the sill: where, and when it will leave. Coming
+ *  back to the desk before then finds it still there; after it, it's gone. */
+let perched: { px: number; leaveAt: number } | null = null;
 
 const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -96,6 +108,9 @@ export class Seagull {
   private destroyed = false;
   private leaving = false;
   private y = DOWN_Y;
+  /** This visit's perch (head x) and touchdown (body x). */
+  private px = PERCH_X;
+  private lx = PERCH_X + LAND_DX;
   private lastTap = 0;
   private audio?: AudioContext;
 
@@ -104,17 +119,40 @@ export class Seagull {
       new Image().src = `/seagull/${f}.webp`;             // warm the cache
     }
     const now = Date.now();
-    if (isDevMode() && new URLSearchParams(location.search).has('gull')) nextVisitAt = now + 1500;
-    else if (!nextVisitAt) nextVisitAt = now + rand(FIRST_MS);
-    this.later(Math.max(0, nextVisitAt - now), () => this.visit());
+    if (perched && perched.leaveAt > now) {
+      void this.resume(perched.px, perched.leaveAt);     // still on the sill
+    } else {
+      if (perched) {                                    // it left while we were away
+        nextVisitAt = Math.max(nextVisitAt, perched.leaveAt + rand(AGAIN_MS));
+        perched = null;
+      }
+      if (isDevMode() && new URLSearchParams(location.search).has('gull')) nextVisitAt = now + 1500;
+      else if (!nextVisitAt) nextVisitAt = now + rand(FIRST_MS);
+      this.later(Math.max(0, nextVisitAt - now), () => this.visit());
+    }
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       this.timers.forEach(clearTimeout);
       clearTimeout(this.idleTimer);
       this.anim?.cancel();
       void this.audio?.close();
-      if (nextVisitAt <= Date.now()) nextVisitAt = Date.now() + rand(AGAIN_MS);
+      if (!perched && nextVisitAt <= Date.now()) nextVisitAt = Date.now() + rand(AGAIN_MS);
     });
+  }
+
+  /** Back on the desk while the bird is still perched: it's right there. */
+  private async resume(px: number, leaveAt: number): Promise<void> {
+    this.px = px;
+    this.lx = px + LAND_DX;
+    this.facing.set(Math.random() < 0.5 ? 'l' : 'r');
+    this.pose.set(pick<Pose>(['cam', 'side', 'preen']));
+    this.y = UP_Y;
+    this.base.set(at(px, UP_Y));
+    this.phase.set('perched');
+    await rendered();
+    if (this.destroyed) return;
+    this.idle();
+    this.later(leaveAt - Date.now(), () => this.leave());
   }
 
   /** Sprite URL for the current pose / wing state. */
@@ -152,48 +190,59 @@ export class Seagull {
     this.lift.set(0);
     this.fading.set(false);
     this.facing.set(Math.random() < 0.5 ? 'l' : 'r');
+    // dev only: ?gull=1500 forces the perch spot (head x, scene px)
+    const forced = isDevMode() ? Number(new URLSearchParams(location.search).get('gull')) : 0;
+    this.px = forced > 0 ? forced : Math.round(rand(pick(PERCH_SPOTS)));
+    this.lx = this.px + LAND_DX;
     this.wing.set('slow');
-    this.base.set(at(LAND.x, -330));
+    // the dove comes in from up and off to one side, far away (small), on a
+    // slant toward the window, growing as it gets closer; from the side with
+    // more room (randomly when the perch is in the middle)
+    const side = this.px < 1300 ? 1 : this.px > 1480 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+    const dx = side * rand([200, 320]);
+    const start = at(this.lx + 1.9 * dx, -220, 0.3);
+    this.base.set(start);
     this.phase.set('flying');
     await rendered();
-    // straight down from above the window, unhurried beats...
-    this.later(2300, () => this.wing.set('fast'));     // ...then faster for the flare
-    this.later(3600, () => this.wing.set('flare'));    // ...fastest just before touchdown
+    this.later(2100, () => this.wing.set('fast'));     // about halfway: faster beats
+    this.later(3400, () => this.wing.set('flare'));    // fastest for the last stretch
+    // ONE continuous glide on a real DIAGONAL, no stop at the window: the
+    // last stretch still covers ~3/4 dx sideways while it drops ~300 px,
+    // growing the whole way, so it angles in toward the bottom of the
+    // window and lands where the head will pop up. Ends with even the
+    // raised wingtips (~177 px above the body at 1x) below the desk edge.
     await this.run([
-      { transform: at(LAND.x, -330), offset: 0 },
-      { transform: at(LAND.x + 6, 150), offset: 0.55 },
-      { transform: at(LAND.x, 380), offset: 0.82 },
-      { transform: at(LAND.x, LAND.y), offset: 1 },
-    ], 4200, 'cubic-bezier(0.3, 0.1, 0.4, 1)');
-    if (this.destroyed) return;
-    this.wing.set('flare');       // beating hardest right before touchdown
-    // ...and keeps flapping down past the desk edge onto the sill, out of
-    // sight (the wingtips clear the edge too)
-    await this.run([{ transform: at(LAND.x, LAND.y) }, { transform: at(LAND.x, BELOW_Y) }], 650, 'cubic-bezier(0.4, 0, 0.9, 0.7)');
+      { transform: start, offset: 0, easing: 'cubic-bezier(0.3, 0.15, 0.6, 0.9)' },
+      { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.42, easing: 'linear' },
+      { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.66, easing: 'linear' },
+      { transform: at(this.lx + 0.75 * dx, 480, 1.25), offset: 0.79, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+      { transform: at(this.lx, SETTLE_Y, 1.5), offset: 1 },
+    ], 5400, 'linear');
     if (this.destroyed) return;
 
     // on the sill: a beat, then the head pops up
     this.anim?.cancel();          // drop the flight's held end position
     this.pose.set(pick<Pose>(['cam', 'side']));
-    this.base.set(at(PERCH_X, DOWN_Y));
+    this.base.set(at(this.px, DOWN_Y));
     this.phase.set('perched');
     await rendered();
-    this.later(700, async () => {
-      await this.run([{ transform: at(PERCH_X, DOWN_Y) }, { transform: at(PERCH_X, UP_Y - 6), offset: 0.75 }, { transform: at(PERCH_X, UP_Y) }],
+    this.later(250, async () => {
+      await this.run([{ transform: at(this.px, DOWN_Y) }, { transform: at(this.px, UP_Y - 6), offset: 0.75 }, { transform: at(this.px, UP_Y) }],
         600, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
       if (this.destroyed) return;
       this.y = UP_Y;
-      this.base.set(at(PERCH_X, UP_Y));
+      this.base.set(at(this.px, UP_Y));
       this.idle();
     });
+    perched = { px: this.px, leaveAt: Date.now() + STAY_MS };
     this.later(STAY_MS, () => this.leave());
   }
 
   private hop(px = 16): Promise<void> {
     return this.run([
-      { transform: at(PERCH_X, UP_Y) },
-      { transform: at(PERCH_X, UP_Y - px), offset: 0.4 },
-      { transform: at(PERCH_X, UP_Y) },
+      { transform: at(this.px, UP_Y) },
+      { transform: at(this.px, UP_Y - px), offset: 0.4 },
+      { transform: at(this.px, UP_Y) },
     ], 300, 'cubic-bezier(0.3, 0, 0.4, 1)');
   }
 
@@ -224,32 +273,39 @@ export class Seagull {
     }
   }
 
-  /* ---------- leave: jump up and fly away from you ---------- */
+  /* ---------- leave: flap away from the window, hover, then straight up ---------- */
 
   private async leave(): Promise<void> {
     if (this.phase() !== 'perched' || this.leaving) return;
     this.leaving = true;
+    perched = null;
     clearTimeout(this.idleTimer);
     // crouch, then spring up into the real take-off clip
-    await this.run([{ transform: at(PERCH_X, this.y) }, { transform: at(PERCH_X, this.y + 18) }], 140, 'ease-in');
+    await this.run([{ transform: at(this.px, this.y) }, { transform: at(this.px, this.y + 18) }], 140, 'ease-in');
     if (this.destroyed) return;
     this.n.update(v => v + 1);
     this.wing.set('takeoff');
     this.fading.set(false);
-    // the clip's bird faces left; mirror it when the gull was facing right
-    this.facing.set(this.facing() === 'r' ? 'l' : 'r');
-    this.base.set(at(LAND.x, LIFT_Y));
+    // the sprite as filmed (not mirrored)
+    this.facing.set('l');
+    this.base.set(at(this.lx, LIFT_Y));
     this.phase.set('flying');
     await rendered();
-    // fast, full real strokes (wings top to bottom) all the way out
-    // up, and away: it shrinks into the distance as it climbs out of the window
+    // fast beats back AWAY from the window and UP (it shrinks), a split-second hover, then it climbs back up and
+    // OVER the house: rising fast while growing again (coming back toward
+    // us, overhead), leaving out the top of the window while still well
+    // short of full size, so it clears the roof instead of flying at the glass
     await this.run([
-      { transform: at(LAND.x, LIFT_Y, 1), offset: 0 },
-      { transform: at(LAND.x - 10, 390, 0.8), offset: 0.22 },
-      { transform: at(LAND.x - 35, 230, 0.5), offset: 0.55 },
-      { transform: at(LAND.x - 55, 90, 0.3), offset: 0.8 },
-      { transform: at(LAND.x - 70, -60, 0.15), offset: 1 },
-    ], 2300, 'cubic-bezier(0.3, 0, 0.75, 1)');
+      { transform: at(this.lx, LIFT_Y, 1), offset: 0, easing: 'cubic-bezier(0.25, 0.7, 0.45, 1)' },
+      { transform: at(this.lx, 175, 0.27), offset: 0.33, easing: 'ease-in-out' },
+      { transform: at(this.lx, 167, 0.265), offset: 0.4, easing: 'ease-in-out' },
+      { transform: at(this.lx, 173, 0.26), offset: 0.46, easing: 'cubic-bezier(0.45, 0, 0.75, 0.75)' },
+      // no bank: straight up, higher and higher, growing as it comes back
+      // toward the building and passes over it
+      { transform: at(this.lx, 20, 0.42), offset: 0.57, easing: 'cubic-bezier(0.3, 0.2, 0.7, 1)' },
+      { transform: at(this.lx, -300, 0.68), offset: 0.75, easing: 'cubic-bezier(0.3, 0.2, 0.7, 1)' },
+      { transform: at(this.lx, -820, 1.15), offset: 1 },
+    ], 2600, 'linear');
     if (this.destroyed) return;
     this.phase.set('away');
     this.scheduleNext();
@@ -278,7 +334,7 @@ export class Seagull {
     if (!scene) return;
     const tx = (ev.clientX - scene.left) / scene.width * 1670;
     const ty = (ev.clientY - scene.top) / scene.height * 941;
-    const dx = tx - PERCH_X;
+    const dx = tx - this.px;
     const dy = ty - 440;
     clearTimeout(this.idleTimer);
     // startled hop, and it turns to look toward the knock
