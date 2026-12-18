@@ -93,6 +93,29 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 out.save(OUT, optimize=True)
 print('balloons.png', out.size)
 
+# split the two SILVER balloons (separate pieces in the bouquet) onto their
+# own layers, same canvas, so each can sway on its own string
+ob = np.asarray(out)
+vis = ob[..., 3] > 60
+lab3 = np.zeros(vis.shape, np.int32); comps = []; kk = 0
+for yy, xx in zip(*np.nonzero(vis)):
+    if lab3[yy, xx]: continue
+    kk += 1; q = deque([(yy, xx)]); lab3[yy, xx] = kk; n = 0
+    while q:
+        p_, s_ = q.popleft(); n += 1
+        for p2, s2 in ((p_+1, s_), (p_-1, s_), (p_, s_+1), (p_, s_-1)):
+            if 0 <= p2 < vis.shape[0] and 0 <= s2 < vis.shape[1] and vis[p2, s2] and not lab3[p2, s2]:
+                lab3[p2, s2] = kk; q.append((p2, s2))
+    comps.append((n, kk))
+comps.sort(reverse=True)
+grow = lambda m: np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+main_m = grow(lab3 == comps[0][1])
+silvers = sorted([grow(lab3 == k_) for _, k_ in comps[1:3]], key=lambda m: -np.nonzero(m)[1].mean())   # right one first
+for name, m in [('balloons-main.png', main_m), ('balloon-silver-r.png', silvers[0]), ('balloon-silver-l.png', silvers[1])]:
+    o2 = ob.copy(); o2[..., 3] = np.where(m, o2[..., 3], 0)
+    Image.fromarray(o2).save(os.path.join(os.path.dirname(OUT), name), optimize=True)
+    print(name)
+
 # The balloons are tied to the succulent: its real leaves, cut from each
 # scene, go ON TOP of the strings so they disappear into the plant.
 PUB = os.path.join(ROOT, 'code', 'public')

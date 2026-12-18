@@ -53,10 +53,25 @@ const ST_PATRICKS_TRACKS: readonly string[] = [
   '/audio/st-patricks/garryowen.mp3',
 ];
 
-type Playlist = 'jsb' | 'christmas' | 'july-4' | 'new-year' | 'st-patricks';
+/** Halloween playlist (tag `halloween-music`): original tracks Robb made
+ *  in Suno; sources in "artifacts/halloween music/". */
+const HALLOWEEN_TRACKS: readonly string[] = [
+  '/audio/halloween/poltergeist-groove.mp3',
+  '/audio/halloween/stalkers-in-the-snow.mp3',
+  '/audio/halloween/stalking-shadows.mp3',
+  '/audio/halloween/the-jolly-phantoms-waltz.mp3',
+  '/audio/halloween/the-lurching-waltz.mp3',
+  '/audio/halloween/the-stalkers-theme.mp3',
+  '/audio/halloween/the-stalkers-return-2.mp3',
+  '/audio/halloween/the-stalkers-return.mp3',
+  '/audio/halloween/uneven-ostinato-2.mp3',
+  '/audio/halloween/uneven-ostinato.mp3',
+];
+
+type Playlist = 'jsb' | 'christmas' | 'july-4' | 'new-year' | 'st-patricks' | 'halloween';
 const PLAYLISTS: Record<Playlist, readonly string[]> = {
   jsb: JSB_TRACKS, christmas: CHRISTMAS_TRACKS, 'july-4': JULY4_TRACKS, 'new-year': NEW_YEAR_TRACKS,
-  'st-patricks': ST_PATRICKS_TRACKS,
+  'st-patricks': ST_PATRICKS_TRACKS, halloween: HALLOWEEN_TRACKS,
 };
 
 /**
@@ -139,6 +154,7 @@ export class AmbientAudioService {
       : seasonalShown('christmas-music') && CHRISTMAS_TRACKS.length ? 'christmas'
       : seasonalShown('july-4-music') && JULY4_TRACKS.length ? 'july-4'
       : seasonalShown('st-patricks-music') && ST_PATRICKS_TRACKS.length ? 'st-patricks'
+      : seasonalShown('halloween-music') && HALLOWEEN_TRACKS.length ? 'halloween'
       : 'jsb';
     this.usePlaylist(want());
     if (typeof window === 'undefined') return;

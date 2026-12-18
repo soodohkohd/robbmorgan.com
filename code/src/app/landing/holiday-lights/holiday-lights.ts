@@ -50,10 +50,13 @@ const DIM_MS = [200, 1200];    // how long a dip lasts (random in range)
 const DIM_LEVEL = [0.12, 0.6]; // how bright a bulb is mid-dip (1 = full)
 
 const COLORS = ['#ff3b30', '#2ecc40', '#ffb020', '#2f7bff'] as const; // red, green, amber, blue
+/** Halloween (tag `halloween-lights`): the same strand in orange and purple. */
+const HALLOWEEN = ['#ff7a12', '#9b3cff', '#ff9a2e', '#7a2bd6'] as const;
 
 interface Bulb {
   transform: string;
-  color: string;
+  /** Palette slot (0-3): the colour comes from the active palette. */
+  ci: number;
   glow: string;
 }
 
@@ -114,10 +117,9 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
       const out = (Math.atan2(-tx, ty) * 180) / Math.PI;
       // Alternate the bulbs either side of straight-out, like a real strand.
       const tilt = (i % 2 === 0 ? 1 : -1) * (22 + ((i * 37) % 17));
-      const color = COLORS[i % COLORS.length];
       bulbs.push({
         transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(out + tilt).toFixed(1)}) scale(${BULB_SCALE})`,
-        color,
+        ci: i % COLORS.length,
         glow: `url(#hl-glow-${i % COLORS.length})`,
       });
       i++;
@@ -135,7 +137,7 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
     @if (show()) {
       <svg class="holiday-lights" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          @for (c of colors; track $index) {
+          @for (c of colors(); track $index) {
             <radialGradient [attr.id]="'hl-glow-' + $index">
               <stop offset="0" [attr.stop-color]="c" stop-opacity="1" />
               <stop offset="0.45" [attr.stop-color]="c" stop-opacity="0.4" />
@@ -157,7 +159,7 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
             <circle class="glow" cx="9" cy="0" r="15" [attr.fill]="b.glow"
                     [style.opacity]="levels()[$index]" />
             <rect class="socket" x="-0.5" y="-2.3" width="4.4" height="4.6" rx="1" />
-            <path class="bulb" [attr.fill]="b.color"
+            <path class="bulb" [attr.fill]="colors()[b.ci]"
                   d="M3.6,-2.2 C7.2,-3.1 10.8,-1.8 12.4,0 C10.8,1.8 7.2,3.1 3.6,2.2 Z" />
             <path class="dim" [style.opacity]="(1 - levels()[$index]) * 0.65"
                   d="M3.6,-2.2 C7.2,-3.1 10.8,-1.8 12.4,0 C10.8,1.8 7.2,3.1 3.6,2.2 Z" />
@@ -202,8 +204,9 @@ function buildBulbs(pts: [number, number][]): Bulb[] {
 })
 export class HolidayLights {
   /** Date window, or the scene picker's Season pick (reactive). */
-  readonly show = computed(() => seasonalShown('christmas-lights'));
-  readonly colors = COLORS;
+  private readonly halloween = computed(() => seasonalShown('halloween-lights'));
+  readonly show = computed(() => seasonalShown('christmas-lights') || this.halloween());
+  readonly colors = computed<readonly string[]>(() => (this.halloween() ? HALLOWEEN : COLORS));
   readonly notes = NOTES;
   private readonly pts = wirePoints();
   readonly wire = 'M' + this.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L');

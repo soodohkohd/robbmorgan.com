@@ -3,23 +3,24 @@ import { seasonalShown } from '../../seasonal';
 
 /**
  * July 4th BUNTING (tag `july-4-bunting`, see app/seasonal.ts): pleated
- * fabric swags draped along the top of the desk monitor, the classic
+ * fabric swags draped across the full width of the window top, the classic
  * blue / white / red half-round bunting, gathered at each hang point under a
  * small rosette. All scenes.
  *
  * One inline SVG in scene px (viewBox 1670 x 941, like the Christmas
- * lights). Each swag's straight top edge hangs from the bezel; its bands are
+ * lights). Each swag's straight top edge hangs from the window frame; its bands are
  * crescents that deepen toward the middle, the pleats are fold shadows and
- * highlights fanning out from the gathers, and a soft shadow falls on the
- * bezel behind. Lit per time of day (dimmer and cooler at night, warmer in
+ * highlights fanning out from the gathers, and only a faint contact shade
+ * along the top rail (backlit by the window: no cast shadow). Lit per time of day (dimmer and cooler at night, warmer in
  * the evening) so the fabric sits in the room's light.
  */
 
-const LEFT_X = 562;
-const RIGHT_X = 1080;
-const TOP_Y = 122;         // the bezel's top edge
-const SWAGS = 4;
-const DEPTH = 34;          // how far each swag hangs at its middle
+// across the full width of the window top (it used to hang on the monitor)
+const LEFT_X = 6;
+const RIGHT_X = 1664;
+const TOP_Y = 4;           // hung from the top of the window frame
+const SWAGS = 9;
+const DEPTH = 46;          // how far each swag hangs at its middle
 const STEPS = 28;
 
 interface Swag { blue: string; white: string; red: string; shadow: string; folds: string[]; lights: string[]; stars: [number, number][]; }
@@ -62,7 +63,10 @@ function build(): Swag[] {
     }
     out.push({
       blue: band(x0, x1, c0, c1), white: band(x0, x1, c1, c2), red: band(x0, x1, c2, c3),
-      shadow: band(x0 + 4, x1 - 4, [8, 6], [14, DEPTH + 6]),
+      // only a faint contact shade along the top rail where the cloth is
+      // fixed to the frame (it hangs against the bright window, lit from
+      // behind: a cast shadow below it was wrong)
+      shadow: band(x0, x1, [-1, 0], [3, 1.5]),
       folds, lights, stars,
     });
   }
@@ -97,7 +101,7 @@ function build(): Swag[] {
           </filter>
         </defs>
         @for (s of swags; track $index) {
-          <path class="shadow" [attr.d]="s.shadow" filter="url(#bt-soft)" />
+          <path class="shadow" [attr.d]="s.shadow" />
           <g filter="url(#bt-cloth)">
           <path class="blue" [attr.d]="s.blue" />
           @for (p of s.stars; track $index) {
@@ -130,12 +134,16 @@ function build(): Swag[] {
     .bunting {
       position: absolute; inset: 0; width: 100%; height: 100%;
       pointer-events: none; overflow: visible;
-      filter: saturate(0.9);
+      /* hung against the bright window: backlit, so the side we see is in
+         soft shade (dimmer, lower contrast, muted), tinted per scene */
+      filter: brightness(0.8) contrast(0.88) saturate(0.82) sepia(0.12) blur(0.3px);
     }
-    :host([data-time='evening']) .bunting { filter: saturate(0.85) sepia(0.25) brightness(0.82); }
-    :host([data-time='night']) .bunting { filter: saturate(0.6) brightness(0.42) hue-rotate(-8deg); }
-    :host([data-time='morning']) .bunting { filter: saturate(0.85) brightness(0.97); }
-    .shadow { fill: rgba(0, 0, 0, 0.45); }
+    :host([data-time='evening']) .bunting { filter: sepia(0.8) saturate(2.1) hue-rotate(-24deg) brightness(0.74) contrast(0.95) blur(0.3px); }
+    :host([data-time='night']) .bunting { filter: brightness(0.22) saturate(0.5) sepia(0.3) hue-rotate(180deg) contrast(0.9) blur(0.3px); }
+    :host([data-time='morning']) .bunting { filter: brightness(0.84) contrast(0.88) saturate(0.8) blur(0.3px); }
+    .shadow { fill: rgba(0, 0, 0, 0.28); }
+    :host([data-time='evening']) .shadow { fill: rgba(30, 10, 0, 0.32); }
+    :host([data-time='night']) .shadow { fill: rgba(0, 0, 0, 0.12); }
     .blue  { fill: #1d3b8a; }
     .white { fill: #ece8df; }
     .red   { fill: #b3202c; }

@@ -15,6 +15,7 @@ import { Tinsel } from './tinsel/tinsel';
 import { NyBanner } from './ny-banner/ny-banner';
 import { NyBalloons } from './ny-balloons/ny-balloons';
 import { ShamrockClings } from './shamrock-clings/shamrock-clings';
+import { Halloween } from './halloween/halloween';
 import { PalmLights } from './palm-lights/palm-lights';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { SkyPlane } from './sky-plane/sky-plane';
@@ -60,7 +61,7 @@ const timePickState = signal<TimeOfDay | null>(null);
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, ShamrockClings, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, ShamrockClings, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },

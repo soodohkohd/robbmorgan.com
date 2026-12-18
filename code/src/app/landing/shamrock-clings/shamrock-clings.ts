@@ -72,7 +72,7 @@ const STEM = 'M0,1 C1,10 4,18 9,24';
     .gloss { fill: url(#sc-gloss); }
     .vein { stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.7; stroke-linecap: round; }
     .stem { fill: none; stroke: #1c7a37; stroke-width: 2.6; stroke-linecap: round; }
-    :host([data-time='evening']) .clings { filter: sepia(0.3) brightness(0.85); }
+    :host([data-time='evening']) .clings { filter: sepia(0.75) saturate(1.9) hue-rotate(-22deg) brightness(0.82); }
     :host([data-time='night']) .clings { filter: brightness(0.42) saturate(0.8); opacity: 0.85; }
   `,
 })

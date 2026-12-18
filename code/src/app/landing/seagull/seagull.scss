@@ -38,12 +38,12 @@
 /* evening: the sun sets BEHIND the bird over the ocean, so it's backlit:
    darker, warm amber, the sunset glow on it */
 :host([data-time='evening']) .sprite img {
-  filter: sepia(0.85) saturate(2.2) hue-rotate(-16deg) brightness(0.27) contrast(1.15);
+  filter: sepia(0.8) saturate(2) hue-rotate(-14deg) brightness(0.4) contrast(1.1);
 }
 /* night: moonlit, dark and blue like everything outside (a neutral grey
    read as glowing) */
 :host([data-time='night']) .sprite img {
-  filter: brightness(0.075) sepia(1) hue-rotate(185deg) saturate(2.2) contrast(1.05);
+  filter: brightness(0.14) sepia(1) hue-rotate(185deg) saturate(1.7) contrast(1.05);
 }
 
 /* Anchor at 0,0; moved by translate() in cqw, scaled around the anchor. */

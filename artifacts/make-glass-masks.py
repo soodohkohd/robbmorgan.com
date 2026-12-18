@@ -90,8 +90,13 @@ def main():
     S = lambda pts: [(x * SS, y * SS) for x, y in pts]
     # right of the radio: its right side widens toward the desk (measured)
     d.polygon(S([(500, 362), (FRAME_X, 362), (FRAME_X, 500), (509, 500), (508, 470), (507, 440), (506, 410), (505, 390), (503, 378)]), fill=255)
-    d.rectangle((570 * SS, 0, 1085 * SS, 121 * SS), fill=255)                               # above the monitor
-    d.polygon(S([(1082, 0), (1386, 0), (1384.5, 100), (1380.5, 300), (1377.5, 400), (1376, 507), (1082, 507)]), fill=255)    # right of the monitor
+    d.rectangle((570 * SS, 0, 1090 * SS, 130 * SS), fill=255)                               # above the monitor
+    d.polygon(S([(1078, 0), (1386, 0), (1384.5, 100), (1380.5, 300), (1377.5, 400), (1376, 507), (1078, 507)]), fill=255)    # right of the monitor
+    # ...then the monitor's real outline cut back out (measured from the
+    # scene): top edge y 125, rounded top-right corner, right edge x ~1084.
+    # (A plain box stopped at y 121 / x 1082: a strip of dry glass showed.)
+    d.polygon(S([(560, 125), (1071, 125), (1075, 125.6), (1078.5, 126.8), (1081, 128.6), (1082.8, 131), (1083.9, 134), (1084.5, 137.5),
+                 (1084.6, 180), (1084.2, 300), (1083.8, 400), (1083.5, 520), (560, 520)]), fill=0)
     d.polygon(S([(1427, 0), (1670, 0), (1670, 507), (1417.5, 507)]), fill=255)
     d.polygon(S([(1202, 438), (1468, 462), (1468, 520), (1133, 520), (1133, 470)]), fill=0)   # books
     d.ellipse((1498 * SS, 475 * SS, 1638 * SS, 505 * SS), fill=0); d.rectangle((1498 * SS, 490 * SS, 1638 * SS, 520 * SS), fill=0)  # mug

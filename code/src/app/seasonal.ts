@@ -68,7 +68,7 @@ export const SEASONAL = {
     mode: 'off',      // the letter banner took its place on the monitor top
   },
   'new-year-banner': {
-    label: 'Gold "HAPPY NEW YEAR" letter banner across the top of the desk monitor (landing/ny-banner)',
+    label: 'Gold "HAPPY NEW YEAR" letter banner across the top of the middle window (landing/ny-banner)',
     theme: 'new-year',
     mode: 'auto',
   },
@@ -93,7 +93,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'july-4-bunting': {
-    label: 'Red, white and blue fabric bunting draped along the top of the desk monitor (landing/bunting)',
+    label: 'Red, white and blue fabric bunting draped across the full width of the window top (landing/bunting)',
     theme: 'july-4',
     mode: 'auto',
   },
@@ -105,6 +105,31 @@ export const SEASONAL = {
   'july-4-music': {
     label: 'Radio plays Sousa marches and patriotic songs (US military bands) instead of the JSB tracks (ambient-audio.service)',
     theme: 'july-4',
+    mode: 'auto',
+  },
+  'halloween-lights': {
+    label: 'The monitor light strand in orange and purple (landing/holiday-lights)',
+    theme: 'halloween',
+    mode: 'auto',
+  },
+  'halloween-music': {
+    label: 'Radio plays original Halloween tracks (made in Suno) instead of the JSB tracks (ambient-audio.service)',
+    theme: 'halloween',
+    mode: 'auto',
+  },
+  'halloween-bat-clings': {
+    label: 'Black vinyl bat window clings above the monitor (landing/halloween)',
+    theme: 'halloween',
+    mode: 'auto',
+  },
+  'halloween-boo': {
+    label: 'A "BOO!" ghost window cling in the left window (landing/halloween)',
+    theme: 'halloween',
+    mode: 'auto',
+  },
+  'halloween-web': {
+    label: 'A real dew-covered spider web with a garden spider, right side of the right window (landing/halloween)',
+    theme: 'halloween',
     mode: 'auto',
   },
   'st-patricks-clings': {
