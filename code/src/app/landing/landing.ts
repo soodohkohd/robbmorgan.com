@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
 import { Analytics } from '../analytics.service';
-import { availableThemes, liveTheme, seasonalShown, seasonPick, type SeasonTheme } from '../seasonal';
+import { availableThemes, liveTheme, PICKS_KEY, savedPicks, SEASONAL, seasonalShown, seasonPick, type SeasonTheme } from '../seasonal';
 import { DeskStateService } from './desk-state.service';
 import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
@@ -56,8 +56,13 @@ interface CapturePoint { x: number; y: number; }
 /** The scene picker's weather / time picks live at module scope (like the
  *  Season pick in seasonal.ts), so they survive closing the picker AND
  *  leaving the desk; only "Back to live" clears them. */
-const weatherPickState = signal<Weather | null>(null);
-const timePickState = signal<TimeOfDay | null>(null);
+const WEATHERS: readonly Weather[] = ['clear', 'rain', 'storm', 'fog', 'wind'];
+const TIMES: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'night'];
+const saved = savedPicks();   // restored after a reload (validated)
+const weatherPickState = signal<Weather | null>(WEATHERS.find(w => w === saved.weather) ?? null);
+const timePickState = signal<TimeOfDay | null>(TIMES.find(t => t === saved.time) ?? null);
+/** The monitor's hotspots: hidden while `monitorLocked` (New Year's). */
+const MONITOR_SPOTS: ReadonlySet<SpotKey> = new Set<SpotKey>(['web-apps', 'terminal']);
 
 @Component({
   selector: 'app-landing',
@@ -131,6 +136,10 @@ export class Landing {
 
   setSeasonPick(value: SeasonTheme | 'none'): void {
     seasonPick.set(value);
+    // Picking New Year's plays the monitor countdown + message once (a demo
+    // of what happens for real at 23:59:50 on Dec 31).
+    if (value === 'new-year') { this.nyDemoAt.set(Date.now()); this.nyNow.set(new Date()); }
+    else this.nyDemoAt.set(0);
     this.analytics.track('season_set', { season: value, via: 'picker' });
   }
 
@@ -223,6 +232,16 @@ export class Landing {
   }
 
   constructor() {
+    // Keep the picker's picks across a page reload (sessionStorage).
+    effect(() => {
+      const picks = { weather: weatherPickState() ?? undefined, time: timePickState() ?? undefined, season: seasonPick() ?? undefined };
+      try {
+        if (picks.weather || picks.time || picks.season) sessionStorage.setItem(PICKS_KEY, JSON.stringify(picks));
+        else sessionStorage.removeItem(PICKS_KEY);
+      } catch { /* storage blocked: picks just don't survive a reload */ }
+    });
+    // New Year's: an open terminal closes when the countdown starts (it would cover it)
+    effect(() => { if (this.monitorLocked()) untracked(() => this.terminalOpen.set(false)); });
     this.scheduleRadioHint();
 
     // Seed slot A with the initial scene; slot B gets a 1x1 blank
@@ -301,7 +320,13 @@ export class Landing {
         this.clockTime.set(this.formatClock(new Date()));
       }, 30_000);
       this.destroyRef.onDestroy(() => clearInterval(clockId));
-      const nyId = window.setInterval(() => { if (this.nyOn()) this.nyNow.set(new Date()); }, 1000);
+      const nyId = window.setInterval(() => {
+        const d = new Date();
+        // tick fast only around midnight on Dec 31 / Jan 1 (the countdown), else on the clock's cadence
+        // (all of Jan 1 too, and the first tick of Jan 2, for monitorLocked)
+        const near = (d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 23 && d.getMinutes() === 59) || (d.getMonth() === 0 && d.getDate() === 1) || this.monitorLocked();
+        if (near || this.nyOn()) this.nyNow.set(d);
+      }, 250);
       this.destroyRef.onDestroy(() => clearInterval(nyId));
 
       // Monitor typewriter — one char every codeTickMs, looping
@@ -643,8 +668,41 @@ export class Landing {
   /** New Year's (tag `new-year-countdown`): the clock counts down to the
    *  visitor's midnight, ticking every second; from midnight on Jan 1 it
    *  reads HAPPY <year>. null = the normal clock. */
+  /** Halloween: the desk frame shows the recoloured photo (tag `halloween-photo`). */
+  halloweenPhoto = computed(() => seasonalShown('halloween-photo'));
   private readonly nyOn = computed(() => seasonalShown('new-year-countdown'));
   private readonly nyNow = signal(new Date());
+  /** When New Year's was picked in the scene picker (0 = no demo running). */
+  private readonly nyDemoAt = signal(0);
+  /** What the MONITOR shows at New Year's: a big countdown 10..0, then
+   *  "Happy / New Year / <year>"; null = the normal session. ONLY for real:
+   *  from 23:59:50 on Dec 31 (the visitor's local time), every year, the
+   *  message holding for the first 2 minutes of Jan 1. Follows the real date,
+   *  not the scene picker (only `mode: 'off'` on the tag disables it). */
+  nyScreen = computed<{ n: number } | { year: number } | null>(() => {
+    if ((SEASONAL['new-year-countdown'].mode as string) === 'off') return null;
+    const d = this.nyNow();
+    const demo = this.nyDemoAt();
+    if (demo && seasonPick() === 'new-year') {
+      // picker demo: 10..0 a second each, then the message for 20 s
+      const t = Math.floor((d.getTime() - demo) / 1000);
+      const year = d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
+      if (t >= 0 && t <= 10) return { n: 10 - t };
+      if (t > 10 && t <= 30) return { year };
+    }
+    if (d.getMonth() === 11 && d.getDate() === 31) {
+      const left = Math.ceil((new Date(d.getFullYear() + 1, 0, 1).getTime() - d.getTime()) / 1000);
+      if (left <= 10) return { n: Math.max(0, left) };
+    }
+    if (d.getMonth() === 0 && d.getDate() === 1 && d.getHours() === 0 && d.getMinutes() < 2) {
+      // the first second of the year is the "0"; then the message
+      if (d.getMinutes() === 0 && d.getSeconds() === 0) return { n: 0 };
+      return { year: d.getFullYear() };
+    }
+    return null;
+  });
+  nyN = computed(() => { const v = this.nyScreen(); return v && 'n' in v ? v.n : null; });
+  nyYear = computed(() => { const v = this.nyScreen(); return v && 'year' in v ? v.year : null; });
   nyClock = computed<string | null>(() => {
     if (!this.nyOn()) return null;
     const d = this.nyNow();
@@ -794,7 +852,20 @@ The monitor should show a typing session now. Hot reload picks it up.
    *  scene actually renders. */
   visibleSpots = computed<readonly Spot[]>(() => {
     const deleted = this.deletedSpotKeys();
-    return this.spots.filter(s => !deleted.has(s.key));
+    const lock = this.monitorLocked();
+    return this.spots.filter(s => !deleted.has(s.key) && !(lock && MONITOR_SPOTS.has(s.key)));
+  });
+
+  /** New Year's: the monitor (screen + terminal) has no hotspots from the
+   *  countdown (23:59:50 Dec 31) through the end of Jan 1, so the countdown
+   *  and the Happy New Year screen can't be clicked away; normal on Jan 2.
+   *  Real date only, like nyScreen; off with the countdown's `mode: 'off'`. */
+  monitorLocked = computed(() => {
+    if ((SEASONAL['new-year-countdown'].mode as string) === 'off') return false;
+    if (this.nyScreen()) return true; // incl. the picker demo
+    const d = this.nyNow();
+    if (d.getMonth() === 0 && d.getDate() === 1) return true;
+    return d.getMonth() === 11 && d.getDate() === 31 && d.getHours() === 23 && d.getMinutes() === 59 && d.getSeconds() >= 50;
   });
 
   /* ---------- Polygon capture (debug only) ---------- */
@@ -1010,6 +1081,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   /** Type-to-open: a plain printable key on the desk opens the terminal. */
   onDocKey(ev: KeyboardEvent): void {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    if (this.monitorLocked() && !this.terminalOpen()) return;
     if (this.terminalOpen()) {
       // Keys typed in the instant before the terminal has mounted would be
       // lost: buffer them into the initial text it reads when it focuses.

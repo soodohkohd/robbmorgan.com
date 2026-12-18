@@ -359,6 +359,35 @@ button {
   white-space: nowrap;
 }
 
+/* New Year's countdown on the monitor (landing.ts nyScreen): the whole
+   screen goes dark, a big glowing countdown, then "Happy / New Year / year" */
+.ny-screen {
+  /* same box + clip as .monitor-code, but OUTSIDE it so it isn't under
+     the session's blur: a crisp, real screen */
+  position: absolute;
+  left: 34.8%; top: 15.4%; width: 28.9%; height: 30.6%;
+  clip-path: polygon(0% 0.3%, 100% 0%, 100% 98.7%, 1.0% 100%);
+  pointer-events: none;
+  filter: blur(0.35px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, #101826 0%, #05070c 75%);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #f6f1e4; text-align: center; line-height: 1.05;
+}
+.ny-count {
+  font-size: 9.5cqw; font-weight: 700;
+  text-shadow: 0 0 0.6cqw rgba(255, 214, 120, 0.9), 0 0 1.6cqw rgba(255, 170, 60, 0.5);
+  animation: ny-tick 1s ease-out infinite;
+}
+@keyframes ny-tick { 0% { transform: scale(1.25); opacity: 0.6; } 25% { transform: scale(1); opacity: 1; } }
+.ny-happy {
+  font-size: 3.1cqw; font-weight: 700; letter-spacing: 0.06em; color: #ffe2a3;
+  text-shadow: 0 0 0.5cqw rgba(255, 200, 90, 0.85);
+}
+.ny-year {
+  margin-top: 0.4cqw; font-size: 5.2cqw; font-weight: 800; color: #fff;
+  text-shadow: 0 0 0.6cqw rgba(255, 214, 120, 0.95), 0 0 1.4cqw rgba(255, 150, 40, 0.6);
+}
 .monitor-code-stream {
   margin: 0;
   font-family: inherit;

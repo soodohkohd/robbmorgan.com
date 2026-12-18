@@ -78,7 +78,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'new-year-countdown': {
-    label: 'The monitor clock counts down to midnight, then reads HAPPY <year> (landing.ts nyClock)',
+    label: 'The monitor clock counts down to midnight; at 23:59:50 on Dec 31 the screen counts 10..0, then shows Happy / New Year / <year> (landing.ts nyClock, nyScreen)',
     theme: 'new-year',
     mode: 'auto',
   },
@@ -119,6 +119,11 @@ export const SEASONAL = {
   },
   'halloween-bat-clings': {
     label: 'Black vinyl bat window clings above the monitor (landing/halloween)',
+    theme: 'halloween',
+    mode: 'auto',
+  },
+  'halloween-photo': {
+    label: "The desk frame shows Robb's photo recoloured ghoulish: violet hair, pale green-grey skin, sunken eyes, green glow (artifacts/halloween/make-halloween-photo.py)",
     theme: 'halloween',
     mode: 'auto',
   },
@@ -173,7 +178,16 @@ function inWindow(from: readonly [number, number], to: readonly [number, number]
 /** The scene picker's Season pick: a theme, 'none' (no decorations), or null
  *  = live (each decoration follows its own date window / mode). Reset to null
  *  when the picker closes, like the weather and time-of-day picks. */
-export const seasonPick = signal<SeasonTheme | 'none' | null>(null);
+/** The scene picker's saved picks (weather / time / season), kept in
+ *  sessionStorage so they survive a page reload (for the tab's lifetime;
+ *  a new visit starts live). Written by Landing; "Back to live" clears it. */
+export const PICKS_KEY = 'rm-scene-picks';
+export function savedPicks(): { weather?: string; time?: string; season?: string } {
+  try { return JSON.parse(sessionStorage.getItem(PICKS_KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
+const savedSeason = savedPicks().season;
+export const seasonPick = signal<SeasonTheme | 'none' | null>(
+  savedSeason === 'none' || SEASON_THEMES.some(t => t.value === savedSeason) ? (savedSeason as SeasonTheme | 'none') : null);
 
 /** Should decoration `tag` show right now? The picker's pick wins; else the
  *  date. Reactive (reads seasonPick): call it inside a computed / template. */

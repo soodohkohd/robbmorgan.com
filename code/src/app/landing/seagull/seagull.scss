@@ -29,6 +29,8 @@
   /* photographed in bright midday sun: a touch softer + warmer to sit in
      the scene's light and depth of field */
   filter: blur(0.35px) sepia(0.12) saturate(1.05) brightness(0.96);
+  /* the grade changes with the scene's crossfade (it stays mounted through it) */
+  transition: filter 0.72s ease;
 }
 :host([data-time='morning']) .layer { filter: blur(0.35px) brightness(1.02) saturate(0.92); }
 :host([data-time='evening']) .layer,
@@ -57,7 +59,7 @@
 
 .sprite {
   position: absolute;
-  img { display: block; width: 100%; height: 100%; }
+  img { display: block; width: 100%; height: 100%; transition: filter 0.72s ease; }
 }
 
 /* Perched: 360x320 source shown at 240x213 scene px (1 px = 0.05988cqw).

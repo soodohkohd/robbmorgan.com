@@ -240,6 +240,17 @@
         </div>
       </div>
     </div>
+    @if (nyN() !== null) {
+      <!-- New Year's: the screen counts down 10..0 (outside .monitor-code: not under its blur) -->
+      <div class="ny-screen" aria-hidden="true"><span class="ny-count">{{ nyN() }}</span></div>
+      } @else if (nyYear(); as year) {
+      <div class="ny-screen" aria-hidden="true">
+        <span class="ny-happy">Happy</span>
+        <span class="ny-happy">New Year</span>
+        <span class="ny-year">{{ year }}</span>
+      </div>
+      }
+
 
     <!-- Embedded digital clock on the lower portion of the monitor
          screen. Bbox + clip-path match the monitor's slight perspective
@@ -320,9 +331,10 @@
          the desk), peeks over the coffee mug, looks around, and flies off.
          Tap the glass to knock; two quick taps scare it away. No visits at
          night (gulls roost), but the glass still knocks. -->
-    @if (sceneSettled()) {
-      <app-seagull [time]="activeTime()" />
-    }
+    <!-- Always mounted (not gated on sceneSettled): a dove already on the
+         sill or in flight stays through a time-of-day swap; its lighting
+         grade crossfades with the scene (seagull.scss). -->
+    <app-seagull [time]="activeTime()" />
 
 <!-- Weather, part 2: rain on the glass, in front of the gull. -->
     <app-weather part="glass" [kind]="weather()" [time]="activeTime()" />
@@ -378,7 +390,7 @@
     >
       <img
         class="frame-photo-img"
-        src="/robb-morgan.webp"
+        [src]="halloweenPhoto() ? '/halloween/robb-morgan-halloween.webp' : '/robb-morgan.webp'"
         alt=""
         decoding="async"
       />
