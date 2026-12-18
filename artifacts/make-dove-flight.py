@@ -88,7 +88,7 @@ if __name__ == '__main__':
     # the source is slow motion (one beat = 152 frames = 5 s): thin it out
     # for speed rather than using tiny frame times (browsers treat <= 10 ms
     # as 100 ms)
-    save(fr[::5], 'hover-slow.webp', 17)     # ~0.51 s per beat: flying down with purpose
-    save(fr[::7], 'hover.webp', 14)          # ~0.31 s: from about halfway
-    save(fr[::10], 'hover-flare.webp', 12)   # ~0.18 s: braking right before it lands
+    save(fr[::6], 'hover-slow.webp', 14)     # ~0.36 s per beat: flying down with purpose
+    save(fr[::9], 'hover.webp', 13)          # ~0.22 s: from about a third in
+    save(fr[::12], 'hover-flare.webp', 11)   # ~0.14 s: braking, hovering, landing (11 ms is the floor: <=10 ms frames play at 100 ms)
     save(fr[::9], 'takeoff.webp', 12)        # fastest (~0.2 s/beat): flapping away

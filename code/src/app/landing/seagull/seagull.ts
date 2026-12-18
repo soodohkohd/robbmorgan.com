@@ -32,7 +32,6 @@ import { Analytics } from '../../analytics.service';
  */
 
 type Phase = 'away' | 'flying' | 'perched';
-type Pose = 'preen' | 'cam' | 'side' | 'turn';
 type Side = 'l' | 'r';
 
 const PX = 100 / 1670;
@@ -49,7 +48,7 @@ const at = (x: number, y: number, s = 1) =>
 const PERCH_SPOTS: [number, number][] = [[1092, 1368], [1434, 1600]];
 const PERCH_X = 1484;
 const UP_Y = 593;
-const DOWN_Y = 705;
+const DOWN_Y = 730;   // head top ~26 px below the desk edge: fully hidden
 /** Flying: anchor = the body. Touchdown + the drop behind the desk. */
 /** Body is this far left of the head when it touches down. */
 const LAND_DX = -6;
@@ -57,7 +56,7 @@ const LAND = { y: 470 };
 /** Touchdown ends here: body low enough that even raised wingtips are
  *  below the desk edge (~507). Reached SLOWLY (see visit): a fast plunge
  *  looked like it fell, and fading it out looked like it dissolved. */
-const SETTLE_Y = 790;   // at 1.5x the raised wingtips are ~265 px above the body: all below the edge
+const SETTLE_Y = 760;   // just low enough that the raised wingtips (~250 px above the body at 1.42x) are below the edge
 /** Take-off starts with the body here (the standing bird's body, behind the desk edge). */
 const LIFT_Y = 500;
 
@@ -89,7 +88,6 @@ export class Seagull {
   readonly time = input<string>('afternoon');
 
   readonly phase = signal<Phase>('away');
-  readonly pose = signal<Pose>('preen');
   /** Which way it faces (sprites face right; 'l' is mirrored). */
   readonly facing = signal<Side>('r');
   /** Head lift toward a tap above it, degrees. */
@@ -115,7 +113,7 @@ export class Seagull {
   private audio?: AudioContext;
 
   constructor() {
-    for (const f of ['hover', 'hover-slow', 'hover-flare', 'takeoff', 'preen', 'cam', 'turn-r', 'side-r']) {
+    for (const f of ['hover', 'hover-slow', 'hover-flare', 'takeoff', 'perched']) {
       new Image().src = `/seagull/${f}.webp`;             // warm the cache
     }
     const now = Date.now();
@@ -145,7 +143,6 @@ export class Seagull {
     this.px = px;
     this.lx = px + LAND_DX;
     this.facing.set(Math.random() < 0.5 ? 'l' : 'r');
-    this.pose.set(pick<Pose>(['cam', 'side', 'preen']));
     this.y = UP_Y;
     this.base.set(at(px, UP_Y));
     this.phase.set('perched');
@@ -161,8 +158,7 @@ export class Seagull {
       const w = this.wing();
       return w === 'takeoff' ? `/seagull/takeoff.webp?n=${this.n()}` : w === 'flare' ? '/seagull/hover-flare.webp' : w === 'fast' ? '/seagull/hover.webp' : '/seagull/hover-slow.webp';
     }
-    const p = this.pose();
-    return p === 'turn' ? `/seagull/turn-r.webp?n=${this.n()}` : p === 'side' ? '/seagull/side-r.webp' : `/seagull/${p}.webp`;
+    return '/seagull/perched.webp';   // ONE continuous real clip, looped seamlessly
   }
 
   private later(ms: number, fn: () => void): ReturnType<typeof setTimeout> {
@@ -208,25 +204,27 @@ export class Seagull {
     this.base.set(start);
     this.phase.set('flying');
     await rendered();
-    this.later(2100, () => this.wing.set('fast'));     // about halfway: faster beats
-    this.later(3400, () => this.wing.set('flare'));    // fastest for the last stretch
-    // ONE continuous glide on a real DIAGONAL, no stop at the window: the
-    // last stretch still covers ~3/4 dx sideways while it drops ~300 px,
-    // growing the whole way, so it angles in toward the bottom of the
-    // window and lands where the head will pop up. Ends with even the
-    // raised wingtips (~177 px above the body at 1x) below the desk edge.
+    this.later(2100, () => this.wing.set('fast'));     // about a third in: faster beats
+    this.later(3800, () => this.wing.set('flare'));    // fastest from the braking on
+    // a diagonal glide in, growing; it BRAKES just short of the sill, pulls
+    // back and up a little, hovers a beat, then comes in toward the window
+    // and down onto the sill (still angling, still growing), beating hard
+    // the whole time. Ends with even the raised wingtips below the desk edge.
     await this.run([
       { transform: start, offset: 0, easing: 'cubic-bezier(0.3, 0.15, 0.6, 0.9)' },
-      { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.42, easing: 'linear' },
-      { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.66, easing: 'linear' },
-      { transform: at(this.lx + 0.75 * dx, 480, 1.25), offset: 0.79, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
-      { transform: at(this.lx, SETTLE_Y, 1.5), offset: 1 },
-    ], 5400, 'linear');
+      { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.32, easing: 'linear' },
+      { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.5, easing: 'cubic-bezier(0.2, 0.5, 0.4, 1)' },
+      { transform: at(this.lx + 0.85 * dx, 440, 1.08), offset: 0.6, easing: 'ease-in-out' },    // brake (a gentle approach)
+      { transform: at(this.lx + 0.95 * dx, 412, 1.02), offset: 0.68, easing: 'ease-in-out' },    // back + up
+      { transform: at(this.lx + 0.94 * dx, 406, 1.01), offset: 0.75, easing: 'ease-in-out' },    // hover
+      { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 0.81, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
+      { transform: at(this.lx + 0.45 * dx, 500, 1.28), offset: 0.9, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+      { transform: at(this.lx, SETTLE_Y, 1.42), offset: 1 },
+    ], 7000, 'linear');
     if (this.destroyed) return;
 
     // on the sill: a beat, then the head pops up
     this.anim?.cancel();          // drop the flight's held end position
-    this.pose.set(pick<Pose>(['cam', 'side']));
     this.facing.set(travel);      // perches facing the way it flew in (perched sprites face right; 'l' mirrors)
     this.base.set(at(this.px, DOWN_Y));
     this.phase.set('perched');
@@ -253,29 +251,13 @@ export class Seagull {
 
   /* ---------- idle ---------- */
 
+  /** Sitting: the perched sprite is one continuous clip (it looks around
+   *  on its own), so there's nothing to switch: pose swaps made the head
+   *  jump. Only a lifted head (toward a tap above it) eases back. */
   private idle(): void {
     clearTimeout(this.idleTimer);
     if (this.phase() !== 'perched' || this.leaving) return;
     this.lift.set(0);
-    const r = Math.random();
-    if (r < 0.3) this.pose.set('preen');
-    else if (r < 0.55) this.pose.set('cam');
-    else this.look(pick<Side>(['l', 'r']));
-    this.idleTimer = this.later(rand([2800, 6500]), () => this.idle());
-  }
-
-  /** Face a side; from facing you it plays the real head-turn first. */
-  private look(side: Side): void {
-    const p = this.pose();
-    if (p === 'side' && this.facing() === side) return;
-    this.facing.set(side);
-    if (p === 'cam') {
-      this.n.update(v => v + 1);
-      this.pose.set('turn');
-      this.later(500, () => { if (this.pose() === 'turn') this.pose.set('side'); });
-    } else {
-      this.pose.set('side');
-    }
   }
 
   /* ---------- leave: flap away from the window, hover, then straight up ---------- */
@@ -342,10 +324,8 @@ export class Seagull {
     const dx = tx - this.px;
     const dy = ty - 440;
     clearTimeout(this.idleTimer);
-    // startled hop, and it turns to look toward the knock
-    void this.hop(this.pose() === 'preen' ? 22 : 14);
-    if (Math.abs(dx) < 140) this.pose.set('cam');                 // right in front: at you
-    else this.look(dx < 0 ? 'l' : 'r');
+    // startled hop (no instant turn: swapping poses made the head jump)
+    void this.hop(Math.abs(dx) < 140 ? 18 : 12);
     // a tap well above it: it looks up
     this.lift.set(dy < -90 ? Math.min(16, -dy / 18) : 0);
     this.idleTimer = this.later(rand([3500, 6000]), () => this.idle());
