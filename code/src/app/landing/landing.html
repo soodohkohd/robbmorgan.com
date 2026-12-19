@@ -63,8 +63,6 @@
       <app-night-stars aria-hidden="true" />
       <!-- moonlight glittering on the ocean + a rare shooting star -->
       <app-night-sky aria-hidden="true" />
-      <!-- seasonal fireworks (New Year's Eve, July 4th): night only -->
-      <app-fireworks aria-hidden="true" />
     }
 
 
@@ -198,6 +196,14 @@
          (see waveSrc) because each WebP is ~1 MB. -->
     <div class="beach-wave"
          [style.background-image]="'url(' + waveSrc() + ')'" aria-hidden="true"></div>
+
+    <!-- seasonal fireworks (New Year's Eve, July 4th): night only. Mounted
+         AFTER the beach wave: that layer is an opaque copy of the surf band,
+         and under it the fireworks' reflections on the bay were cut off
+         along the shore. -->
+    @if (activeTime() === 'night' && sceneSettled()) {
+      <app-fireworks aria-hidden="true" />
+    }
 
 
 <!-- Monitor "VS Code + Claude Code session" overlay. The whole

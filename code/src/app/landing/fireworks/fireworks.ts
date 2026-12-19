@@ -8,22 +8,32 @@ import { seasonalShown } from '../../seasonal';
  * `new-year-fireworks`) and July 4th (`july-4-fireworks`). Landing mounts it
  * with the other night-sky layers, so it only ever plays in the NIGHT scene.
  *
- * Distant shells over the coast and the ocean: a rocket rises from below the
- * horizon, bursts, and its stars fall with gravity and air drag, twinkling
- * as they burn out, while the burst briefly lights the sky. Shell types:
+ * Every shell is fired from ONE launch site on the shore (LAUNCH, where the
+ * beach road meets the town). It leaves STRAIGHT UP, then most tip over into
+ * one full, even arc at one constant speed (see flightPath; about a third keep
+ * going straight up), the widest bursting a little past the top: up and LEFT (over the town, often behind the curtain), RIGHT
+ * (out over the ocean), AWAY from the viewer (smaller, lower) or TOWARD the
+ * viewer (bigger, higher), or anything between. Each launch lights the
+ * ground around the site for a moment (lift-charge flash + a few embers).
+ * The shell climbs on a ballistic arc, slows, bursts at the top, and its
+ * stars fall with gravity and air drag, twinkling as they burn out, while
+ * the burst briefly lights the sky. Shell types:
  * peony, chrysanthemum (long trails), willow (drooping gold), ring, and
  * crackle (glitter). The show alternates singles, pairs and an occasional
- * rapid finale volley.
+ * quick flurry, and once a minute a 10-second GRAND FINALE (see FINALE_EVERY).
  *
  * Only in the LEFT window, over the bay and the lit coastline, IN FRONT of
  * the distant hills (they're closer than the ridge). One canvas, additive
  * blending, masked by night/fireworks-mask.png: the left pane of the glass
  * mask (glass/mask-night.png, x < 516), so the frame covers them. Shells
  * that go up behind the curtain show through it: a second canvas copies each
- * frame, masked to the curtain (night/fireworks-curtain-mask.png), blurred
- * and dimmed like the weave in front of it. A third canvas mirrors the show
- * onto the bay's water (night/fireworks-water-mask.png), squashed by the
- * viewing angle and broken up by an animated ripple displacement. Masks
+ * frame, masked to the curtain (night/fireworks-curtain-mask.png), rippled
+ * by the weave (displacement, as the sky plane's curtain copy), blurred and
+ * dimmed like the fabric in front of it. A third canvas mirrors the stars
+ * onto the bay's water (night/fireworks-water-mask.png: the WHOLE bay, far
+ * water line to the beach palms, shore to window frame), squashed by the
+ * viewing angle, each one smeared down the water into a streak and broken
+ * up by an animated ripple displacement. Masks
  * come from artifacts/make-fireworks-masks.py.
  * Coordinates are scene px (1670 x 941) scaled to the canvas.
  */
@@ -35,27 +45,79 @@ interface Spark {
   trail: number; drag: number; g: number; twinkle: boolean; px?: number; py?: number;
   ox: number; oy: number; reach: number;
 }
-interface Rocket { x: number; y: number; vy: number; vx: number; burstY: number; kind: Kind; cols: string[]; r: number; gold: boolean; }
+/** A shell on its way up. Its path (xs, ys: scene px, PATH_N + 1 samples
+ *  evenly spaced in time) is flown in T seconds and it bursts at the end.
+ *  sc = its apparent size there (perspective: toward the viewer > 1 > away). */
+interface Rocket { t: number; T: number; xs: Float32Array; ys: Float32Array; sc: number; kind: Kind; cols: string[]; r: number; gold: boolean; }
+/** The lift charge going off at the launch site. */
+interface Muzzle { life: number; max: number; power: number; }
 interface Flash { x: number; y: number; r: number; life: number; col: string; }
 
-/** Where shells burst (scene px): only the LEFT window, over the bay and
- *  the lit coastline (between the curtain's edge ~300 and the frame ~516). */
-const ZONES: [number, number, number, number][] = [
-  [345, 45, 480, 165],     // the open pane
-  [345, 45, 480, 165],
-  [140, 50, 320, 165],     // behind the sheer curtain (seen softened through it)
-];
-/** Rockets go up from the shoreline; stars burn out above the city lights. */
-const LAUNCH_Y = 262;
+/** THE launch site (scene px): on the shore where the beach road meets the
+ *  town, the spot Robb circled. Every shell leaves from here. */
+const LAUNCH: [number, number] = [340, 257];
+/** How far a shell can drift sideways from the site by the time it bursts
+ *  (scene px): left takes it over the town and behind the sheer curtain
+ *  (its edge is ~295 at burst height), right out over the bay. A few
+ *  (CARRY_SHARE) go further, to the window frame (x 513-570): bursting at
+ *  or behind it they are only partly seen, their stars CARRYING OVER into
+ *  the sky of the middle window above the monitor (the mask fades them out
+ *  by x 720): never a full burst there. */
+const DRIFT_LEFT = 150, DRIFT_RIGHT = 150;
+/** The share of shells aimed at the frame (burst x ~518-555, behind or beside it). */
+const CARRY_SHARE = 0.14;
+
+/** A shell's flight path, as offsets from the launch site (x right, y UP),
+ *  for a shell that tops out `rise` px above it. It is flown at ONE constant
+ *  speed (SHELL_SPEED, the same for every shell, from launch to burst: Robb's
+ *  rule), so the samples are evenly spaced along the path and a longer path
+ *  simply takes longer. The shell leaves straight up; from ~18% of the way
+ *  on, its heading tips over steadily toward `side` (-1 far left .. +1 far
+ *  right; 0 = straight up all the way), so the path is one full, even arc:
+ *  up, over the top, and for the widest ones a little way back DOWN before
+ *  the burst. Rejected: easing the sideways travel in late (far shells
+ *  darted sideways at the end), and any speeding up / slowing down. */
+const SHELL_SPEED = 115;                                  // scene px per second
+const PATH_N = 48;
+function flightPath(side: number, rise: number): { xs: Float32Array; ys: Float32Array; length: number } {
+  const xs = new Float32Array(PATH_N + 1), ys = new Float32Array(PATH_N + 1);
+  const u0 = rand(0.14, 0.22), turn = rand(116, 134) * Math.PI / 180 * side;
+  let x = 0, y = 0, top = 0;
+  for (let i = 0; i < PATH_N; i++) {
+    const u = (i + 0.5) / PATH_N;
+    const th = turn * Math.max(0, (u - u0) / (1 - u0)) ** 0.9;      // heading, from vertical
+    x += Math.sin(th) / PATH_N; y += Math.cos(th) / PATH_N;
+    xs[i + 1] = x; ys[i + 1] = y;
+    top = Math.max(top, y);
+  }
+  const k = rise / top;
+  for (let i = 0; i <= PATH_N; i++) { xs[i] *= k; ys[i] *= k; }
+  return { xs, ys, length: k };                           // the unit path is 1 long
+}
 /** The far edge of the bay's water: reflections mirror about it, squashed. */
 const WATER_Y = 214;
 const SQUASH = 0.55;
 const FLOOR_Y = 320;
+/** Peak alpha of a burst's colour wash on the bay (0 = none). */
+const WATER_GLOW = 0.2;
 
 const PALETTES = {
   'new-year': ['#ffd27a', '#ffc04d', '#f0f2f8', '#dfe5ee', '#5dff8f', '#3ee07a'],   // gold, silver, green only
   'july-4': ['#ff3b3b', '#ff5e5e', '#ffffff', '#f2f6ff', '#3d7bff', '#5b93ff'],     // red, white, blue only
 };
+
+/** The GRAND FINALE: once a minute the show goes all-out for 10 seconds, a
+ *  barrage that keeps getting faster and thicker, ends on one big salvo
+ *  fanned across the sky, and is followed by a few seconds of dark, smoky
+ *  quiet before the ordinary show picks up again. Module scope (rAF clock),
+ *  so leaving the desk and coming back doesn't restart the minute. */
+const FINALE_EVERY = 60_000, FINALE_LEN = 10_000;
+let nextFinaleAt = 0, finaleEndsAt = 0;
+
+/** Sound (see "sound" in the component): overall level (0 = silent; kept
+ *  LOW on purpose: the show is far off and the window is shut) and how long
+ *  after the flash a bang is heard, in seconds. */
+const SOUND_LEVEL = 0.3, SOUND_LAG = 0.45;
 
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -67,12 +129,19 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]
     <canvas #c aria-hidden="true"></canvas>
     <canvas #t class="through" aria-hidden="true"></canvas>
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <!-- seen through the sheer curtain: the weave bends the light (fine
+           sideways ripple along the folds), then the fabric softens it -->
+      <filter id="fw-weave" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.02 0.3" numOctaves="2" seed="11" result="w" />
+        <feDisplacementMap in="SourceGraphic" in2="w" scale="9" xChannelSelector="R" yChannelSelector="G" />
+        <feGaussianBlur stdDeviation="1.2" />
+      </filter>
       <filter id="fw-ripple" x="-5%" y="-5%" width="110%" height="110%">
         <feTurbulence type="fractalNoise" baseFrequency="0.015 0.22" numOctaves="2" seed="7" result="n">
           <animate attributeName="baseFrequency" dur="6s" repeatCount="indefinite"
                    values="0.015 0.22; 0.017 0.26; 0.014 0.2; 0.015 0.22" />
         </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
     <canvas #r class="reflection" aria-hidden="true"></canvas>
@@ -85,15 +154,18 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]
       mask: url(/night/fireworks-mask.png) no-repeat 0 0 / 100% 100%;
     }
     /* the same show seen THROUGH the sheer curtain: a copy of the canvas,
-       softened and dimmed, only where the curtain hangs over the window */
+       rippled by the weave, softened and dimmed, only where the curtain
+       hangs over the window */
     canvas.through {
       -webkit-mask: url(/night/fireworks-curtain-mask.png) no-repeat 0 0 / 100% 100%;
       mask: url(/night/fireworks-curtain-mask.png) no-repeat 0 0 / 100% 100%;
-      filter: blur(1.6px);
-      opacity: 0.5;
-      mix-blend-mode: screen;
+      filter: url(#fw-weave);
+      /* additive, not screen: on the pale, lamp-lit fabric a screened copy
+         all but vanished, and a shell bursting behind it must still read */
+      opacity: 0.65;
+      mix-blend-mode: plus-lighter;
     }
-    /* their REFLECTION on the bay: the show mirrored about the far water
+    /* their REFLECTION on the bay: the stars mirrored about the far water
        line, squashed by the viewing angle, broken up by rippling water */
     canvas.reflection {
       -webkit-mask: url(/night/fireworks-water-mask.png) no-repeat 0 0 / 100% 100%;
@@ -116,6 +188,7 @@ export class Fireworks {
   private sparks: Spark[] = [];
   private rockets: Rocket[] = [];
   private flashes: Flash[] = [];
+  private muzzles: Muzzle[] = [];
   private nextAt = 0;
   private volley = 0;
   private raf = 0;
@@ -131,7 +204,121 @@ export class Fireworks {
       };
       this.raf = requestAnimationFrame(tick);
     });
-    destroyRef.onDestroy(() => cancelAnimationFrame(this.raf));
+    destroyRef.onDestroy(() => {
+      cancelAnimationFrame(this.raf);
+      removeEventListener('pointerdown', this.wake);
+      removeEventListener('keydown', this.wake);
+      void this.audio?.close();
+    });
+    // browsers only allow sound after the visitor has touched the page
+    addEventListener('pointerdown', this.wake);
+    addEventListener('keydown', this.wake);
+  }
+
+  /* ---------- sound: a show heard from indoors, through closed glass ----------
+     Synthesized live (Web Audio), like the knock on the window: nothing is
+     loaded. Everything goes through one low-pass (the glass takes the top
+     end off) at a low level, so it sits under the radio: a distant, soft
+     THUD per burst that arrives a moment after the flash (sound is slower
+     than light), with a fainter roll-off echo off the hills; a barely-there
+     pop when a shell leaves the tube; a faint crackle after a crackle shell.
+     Panned a little left / right with the burst. Silent until the visitor
+     has clicked or typed (autoplay rules). SOUND_LEVEL = 0 switches it off. */
+  private audio?: AudioContext;
+  private bus?: GainNode;
+  private noise?: AudioBuffer;
+  private readonly wake = () => { if (this.audio?.state === 'suspended') void this.audio.resume(); };
+
+  /** The audio graph, once the page may make sound; undefined until then. */
+  private sound(): AudioContext | undefined {
+    if (!SOUND_LEVEL || typeof AudioContext === 'undefined') return undefined;
+    if (!this.audio) {
+      // don't even create it before a gesture (it would start suspended and warn)
+      if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive === false) return undefined;
+      try {
+        const ctx = this.audio = new AudioContext();
+        const bus = this.bus = ctx.createGain();
+        bus.gain.value = SOUND_LEVEL;
+        const glass = ctx.createBiquadFilter();           // closed window: no top end
+        glass.type = 'lowpass'; glass.frequency.value = 620; glass.Q.value = 0.5;
+        const limit = ctx.createDynamicsCompressor();     // a finale must not get loud
+        limit.threshold.value = -24; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.3;
+        bus.connect(glass).connect(limit).connect(ctx.destination);
+        const len = ctx.sampleRate * 2;
+        this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = this.noise.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      } catch { return undefined; }
+    }
+    return this.audio.state === 'running' ? this.audio : undefined;
+  }
+
+  /** A burst of filtered noise: `f0` -> `f1` Hz low-pass sweep, `dur` s long. */
+  private rumble(ctx: AudioContext, out: AudioNode, at: number, gain: number, f0: number, f1: number, dur: number): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise!;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(f0, at);
+    lp.frequency.exponentialRampToValueAtTime(f1, at + dur * 0.7);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(lp).connect(g).connect(out);
+    src.start(at, Math.random() * 0.9, dur + 0.05);
+  }
+
+  /** A shell bursting at scene x, apparent size `sc` (nearer = a bit louder). */
+  private boom(x: number, sc: number, crackle: boolean): void {
+    const ctx = this.sound();
+    if (!ctx || !this.bus) return;
+    const at = ctx.currentTime + SOUND_LAG + rand(0, 0.05);
+    const out = ctx.createStereoPanner();
+    out.pan.value = Math.max(-0.5, Math.min(0.5, (x - LAUNCH[0]) / 320));
+    out.connect(this.bus);
+    const vol = (0.55 + 0.45 * sc) * rand(0.75, 1);
+    // the thud you feel more than hear
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.frequency.setValueAtTime(rand(62, 78), at);
+    o.frequency.exponentialRampToValueAtTime(36, at + 0.3);
+    og.gain.setValueAtTime(0.0001, at);
+    og.gain.exponentialRampToValueAtTime(0.9 * vol, at + 0.01);
+    og.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+    o.connect(og).connect(out);
+    o.start(at); o.stop(at + 0.45);
+    this.rumble(ctx, out, at, 0.55 * vol, 520, 90, rand(0.8, 1.2));               // its body
+    this.rumble(ctx, out, at + rand(0.3, 0.45), 0.16 * vol, 240, 70, 1.3);        // rolling off the hills
+    if (crackle) {
+      // a faint fizz of tiny pops as the stars burn out
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise!;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 900;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, at);
+      for (let i = 0, t = at + 0.25; i < 34; i++, t += rand(0.012, 0.05)) {
+        g.gain.setValueAtTime(rand(0.5, 1.6) * vol, t);
+        g.gain.setValueAtTime(0, t + 0.006);
+      }
+      src.connect(hp).connect(g).connect(out);
+      src.start(at + 0.2, Math.random() * 0.5, 1.4);
+    }
+  }
+
+  /** The lift charge: a small dull pop from the launch site. */
+  private thump(): void {
+    const ctx = this.sound();
+    if (!ctx || !this.bus) return;
+    const at = ctx.currentTime + SOUND_LAG;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(105, at);
+    o.frequency.exponentialRampToValueAtTime(52, at + 0.07);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.2, at + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
+    o.connect(g).connect(this.bus);
+    o.start(at); o.stop(at + 0.13);
   }
 
   private frame(t: number): void {
@@ -155,8 +342,27 @@ export class Fireworks {
     if (theme === 'new-year' && nowD.getMonth() === 0 && nowD.getDate() === 1
         && nowD.getHours() === 0 && nowD.getMinutes() < 2 && this.volley < 2) this.volley = 6;
 
-    // the show: singles and pairs, now and then a rapid finale volley
-    if (t >= this.nextAt) {
+    // the grand finale, every minute
+    if (!nextFinaleAt) nextFinaleAt = t + FINALE_EVERY;
+    if (t >= nextFinaleAt) { nextFinaleAt = t + FINALE_EVERY; finaleEndsAt = t + FINALE_LEN; this.nextAt = t; }
+    if (finaleEndsAt) {
+      if (t < finaleEndsAt) {
+        if (t >= this.nextAt) {
+          const p = 1 - (finaleEndsAt - t) / FINALE_LEN;            // 0 -> 1: it builds
+          this.launch(theme, 1 + 0.2 * p);
+          if (Math.random() < 0.15 + 0.55 * p) this.launch(theme, 1 + 0.2 * p);   // two at once, more and more
+          this.nextAt = t + (330 - 250 * p) * rand(0.7, 1.3);       // ~3 a second -> ~12 a second
+        }
+      } else {
+        // the closing salvo: seven big shells at once, fanned from far left to far right
+        for (let i = 0; i < 7; i++) this.launch(theme, 1.3, -1 + i / 3 + rand(-0.08, 0.08));
+        finaleEndsAt = 0;
+        this.volley = 0;
+        this.nextAt = t + rand(4500, 6000);                         // then dark and quiet
+      }
+    }
+    // the ordinary show: singles and pairs, now and then a quick flurry
+    else if (t >= this.nextAt) {
       this.launch(theme);
       if (this.volley > 0) { this.volley--; this.nextAt = t + rand(160, 420); }
       else if (Math.random() < 0.08) { this.volley = Math.floor(rand(6, 12)); this.nextAt = t + rand(200, 400); }
@@ -178,16 +384,45 @@ export class Fireworks {
       ctx.fillRect((f.x - f.r) * k, (f.y - f.r) * k, f.r * 2 * k, f.r * 2 * k);
     }
 
-    // rockets: a faint rising spark with a short tail, bursting at its height
+    // the launch site lighting up: the lift charge throws a quick warm
+    // flash over the ground and buildings around it, gone in ~0.3 s
+    this.muzzles = this.muzzles.filter(m => (m.life -= dt) > 0);
+    for (const m of this.muzzles) {
+      const a = (m.life / m.max) ** 1.6 * m.power;
+      const [lx, ly] = LAUNCH, R = 44;
+      ctx.save();
+      ctx.translate(lx * k, ly * k);
+      ctx.scale(1, 0.62);                                 // light lying on the ground
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * k);
+      g.addColorStop(0, `rgba(255, 214, 160, ${(0.6 * a).toFixed(3)})`);
+      g.addColorStop(0.3, `rgba(255, 176, 104, ${(0.24 * a).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 150, 80, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-R * k, -R * k, R * 2 * k, R * 2 * k);
+      ctx.restore();
+      ctx.fillStyle = `rgba(255, 244, 222, ${Math.min(1, a * 1.1).toFixed(3)})`;   // the flash itself
+      ctx.beginPath(); ctx.arc(lx * k, (ly - 1) * k, 2.6 * k, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // shells in flight: a dim ember with a short tail along its arc, at one
+    // steady speed, growing or shrinking with distance
     this.rockets = this.rockets.filter(r => {
-      r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 60 * dt;
-      const tg = ctx.createLinearGradient(r.x * k, r.y * k, (r.x - r.vx * 0.12) * k, (r.y - r.vy * 0.12) * k);
-      tg.addColorStop(0, 'rgba(255, 230, 180, 0.9)');
+      r.t += dt;
+      const u = Math.min(1, r.t / r.T);
+      const f = u * PATH_N, i = Math.min(PATH_N - 1, Math.floor(f)), w = f - i;
+      const x = r.xs[i] + (r.xs[i + 1] - r.xs[i]) * w, y = r.ys[i] + (r.ys[i + 1] - r.ys[i]) * w;
+      const vx = (r.xs[i + 1] - r.xs[i]) * PATH_N / r.T, vy = (r.ys[i + 1] - r.ys[i]) * PATH_N / r.T;
+      const sc = 1 + (r.sc - 1) * u ** 1.3;
+      const tx = x - vx * 0.11, ty = y - vy * 0.11;
+      const a = 0.3 + 0.6 * (1 - u);                      // the tail burns down on the way
+      const tg = ctx.createLinearGradient(x * k, y * k, tx * k, ty * k);
+      tg.addColorStop(0, `rgba(255, 230, 180, ${a.toFixed(3)})`);
       tg.addColorStop(1, 'rgba(255, 160, 80, 0)');
       ctx.strokeStyle = tg;
-      ctx.lineWidth = 1.4 * k;
-      ctx.beginPath(); ctx.moveTo(r.x * k, r.y * k); ctx.lineTo((r.x - r.vx * 0.12) * k, (r.y - r.vy * 0.12) * k); ctx.stroke();
-      if (r.y <= r.burstY || r.vy >= -20) { this.burst(r); return false; }
+      ctx.lineWidth = 1.3 * sc * k;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x * k, y * k); ctx.lineTo(tx * k, ty * k); ctx.stroke();
+      if (u >= 1) { this.burst(r); return false; }
       return true;
     });
 
@@ -237,45 +472,56 @@ export class Fireworks {
       if (t2) { t2.clearRect(0, 0, w, h); t2.drawImage(el, 0, 0); }
     }
 
-    // the reflection: mirrored about the far water line, squashed
+    // the reflection: each star mirrored about the far water line (squashed
+    // by the viewing angle) and smeared DOWN the water toward the viewer, the
+    // way rippled water stretches a light into a streak; the streak is longer
+    // the nearer the water is. Stars only: no sky glow, no rockets (reflecting
+    // the broad glow lit a visible patch of water).
     const rc = this.reflection()?.nativeElement;
     if (rc) {
       if (rc.width !== w || rc.height !== h) { rc.width = w; rc.height = h; }
       const r2 = rc.getContext('2d');
       if (r2) {
-        r2.setTransform(1, 0, 0, 1, 0, 0);
         r2.clearRect(0, 0, w, h);
-        // y' = WATER + SQUASH * (WATER - y)
-        r2.setTransform(1, 0, 0, -SQUASH, 0, WATER_Y * k * (1 + SQUASH));
-        r2.drawImage(this.starsOnly(w, h), 0, 0);
+        r2.globalCompositeOperation = 'lighter';
+        // each burst also throws a brief, faint wash of its colour over the
+        // bay (wide and flat, so a shell over the town still touches the
+        // water). Kept far weaker than the sky glow: mirroring that at full
+        // strength lit a visible patch. WATER_GLOW = 0 switches it off.
+        for (const f of this.flashes) {
+          const a = Math.max(0, f.life / 0.45) ** 2 * WATER_GLOW;
+          if (a <= 0.004) continue;
+          const gy = WATER_Y + SQUASH * (WATER_Y - f.y), R = 150;
+          r2.save();
+          r2.translate(f.x * k, gy * k);
+          r2.scale(1, 0.55);
+          const g = r2.createRadialGradient(0, 0, 0, 0, 0, R * k);
+          g.addColorStop(0, hexA(f.col, a));
+          g.addColorStop(1, hexA(f.col, 0));
+          r2.fillStyle = g;
+          r2.fillRect(-R * k, -R * k, R * 2 * k, R * 2 * k);
+          r2.restore();
+        }
+        for (const s of this.sparks) {
+          const f = s.life / s.max;
+          const a = (f < 0.35 ? f / 0.35 : 1) * Math.min(1, Math.hypot(s.x - s.ox, s.y - s.oy) / s.reach) ** 2;
+          if (a <= 0.02) continue;
+          const ry = WATER_Y + SQUASH * (WATER_Y - s.y);    // y' = WATER + SQUASH * (WATER - y)
+          if (ry < WATER_Y || ry > FLOOR_Y + 12) continue;
+          const len = 3 + (ry - WATER_Y) * 0.14;            // scene px: 3 far out, ~18 near
+          const sw = s.size * 1.3;
+          r2.fillStyle = hexA(s.col, a * 0.34);             // the long faint smear
+          r2.fillRect((s.x - sw / 2) * k, (ry - len * 0.3) * k, sw * k, len * k);
+          r2.fillStyle = hexA(s.col, a * 0.8);              // its bright core
+          r2.fillRect((s.x - sw / 2) * k, (ry - len * 0.1) * k, sw * k, len * 0.38 * k);
+        }
       }
     }
   }
 
-  /** The stars (no sky glow, no rockets) on their own buffer, for the
-   *  reflection: reflecting the broad glow lit a visible patch of water. */
-  private buf?: HTMLCanvasElement;
-  private starsOnly(w: number, h: number): HTMLCanvasElement {
-    const b = this.buf ??= document.createElement('canvas');
-    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
-    const c = b.getContext('2d')!;
-    c.clearRect(0, 0, w, h);
-    c.globalCompositeOperation = 'lighter';
-    const k = w / 1670;
-    for (const s of this.sparks) {
-      const f = s.life / s.max;
-      let a = (f < 0.35 ? f / 0.35 : 1) * Math.min(1, Math.hypot(s.x - s.ox, s.y - s.oy) / s.reach) ** 2;
-      if (a <= 0.02) continue;
-      c.fillStyle = hexA(s.col, a);
-      c.beginPath(); c.arc(s.x * k, s.y * k, s.size * k * 1.1, 0, Math.PI * 2); c.fill();
-    }
-    return b;
-  }
-
-  private launch(theme: 'new-year' | 'july-4'): void {
-    const [x0, y0, x1, y1] = pick(ZONES);
-    const burstY = rand(y0, y1);
-    const x = rand(x0, x1);
+  /** Fire one shell. `boost` scales its size (finale shells are bigger);
+   *  `fan` (-1 far left .. +1 far right) fixes where it arcs to. */
+  private launch(theme: 'new-year' | 'july-4', boost = 1, fan?: number): void {
     const kinds: Kind[] = theme === 'new-year'
       ? ['peony', 'chrys', 'willow', 'willow', 'ring', 'crackle', 'chrys']
       : ['peony', 'peony', 'chrys', 'ring', 'crackle', 'willow'];
@@ -283,14 +529,56 @@ export class Fireworks {
     const pal = PALETTES[theme];
     const c1 = pick(pal);
     const cols = Math.random() < 0.35 ? [c1, pick(pal)] : [c1];
-    const r = rand(30, 55) * (kind === 'willow' ? 1.15 : 1);   // sized to the narrow window
-    this.rockets.push({ x: x + rand(-10, 10), y: LAUNCH_Y, vx: rand(-8, 8), vy: -rand(240, 300), burstY, kind, cols, r, gold: theme === 'new-year' });
+
+    // which way the mortar leans, seen from above: 0 = right (over the
+    // ocean), 90 deg = away from the viewer, 180 = left, 270 = toward the
+    // viewer. `lean` = how far off vertical (most shells go nearly straight up).
+    const dir = rand(0, Math.PI * 2);
+    // about a third never curve at all: straight up, burst right above the site
+    const lean = Math.random() < 0.32 ? 0 : Math.sqrt(rand(0.12, 1));
+    // about one shell in seven heads for the window frame on purpose: it
+    // bursts at or just behind it, high up, so only part of the burst is
+    // seen and its stars carry over into the middle window
+    const carry = fan === undefined && Math.random() < CARRY_SHARE;
+    const side = carry ? 1 : fan ?? Math.cos(dir) * lean; // -1 left .. +1 right
+    const depth = carry ? rand(0.35, 0.8) : fan === undefined ? -Math.sin(dir) * lean : rand(-0.1, 0.5);   // -1 away .. +1 toward the viewer
+    // perspective: a shell coming toward the viewer looks bigger and climbs
+    // higher in the window; one going away looks smaller and tops out lower
+    const sc = 1 + 0.34 * depth;
+    const r = rand(30, 52) * (kind === 'willow' ? 1.15 : 1) * sc * boost;   // sized to the narrow window
+    const [lx, ly] = LAUNCH;
+    const x0 = lx + rand(-2.5, 2.5), y0 = ly + rand(-1, 1);
+    // how high it tops out, then the arc that gets it there; a path that
+    // would leave the window sideways is flown again with less lean
+    const rise = y0 - Math.max(r * 0.75 + 8, rand(88, 132) - depth * 52);
+    let path = flightPath(side, rise);
+    const reach = Math.abs(path.xs[PATH_N]), limit = carry ? rand(178, 215) : side < 0 ? DRIFT_LEFT : DRIFT_RIGHT;
+    if (reach > limit) path = flightPath(side * limit / reach, rise);
+    for (let i = 0; i <= PATH_N; i++) { path.xs[i] += x0; path.ys[i] = y0 - path.ys[i]; }
+    // one speed for every shell, all the way: a straight one is up in
+    // ~1.1-1.9 s, a wide arc is a longer trip and takes up to ~3 s
+    const T = path.length / SHELL_SPEED;
+    this.rockets.push({ t: 0, T, xs: path.xs, ys: path.ys, sc, kind, cols, r, gold: theme === 'new-year' });
+
+    // the lift charge: the site lights up, and a few embers spit out of the tube
+    this.muzzles.push({ life: 0.32, max: 0.32, power: rand(0.75, 1) });
+    this.thump();
+    for (let i = 0; i < 9; i++) {
+      const ang = -Math.PI / 2 + rand(-0.5, 0.5), sp = rand(18, 70);   // straight up, as the shell leaves
+      const life = rand(0.18, 0.42);
+      this.sparks.push({
+        x: x0, y: y0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ox: x0, oy: y0, reach: 1.5,
+        life, max: life, col: pick(['#ffd9a0', '#ffc070', '#ffe8c4']), size: rand(0.6, 0.95),
+        trail: 0.05, drag: 3.2, g: 60, twinkle: false,
+      });
+    }
   }
 
   private burst(r: Rocket): void {
     const n = r.kind === 'ring' ? 60 : r.kind === 'willow' ? 110 : r.kind === 'crackle' ? 90 : 130;
     const speed = r.r * 1.55;                         // reaches ~radius r before drag stops it
     const tilt = rand(0, Math.PI);
+    const x = r.xs[PATH_N], y = r.ys[PATH_N], sc = r.sc;
     for (let i = 0; i < n; i++) {
       const ang = (i / n) * Math.PI * 2 + rand(-0.05, 0.05);
       // a sphere seen from afar: spread the stars over the disc, denser at the rim
@@ -299,17 +587,18 @@ export class Fireworks {
       if (r.kind === 'ring') { vx *= 0.75; vy *= (Math.abs(Math.cos(tilt)) * 0.6 + 0.25) * 0.75; }
       const col = r.kind === 'willow' && r.gold ? pick(['#ffcf6e', '#ffd98c', '#ffbf55']) : r.cols[i % r.cols.length];
       const willow = r.kind === 'willow';
+      const life = willow ? rand(2.4, 3.4) : rand(1.1, 1.8);
       this.sparks.push({
-        x: r.x, y: r.y, vx, vy, ox: r.x, oy: r.y, reach: r.r * 0.55,
-        life: willow ? rand(2.4, 3.4) : rand(1.1, 1.8), max: 0,
-        col, size: willow ? 1.1 : rand(1.3, 1.9),
+        x, y, vx, vy, ox: x, oy: y, reach: r.r * 0.55,
+        life, max: life,
+        col, size: (willow ? 1.1 : rand(1.3, 1.9)) * sc,
         trail: r.kind === 'chrys' || willow ? 0.13 : 0.06,
-        drag: willow ? 1.9 : 1.6, g: willow ? 34 : 26,
+        drag: willow ? 1.9 : 1.6, g: (willow ? 34 : 26) * sc,
         twinkle: r.kind === 'crackle' || (willow && Math.random() < 0.4),
       });
     }
-    for (const s of this.sparks) if (!s.max) s.max = s.life;
-    this.flashes.push({ x: r.x, y: r.y, r: r.r * 2.6, life: 0.45, col: r.cols[0] });
+    this.flashes.push({ x, y, r: r.r * 2.6, life: 0.45, col: r.cols[0] });
+    this.boom(x, sc, r.kind === 'crackle');
   }
 }
 
