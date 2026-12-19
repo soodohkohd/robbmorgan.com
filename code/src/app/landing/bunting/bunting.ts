@@ -101,6 +101,10 @@ function build(): Swag[] {
           </filter>
         </defs>
         @for (s of swags; track $index) {
+          <!-- a small breeze in the room: each swag sways on its own rhythm,
+               pivoting on its two hanging points (top edge) -->
+          <g class="breeze" [style.transform-origin]="breezeOrigin($index)"
+             [style.animation-duration]="breeze[$index].dur + 's'" [style.animation-delay]="breeze[$index].delay + 's'">
           <path class="shadow" [attr.d]="s.shadow" />
           <g filter="url(#bt-cloth)">
           <path class="blue" [attr.d]="s.blue" />
@@ -116,6 +120,7 @@ function build(): Swag[] {
           <path class="shade" [attr.d]="s.blue + ' ' + s.white + ' ' + s.red" fill="url(#bt-shade)" />
           </g>
           <clipPath [attr.id]="'bt-clip-' + $index"><path [attr.d]="s.blue + ' ' + s.white + ' ' + s.red" /></clipPath>
+          </g>
         }
         @for (x of gathers; track $index) {
           <g [attr.transform]="'translate(' + x + ' ' + (top + 3) + ')'" filter="url(#bt-cloth)">
@@ -131,6 +136,15 @@ function build(): Swag[] {
   `,
   styles: `
     :host { display: contents; }
+    /* the room breeze (also the Thanksgiving leaf garland): the swag's belly
+       lifts a little toward the room (shorter sag) and drifts sideways */
+    .breeze { transform-box: view-box; animation: swag-breeze ease-in-out infinite alternate; }
+    @keyframes swag-breeze {
+      0%   { transform: skewX(-2.6deg) scaleY(1); }
+      50%  { transform: skewX(0.4deg) scaleY(0.84); }
+      100% { transform: skewX(3deg) scaleY(0.92); }
+    }
+    @media (prefers-reduced-motion: reduce) { .breeze { animation: none; } }
     .bunting {
       position: absolute; inset: 0; width: 100%; height: 100%;
       pointer-events: none; overflow: visible;
@@ -159,6 +173,12 @@ function build(): Swag[] {
   `,
 })
 export class Bunting {
+  /** per swag: its own breeze period + phase (s), so they never move in unison */
+  readonly breeze = Array.from({ length: SWAGS }, (_, i) => ({ dur: 3.5 + ((i * 7) % 5) * 0.5, delay: -((i * 13) % 9) * 0.7 }));
+  breezeOrigin(i: number): string {
+    const span = (RIGHT_X - LEFT_X) / SWAGS;
+    return `${(LEFT_X + span * (i + 0.5)).toFixed(1)}px ${TOP_Y}px`;
+  }
   /** The scene's time of day (lighting). */
   readonly time = input<string>('afternoon');
   /** Date window, or the scene picker's Season pick (reactive). */

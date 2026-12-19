@@ -340,6 +340,7 @@ export class Halloween {
   ];
   private scream?: HTMLAudioElement;
   private howl?: HTMLAudioElement;
+  private batSound?: HTMLAudioElement;
   private lastTap = 0;
   private lastGhostTap = 0;
   readonly ghostFlying = signal(false);
@@ -409,6 +410,11 @@ export class Halloween {
       this.lastBatTap = 0;
       this.batsBack.set(false);
       this.batsFlying.set(true);
+      // squeaks + wing flutter (synthesized, artifacts/halloween/make-bat-sounds.py)
+      this.batSound ??= new Audio('/halloween/bat-sounds.mp3');
+      this.batSound.currentTime = 0;
+      this.batSound.volume = 0.8;
+      void this.batSound.play().catch(() => { /* blocked: silent */ });
       const end = Math.max(...this.batFlights.map(f => f.dur + f.delay)) * 1000;
       setTimeout(() => { this.batsFlying.set(false); this.batsBack.set(true); }, end + 50);
     } else this.lastBatTap = now;

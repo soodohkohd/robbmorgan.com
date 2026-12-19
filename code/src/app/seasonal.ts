@@ -117,6 +117,21 @@ export const SEASONAL = {
     theme: 'halloween',
     mode: 'auto',
   },
+  'thanksgiving-garland': {
+    label: 'A garland of real autumn leaves in swags across the top of the window, like the July 4th bunting (landing/thanksgiving)',
+    theme: 'thanksgiving',
+    mode: 'auto',
+  },
+  'thanksgiving-pumpkins': {
+    label: "Robb's pumpkin photo, relit (backlit by the window), on top of the book stack (landing/thanksgiving)",
+    theme: 'thanksgiving',
+    mode: 'auto',
+  },
+  'thanksgiving-music': {
+    label: 'Radio plays harvest / Americana by the US Air Force Band (Over the River, Simple Gifts, Shenandoah, Turkey in the Straw, Goin\' Home, Amazing Grace; public domain) instead of the JSB tracks (ambient-audio.service)',
+    theme: 'thanksgiving',
+    mode: 'auto',
+  },
   'halloween-bat-clings': {
     label: 'Black vinyl bat window clings above the monitor (landing/halloween)',
     theme: 'halloween',

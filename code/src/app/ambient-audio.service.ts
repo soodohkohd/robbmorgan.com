@@ -68,10 +68,21 @@ const HALLOWEEN_TRACKS: readonly string[] = [
   '/audio/halloween/uneven-ostinato.mp3',
 ];
 
-type Playlist = 'jsb' | 'christmas' | 'july-4' | 'new-year' | 'st-patricks' | 'halloween';
+/** Thanksgiving playlist (tag `thanksgiving-music`): harvest / Americana by
+ *  the US Air Force Band (public domain); provenance in artifacts/thanksgiving/. */
+const THANKSGIVING_TRACKS: readonly string[] = [
+  '/audio/thanksgiving/over-the-river.mp3',
+  '/audio/thanksgiving/simple-gifts.mp3',
+  '/audio/thanksgiving/shenandoah.mp3',
+  '/audio/thanksgiving/turkey-in-the-straw.mp3',
+  '/audio/thanksgiving/goin-home.mp3',
+  '/audio/thanksgiving/amazing-grace.mp3',
+];
+
+type Playlist = 'jsb' | 'christmas' | 'july-4' | 'new-year' | 'st-patricks' | 'halloween' | 'thanksgiving';
 const PLAYLISTS: Record<Playlist, readonly string[]> = {
   jsb: JSB_TRACKS, christmas: CHRISTMAS_TRACKS, 'july-4': JULY4_TRACKS, 'new-year': NEW_YEAR_TRACKS,
-  'st-patricks': ST_PATRICKS_TRACKS, halloween: HALLOWEEN_TRACKS,
+  'st-patricks': ST_PATRICKS_TRACKS, halloween: HALLOWEEN_TRACKS, thanksgiving: THANKSGIVING_TRACKS,
 };
 
 /**
@@ -155,6 +166,7 @@ export class AmbientAudioService {
       : seasonalShown('july-4-music') && JULY4_TRACKS.length ? 'july-4'
       : seasonalShown('st-patricks-music') && ST_PATRICKS_TRACKS.length ? 'st-patricks'
       : seasonalShown('halloween-music') && HALLOWEEN_TRACKS.length ? 'halloween'
+      : seasonalShown('thanksgiving-music') && THANKSGIVING_TRACKS.length ? 'thanksgiving'
       : 'jsb';
     this.usePlaylist(want());
     if (typeof window === 'undefined') return;

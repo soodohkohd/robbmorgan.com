@@ -38,14 +38,15 @@
 /* Evening and night grades go on the IMAGE, not .layer: a filter on the
    layer is dropped where it combines with the window mask. */
 /* evening: the sun sets BEHIND the bird over the ocean, so it's backlit:
-   darker, warm amber, the sunset glow on it */
+   a little darker, with a soft warm sunset tint (a heavy amber grade at
+   40% brightness read as too dark and too orange; Robb) */
 :host([data-time='evening']) .sprite img {
-  filter: sepia(0.8) saturate(2) hue-rotate(-14deg) brightness(0.4) contrast(1.1);
+  filter: sepia(0.4) saturate(1.25) hue-rotate(-10deg) brightness(0.6) contrast(1.04);
 }
 /* night: moonlit, dark and blue like everything outside (a neutral grey
    read as glowing) */
 :host([data-time='night']) .sprite img {
-  filter: brightness(0.14) sepia(1) hue-rotate(185deg) saturate(1.7) contrast(1.05);
+  filter: brightness(0.18) sepia(1) hue-rotate(185deg) saturate(1.7) contrast(1.05);
 }
 
 /* Anchor at 0,0; moved by translate() in cqw, scaled around the anchor. */
