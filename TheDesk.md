@@ -223,8 +223,9 @@ seconds so a long session crosses the boundary cleanly.
 But I also wanted the visitor to be able to *preview* the other times.
 The keyboard is a hotspot that opens a time-of-day picker overlay.
 Click Morning, Afternoon, Evening,
-or Night, and the scene swaps. Close the picker and it goes back to
-local time. On mobile, where the picker overlay doesn't fit
+or Night, and the scene swaps. (Today that picker has three rows,
+weather, time of day, and season, and your picks stay until you choose
+"Back to live." More on that in The Weather and The Seasons.) On mobile, where the picker overlay doesn't fit
 ergonomically, tapping the strip cycles through the four variants.
 
 ### The Crossfade
@@ -388,6 +389,33 @@ The four baked loops (one per time of day) are about a megabyte each, so
 they're served from Azure Blob storage rather than bundled into the site —
 the same place the video files live.
 
+### The wave that didn't make it
+
+Months later I went back for more. Behind the surf there's a second wave
+line painted into the bay, a dark ridge of swell that never moves. I wanted
+it in the animation too: crest white, fold down into the blue, and drift
+toward the shore in step with the front waves, fizzling out halfway as they
+recede, then quietly reform in its original spot as the new set comes in.
+
+We spent an evening on it. It only addressed the middle of the wave. Then it
+just dropped off instead of spreading toward the shore. Then it ran too fast
+and out of sync. Then, after one rewrite, it was a constant white curve that
+sat there until the loop restarted, which was worse than what we'd had
+before, and I said so in words I won't repeat here. I drew a yellow line on
+a screenshot to show the curve I wanted, explained that the ends should move
+a quarter as far as the middle, then changed my mind about the left end.
+
+Around midnight I gave up on it:
+
+> Robb: "let's just hide the back wave completely. this is not working out
+> like i wanted. i was hoping to show a multi-tiered wave animation but it's
+> not working"
+
+What shipped instead was the opposite of an animation. Those painted swell
+lines were static, and next to two rolling waves a static wave looks wrong.
+So they're washed out and blended into the water around them in the day
+scenes. Sometimes the fix is to take something away.
+
 ---
 
 ## The Palm Breeze
@@ -461,6 +489,43 @@ tries.
 Under `prefers-reduced-motion`, every moving copy is dropped entirely and
 the palms are simply the static scene. The motion is a grace note, not a
 requirement.
+
+### Ghosts in the crowns
+
+The swaying crowns had a secret that only showed once the weather work
+started making me stare at the window for hours. Each moving crown is a
+copy laid over the scene image, and the scene image underneath *still has
+the original crown painted in it*. When a palm swung far left, its real
+leaves were still sitting there on the right, a frozen ghost beside the
+moving tree.
+
+The fix is a clean plate: a crop of the scene with the four tall crowns
+painted out, laid between the scene and the swaying copies. A Python script
+builds it per time of day. It erases every palm pixel inside each crown,
+plus the photo's soft halo, then fills the holes from the nearest clean sky
+in the same row.
+
+The first version of the fill reached too far and went looking for "sky" in
+the evening clouds:
+
+> Robb: "that last image has you splitting the clouds in the distance!!!!"
+
+So the halo is only erased within four pixels of a real frond, the fill
+only borrows from clean pixels within 40, and it never samples a trunk,
+another palm, or the glowing monitor. Earlier versions did, and smeared
+them across the sky.
+
+The palm split by the mullion was the stubborn one. When it swayed left,
+the right half's leaves didn't follow, leaving a gap at the frame. When I
+patched that, the frame above it distorted. When I fixed that, a bright
+sliver opened on the other side. In the end both halves got their own
+textures that run *under* the mullion, with the real fronds on either side
+stretched smoothly across the gap, and a static copy of the whole mullion,
+highlight and all, is painted on top of everything that moves. Nothing that
+sways can ever drag the frame along with it now.
+
+In the middle of all that, one of the rewrites quietly dropped the
+Christmas lights wound up the trunks. I noticed. Loudly.
 
 ---
 
@@ -676,6 +741,50 @@ copy the text via keyboard. I didn't love that. So `.monitor-code`
 got `user-select: none` (plus the `-webkit-` prefix). The text is now
 decorative-only: you can see it, you can't select it, you can't copy
 it, you can't right-click it.
+
+---
+
+## The Terminal
+
+By December the desk had birds, planes, waves, steam, and swaying trees,
+and I asked Claude the question I'd been circling for a while: *what else
+can we do to make this site unique, interactive, fun?*
+
+It came back with a long list. Fireworks over the ocean. A plane towing a
+banner. Live weather. A seagull on the windowsill. A shooting star. Dust in
+the afternoon sunbeam. I saved the whole thing to `artifacts/ideas.md` and
+started working down it. Not everything survived. Dust drifting through
+the light and glints of sun on the water both got built and both got cut
+within minutes:
+
+> Robb: "same with the dust. it looks fake."
+>
+> Robb: "nope! dust and glints are out!"
+
+The first idea that stuck was the most on-brand one: the monitor already
+shows a fake Claude Code session, so make it *real enough to type into*.
+
+### The desk terminal
+
+Click the Claude Code input box at the bottom of the monitor, or just
+start typing anywhere on the desk, and a terminal zooms out of the screen.
+The first keys you pressed are already in the prompt, so it feels like the
+desk was listening.
+
+It's canned, not a shell. `help` lists what it knows. `ls` shows the site's
+sections as files. `cat resume.txt` prints a short resume, and
+`cat the-desk.md` points you to this story. `open` or
+`cd` with a section name takes you there. `whoami`, `neofetch`, and
+`git log` do what you'd hope. `radio` toggles the music, `time night`
+changes the scene, `rocket` launches the game. And `sudo make coffee`,
+`vim`, and a few others have answers I'll let you find. Tab completion and
+command history work the way your fingers expect.
+
+Two small details mattered more than they look. Output stays pinned to the
+bottom using `afterRenderEffect`, because scrolling in a microtask fired
+before the new lines had rendered and always landed one line short. And
+the analytics record only the *name* of a command, or `unknown`. Whatever a
+visitor actually types never leaves the browser.
 
 ---
 
@@ -953,7 +1062,9 @@ deserve mention.
   the radio, music starts; navigate away, navigate back, music keeps
   playing. The radio face also has a soft brass-colored glow that
   pulses while the audio is playing — clipped to the captured
-  parallelogram of the radio's face panel.
+  parallelogram of the radio's face panel. Since almost nobody guessed
+  the radio played anything, on your first visit it now pulses three
+  times, lighting up and reading "ON," as a hint.
 
 - **The picture frame** on the desk has a portrait of me, masked to
   the frame's actual skewed polygon shape. The portrait has time-of-day
@@ -981,6 +1092,12 @@ deserve mention.
   the duration of the route change. Fade-in on every arrival would
   add latency without adding meaning; fade-out on departure
   punctuates the transition.
+
+- **Old links still work.** Two sections were renamed so their URLs
+  match their labels on the desk: `/web-apps` became `/code` and `/blog`
+  became `/thoughts`. The old paths redirect, because they're in Google's
+  index and in whatever anyone ever linked. Both pages also take deep
+  links now, so a specific topic or essay part can be shared directly.
 
 ---
 
@@ -1067,6 +1184,563 @@ happen to land.
 
 ---
 
+## The Night Sky
+
+The night scene was the stillest of the four, and it shouldn't have been.
+Real night skies are the most alive thing you can look at through a window.
+
+### Stars
+
+The brief: stars where it makes sense (there are clouds), slightly brighter
+higher in the sky and dimmer toward the horizon, subtle, twinkling the way
+real stars do. The first pass missed:
+
+> Robb: "too cartoon-like! it needs to be more realistic. less stars."
+
+Realistic meant *fewer, smaller, and placed by the sky itself*. A Python
+script reads the night image and only puts a star where the pixel is open,
+dark sky, never on a cloud or a palm. Brightness falls off with height.
+Each star twinkles on its own slow, irregular cycle. Most visitors will
+never consciously notice them. They'll just feel the night is deeper.
+
+### Moonlight on the water
+
+The night scene has a painted path of moonlight across the ocean. To make
+it shimmer, a copy of *just that path's bright pixels* sits exactly over
+the painted one, run through an animated turbulence displacement and
+blended with `lighten`. The glints slide and flicker, but the path itself
+never moves. It's the same kind of animated SVG filter I threw out for the
+palms, but this time it covers a thin strip of water instead of five
+crowns, and the strip is small enough to hold up.
+
+### A rare shooting star
+
+Every 40 to 110 seconds, a thin streak crosses the clear sky. It lives in
+a layer masked to open sky only, generated from the same night image, so a
+meteor passes *behind* clouds, palms, window frames, and the curtain the
+way a real one would. It's rare on purpose. If you see one, you were
+patient.
+
+---
+
+## The Planes
+
+> Robb: "i want to have an airplane flying across the sky (from left to
+> right) far off in the distance. it needs to leave a smoke (steam) trail
+> that fades slowly behind it."
+
+The plane itself is tiny, a few pixels of silhouette, and the contrail is a
+constant-length wedge that widens and fades behind it. The whole flight is
+one `transform` animation, which keeps it on the compositor next to the
+palms, where nothing on the main thread can make it stutter. The lesson
+from the palm breeze paid for itself again.
+
+The look follows the time of day: a dark silhouette with a white trail by
+day, a warm gold trail at sunset (my suggestion was "should we make the
+trail more orange/yellow to match the scene?" and the answer was yes), and
+at night, blinking red and white navigation lights with only a faint
+moonlit trail.
+
+### Out from behind the curtain
+
+The left edge of the window has a sheer curtain over it, and I asked
+whether the plane could start *behind* it and come into focus as it
+cleared the fabric. It can. A second, synchronized copy of the flight is
+drawn only on the far left, through an SVG filter that ripples it with the
+weave and blurs it, at reduced opacity. The two copies hand off in an
+eight-pixel band right on the curtain's edge, measured at the exact height
+the trail crosses. The first version made the trail behind the curtain far
+too obvious; it's now dimmed to almost nothing, so the jet emerges from the
+fabric and its trail grows in behind it.
+
+Window frames and the top of the monitor cut the flight with a clip path,
+so the plane passes behind them. The right-hand window frame needed
+tightening twice before there was no gap on either side.
+
+### The second plane
+
+> Robb: "is there a way to create another plane going from right to left
+> that is a little higher in the sky and further away?"
+
+There is, and then there were rules. The small plane flies right to left,
+higher, smaller, with a shorter, thinner trail, and it takes five minutes
+to cross the sky because distant things move slowly. And:
+
+> Robb: "i don't want both planes on the screen at the same time."
+
+So they strictly alternate. The big one flies on page load, like the
+birds. When it finishes, the small one follows 23 to 33 seconds later. When
+the small one finishes, the big one comes back after a minute and a half to
+two and a half. Each flight queues the other only when it *finishes*, and
+the timestamps live outside the component, so if a flight ends while you're
+reading the resume, the hand-off still happens when you come back.
+
+### Disappearing into blue sky
+
+The plane flew across the palms, and it vanished behind them, which was
+right for the leaves and wrong for the sky between them:
+
+> Robb: "the planes still look like they are magically disappearing in the
+> 'blue' sky"
+
+The crown masks are rough outlines, and the sky gaps inside them were
+being treated as tree. The fix was to paint the four tall crowns a *second*
+time, on top of the plane, using a per-scene "fronds only" mask. A script
+gives every pixel an alpha based on how far its color is from the sky in
+that row: solid fronds are opaque, the photo's soft halo is partly
+see-through, and sky is clear. Each cover layer shares its palm's sway, so
+they move together. Now the jet slips behind the actual leaves and shows
+through every gap.
+
+---
+
+## The Weather
+
+From the ideas list: live weather on the window. Rain as drops running
+down the glass, fog as marine-layer haze, wind pushing the palms harder.
+Every visit could look a little different. I asked to see it before
+deciding, with temporary buttons to flip between clear, rain, storm, fog,
+and wind.
+
+### The glass
+
+Weather only belongs on the *glass*. Not on the frames, not on the
+curtain (which is inside the room), not on the books or the mug. So each
+time of day gets a hand-built mask of the window panes, and everything
+weather-related is drawn through it.
+
+Then I found the radio. It sits in front of the left window, and its
+carrying handle arcs up into the glass. The view *under* that handle is
+outside. Rain should fall through it. Fog should fill it. It took more
+rounds than anything else in this chapter:
+
+> Robb: "the rain and fog should also be seen under the radio handle!!!!!!"
+>
+> Robb: "make certain the rain can be seen falling in the space between the
+> radio and window frame."
+>
+> Robb: "the 'weather' area should follow the line of the top of the radio
+> better. it looks wobbly"
+
+Every round was a screenshot with a red circle on it and one more
+correction to the mask. The final mask runs at full strength right up to
+the traced edge of the curtain, faintly behind the sheer fabric, with the
+radio's body and handle cut out exactly.
+
+### Rain and storm
+
+Rain is a canvas. Drops bead on the glass, grow, and eventually run down
+as teardrops, leaving a clear trail of water that dries over about four
+seconds. Only the trail's two edges catch the light, one bright and one
+dark, the way a real water trail does. The first trails were too strong
+and had to come way down. Behind the drops, the view goes grey and soft
+through wet glass, with distant streaks of rain falling over the bay.
+
+Storm is the same rain blown sideways: the streaks slant left to right with
+the wind and the drops on the glass are pushed diagonally. The palms sway
+harder and faster in a storm and in plain wind.
+
+The curtain was its own problem. In rain, I wanted the whole outside view
+seen *through* the curtain softened too, but no drops on the fabric. So
+rain uses two masks: one for the overcast that covers the full curtain,
+including the part behind the succulent, and one for the drops that stops
+exactly at the curtain's edge.
+
+### Fog
+
+The first fog was banks drifting along the shore. That wasn't it:
+
+> Robb: "i'm talking the entire sky. i shouldn't see clouds. barely see the
+> mountains. including the mountain outline behind the curtains."
+
+The fog now socks in the whole sky, thinning below the skyline, with banks
+drifting on the ridge and the shore. The hard part was behind the curtain.
+You can't fog the curtain, because it's in the room. So the curtain's
+view of outside is baked: below the ridge, the soft background seen
+through the weave is lifted to the sky's brightness, and the fine weave
+detail (which shows buildings and hillside through it) is replaced with
+weave borrowed from above the ridge, shifted along the leaning folds and
+eased in over 40 rows. Copying whole rows left seams. Not easing left
+seams.
+
+The fog layer also had a blur on it at first, and that blur smeared the
+window frames into a stair-step. The blur is gone. And the Christmas lights
+around the monitor are now drawn *after* the weather, because they're
+inside the room, and fog had been washing them out.
+
+### Whose weather?
+
+I originally pictured the visitor's own weather. Then I changed my mind:
+
+> Robb: "the current weather should be based on the current weather in San
+> Diego California - not the user's location."
+
+It's my desk, so it's my weather. Everyone sees the same live San Diego
+conditions, pulled from Open-Meteo (free, no key), mapped from the weather
+code and wind speed to clear, rain, storm, fog, or wind, and cached for
+half an hour. The temporary buttons became a permanent row in the scene
+picker under the keyboard, so you can still see a storm on a sunny day.
+
+---
+
+## The Dove
+
+This one started as a seagull, and the seagull is the reason everything on
+the desk is now made from real footage.
+
+The idea from the list was a gull that occasionally lands on the
+windowsill and looks around. I had a specific picture: outside the window,
+near the coffee mug, and *lower* than the desk, because the sill really is
+lower than the desk. Fly in, land, look around, leave.
+
+The first gull was drawn. It did not go well. My reaction opened with a
+word I won't print here, and ended with:
+
+> Robb: "everything on this site is realistic. you need a real seagull for
+> this"
+
+Harsh, but true, and that sentence became a rule for everything that came
+after it.
+
+### Real footage, and its edges
+
+So we went looking for real video: birds on green screen, cut out frame by
+frame in Python and baked into animated WebPs. The landing got a lot
+better and a lot more argued over. The flapping needed to be slower in
+flight and rapid on landing. The bird faded out mid-air and faded back in
+already sitting, which read as a cut, so now it drops just below the sill
+and pops up into place.
+
+Then the edges. Green-screen keying leaves halos, dark fringe between the
+wings, background between the legs. I went through the hover frames one by
+one ("frame 1, 2, 3, 11, 13 and 14 needs cleaned up"), and every round of
+cleanup took a little more bird with it:
+
+> Robb: "nope! we need to get a better video of the gull. this isn't working
+> out. i feel like we are just removing more and more of the gull"
+
+### The pivot
+
+I found a set of white dove clips on Pixabay and asked to try them for the
+flight. The first look:
+
+> Robb: "i LOVE the flight in!"
+
+So the visitor became a white dove. For a while it was a dove flying in
+and a gull sitting on the sill, and I asked for the gull's grey to be
+whitened, naturally. It came back looking painted, and I said so, and it
+went back. Then we found a real white dove on green screen standing still
+and replaced the gull entirely. Its sitting loop is one continuous clip,
+eased from its end back onto its start; swapping separate poses made the
+head jump.
+
+### Landing with purpose
+
+The landing is about seven seconds. The dove comes in on a diagonal from
+high up and off to the side with more room, growing as it approaches,
+brakes short of the sill, pulls up, hovers, then drops in toward the glass.
+What I kept saying was that it had to look like it *meant* it:
+
+> Robb: "it needs to appear as if the bird is flying down toward the window
+> with purpose."
+
+That meant the wingbeat only ever gets faster, never slower. A bird braking
+to land flaps hard. The frames run at 22, then 17, then 12 hundredths of a
+second per wingbeat, and there's a floor I didn't know existed: browsers
+play animation frames of 10 ms or less at 100 ms, so a frame that was
+supposed to be "faster" would suddenly be ten times slower. The fastest
+frames are 11 ms.
+
+The end of the landing took the most rounds. It dropped too straight. It
+dropped too far. It looked like *a video being moved down*, not a bird
+landing. And there was a pause on the last frame, the wings frozen for a
+beat before the sitting dove appeared:
+
+> Robb: "we need to get rid of that pause COMPLETELY. i should barely (if
+> at all) see the wings completely still."
+
+The fix was to stop *holding* anything. The flying head ends exactly where
+the sitting head begins, and the sitting dove replaces it in the same
+render.
+
+### The take-off
+
+Double-tap the glass and the dove takes off. The flight away looked right
+in speed and direction but showed the bird in profile, and a bird flying
+away from you should show you its back. The only back view I could find
+was a 3D render on black, and I'd said earlier I didn't think it could be
+made to look real. We tried anyway: keyed by brightness, graded to the
+real dove's warm white, softened, and given a little grain to sit with the
+footage. It needed to be whiter. And then:
+
+> Robb: "the moment i double tap (at the start of the take off), i was
+> wanting craziness!"
+
+So the take-off opens with a burst of panic: rocking 35 degrees each way
+about 14 times a second, with jolts, dying away in the first half of the
+flight while it bolts out, away, and down below the sill in one unbroken
+motion. Every earlier version had a pause somewhere, at the furthest point
+out, or at a pivot, and each pause was removed. The bird was just scared.
+Scared birds don't pause.
+
+> Robb: "PERFECT!"
+
+### Living in the scene
+
+The dove perches anywhere from the monitor to the mug, always at the same
+height, so behind the books it's partly hidden. The window frames, the
+leaning mullion, the book stack, and the *tilted* rim of the mug are all
+traced into a mask so the dove is always behind them. Tap the glass once
+and you'll hear a knock and the dove hops and lifts its head toward the
+tap. Twice and it's gone. It visits at night too, darkened and cooled to
+the moonlight, and in the evening it got a soft warm tint after the first
+grade came out too dark and too orange. It also remembers: leave the desk
+while it's sitting and come back in time, and it's still there.
+
+---
+
+## The Seasons
+
+It started with one string of lights. In mid-December I sent a photo of
+big old-fashioned C9 Christmas bulbs and asked for them around the
+monitor, "just temporary until after the holidays." They go all the way
+around the screen but tuck *behind* the sticky notes at the bottom, and
+they twinkle at random.
+
+Then I asked the question that turned one decoration into a system:
+
+> Robb: "let's also tag the christmas lights so i can tell you to
+> enable/disable them during the season. and as we add other seasonal
+> things, we need to make them enable/disable aware"
+
+### Tags, themes, and windows
+
+Every seasonal touch on the desk is now registered under a short tag in
+one file, `seasonal.ts`, and belongs to a theme: Christmas, New Year's,
+St. Patrick's Day, the Fourth of July, Halloween, or Thanksgiving. Each
+theme has a date window, and each tag has a mode: `auto` (show it inside
+the window), `on`, or `off`. No component checks a date on its own. So
+"turn the Christmas lights off" is a one-word change and a deploy.
+
+Christmas grew fast. Warm white lights in the crowns of the three tall
+palms, night only. My first request was vague enough that they went on
+the trunks; once they were up in the fronds, I asked for the trunk lights
+back, just thinner. The bulbs live *inside*
+the swaying crown layers, so they rock with the fronds. The radio plays a
+Christmas playlist instead of Bach, and I pruned it by ear: one song went
+because it had ten seconds of silence at the end, a few more because I
+didn't like them, and eventually the whole list was replaced with
+instrumentals. And because nobody knew the radio played music at all, the
+radio now pulses three times on your first visit, as a hint.
+
+### The scene picker
+
+The keyboard on the desk used to open a single row of time-of-day buttons.
+It's now three rows: weather, time of day, and season, with a None option
+that turns every decoration off and puts Bach back on the radio. The
+panel got a redesign along the way, slightly see-through, with buttons
+that are rounded rectangles instead of ovals. I liked those buttons so
+much that every pill on the site was restyled to match.
+
+Your picks now stick. Choose night, fog, and Halloween, go read a novel,
+come back, reload the page, and it's still a foggy Halloween night. Only
+"Back to live" in the panel returns the desk to the real date, time, and
+San Diego weather. Getting there took a few rounds of me reporting that
+the season didn't come back the way time and weather did.
+
+### Fireworks
+
+New Year's Eve and the Fourth of July share a fireworks show over the bay
+in the left window, at night. Rockets rise from the shoreline and burst as
+peonies, chrysanthemums, willows, rings, and crackle shells, with gravity,
+drag, glow, and a flash that lights the sky. They're limited to the open
+part of the left pane, softened where you see them through the curtain,
+and reflected on the water:
+
+> Robb: "is there a way to show reflections off the water where
+> appropriate?"
+
+Yes: a third canvas, masked to the water, with the reflection rippling.
+New Year's burns gold, silver, and green. The Fourth is red, white, and
+blue.
+
+### The Fourth of July
+
+A desk flag in the succulent pot, red, white, and blue bunting across the
+top of the window, Sousa on the radio. The flag has a story. I gave Claude
+a photo of the flag I wanted. It drew one instead:
+
+> Robb: "WHAT??? are you serious? i gave you an image to use."
+
+The flag on the desk now is that photo, cut out of its white background,
+with the stick's base slipping behind the real leaves of the plant. Later
+it became three flags fanned in the pot. The bunting is pleated fabric in
+nine swags with rosettes, run through a cloth filter so it doesn't look
+drawn, and each swag sways in its own small room breeze.
+
+### Light from the window
+
+The Fourth is where I noticed the decorations didn't belong to the room's
+light. They looked pasted on, especially in the evening. So every seasonal
+piece now follows one lighting rule: it's lit from the window behind it.
+Soft shade by day. One shared warm sunset grade in the evening. Dark at
+night, and for things inside the room, night is a *darker evening*, not
+grey. Anything sitting on the desk casts a shadow, and the light comes in
+from the right, so shadows fall to the left. The coffee mug's shadow became
+the reference for everything after it.
+
+### New Year's
+
+A gold "HAPPY NEW YEAR" letter banner across the middle window, cut from a
+photo I supplied. A bouquet of foil balloons, also from my photo, tied to
+the succulent,
+the strings running down into the plant and the real leaves drawn back
+over them, each cluster swaying on its own period. A tinsel garland was
+built first and retired when the banner replaced it. Blue Danube and Auld
+Lang Syne on the radio.
+
+The monitor counts down. All day on December 31 its clock reads the time
+left until *your* midnight, and from 23:59:50 the screen shows a big
+glowing 10, 9, 8 down to 0, then "Happy New Year" and the year for two
+minutes while the night fireworks run one long finale. During the
+countdown the monitor's hotspots and the type-to-open terminal are locked,
+so nobody accidentally clicks away from it.
+
+There were also party hats. Two hats and a party blower on the desk
+between the resume and the phone. They looked like they were floating. I
+said so. They got a heavy shadow underneath, which made them look *more*
+like they were floating. I pointed at the coffee mug's shadow as the
+reference. Several rounds later:
+
+> Robb: "just lose the hats and blow thing ... moving on..."
+
+### St. Patrick's Day
+
+Green vinyl shamrock clings on the window glass, slightly see-through and
+lit by the time of day, and on the radio, "Irish music of course": The
+Irish Rover, Minstrel Boy, Garryowen.
+
+### Thanksgiving
+
+A garland of real autumn leaves across the top of the window, built from
+photos of a maple leaf and a red oak leaf in three colors each, turned,
+mirrored, and foreshortened at random. It's backlit: glowing by day,
+orange-gold at sunset, a dark silhouette at night, and it sways like the
+bunting. Falling leaves outside the window were tried and rejected. Maple
+leaves don't fall past palm trees in Southern California.
+
+The pumpkin on the book stack took the most care of any decoration. Several
+versions were rejected, including a top-down mini pumpkin and a cluster
+with a gourd. The one that stayed is a photo I supplied, and I wanted it
+*unmodified*. The thin light outline left from its white backdrop is
+removed by recoloring just the outer edge from the pumpkin just inside it,
+without touching the shape. Then the light: a shade layer on the pumpkin's
+left side modeled on the terracotta pot by the curtain, and a shadow on the
+book modeled on the coffee mug's, spreading left along the cover and
+carried right out to the book's front edge, where I drew a red line to show
+it.
+
+### The music
+
+Every holiday playlist is either public domain or mine. The Christmas,
+New Year's, St. Patrick's, Fourth of July, and Thanksgiving tracks are US
+military band recordings, which are works of the federal government. The
+sources for each are written down next to the files. One Thanksgiving
+song, "This Land Is Your Land," was skipped because the song itself is
+still under copyright. Halloween is different, and it gets its own
+chapter.
+
+---
+
+## Halloween
+
+Halloween is the theme where the desk stopped just *looking* at you and
+started coming at you.
+
+It begins quietly. The monitor's light strand turns orange and purple. The
+picture frame swaps my portrait for a ghoulish version of the same photo:
+violet hair, pale green-grey skin, sunken eyes, a green glow behind me,
+recolored from a hand-traced outline of my head and hairline. And the radio
+plays ten Halloween tracks I made myself in Suno. I asked Claude to find
+some classic Halloween music, then realized I had something better, and
+dropped a folder of my own songs into the project.
+
+### The web and the spider
+
+The first pass had a drawn web, a drawn spider, and drawn bats. All three
+were rejected in one message, and the bats were described in terms I won't
+repeat. Drawn things kept failing on this desk for the same reason the
+seagull did.
+
+The web is now a real photo of a dew-covered orb web, keyed out and faded
+at the edges, with its anchor threads running naturally down to the bottom
+of the window, sitting in the right-hand pane. It needed to be visible in
+every scene but subtle by day: a light grey, barely there, until night.
+
+The spider is cut from video of a real garden spider. It rests at the hub,
+and now and then it really *walks* out along the silk, pauses, and walks
+back. The first version slid the spider image across the web, and:
+
+> Robb: "don't just move the spider image. make it look like it's walking
+> if anything!!!"
+
+### The jump
+
+Then I asked for the scare:
+
+> Robb: "can we make it so if i double-click the spider, the spider jumps
+> toward me (in a scary way) and when it jumps forward it gets bigger."
+
+Double-click the spider and a scream plays. It crouches, then lunges out
+at you and down, swelling in under half a second until it fills the right
+half of the screen. It holds there, twitching, for a second and a half, and
+it's gone. A moment later the spider fades back in at the hub as if
+nothing happened. (An early version jumped to the center of the screen. It
+should come *straight at you* from where it is.)
+
+The jumping spider can't be the walking one: a spider on a web is seen from
+the side, and a spider jumping at you has to face you. So it's a different
+image, a black spider I supplied, cut off white and split by a script into
+a body and eight separate legs. Each leg swings around its own hip in an
+alternating gait, so the legs flail the whole way. The hard part was the
+hips. Swinging legs open gaps where they meet the body. So a solid black
+underlay covers the hip zone, each leg carries a black stub that runs in
+under the body, and the script composites every leg at both extremes of
+its swing over white to prove no gap ever shows.
+
+### The ghost
+
+A white vinyl ghost cling with an orange "BOO!" sits on the left window.
+Double-click it and a howl plays and the ghost peels off the glass and
+flies at you, swaying, see-through and glowing, growing about fourteen
+times its size and fading away without ever stopping. The "BOO!" stays on
+the window. The cling fades back in afterward.
+
+> Robb: "the ghost should not pause when it tilts. it should be smoother"
+
+That pause taught me something about CSS animation. Easing in CSS applies
+*per keyframe*, so a path with several keyframes and an ease on each one
+slows to a near-stop at every keyframe. The fix is to give the path, the
+growth, and the fade each one single animation, and to drive the sway with
+its own sine-paced animation on top.
+
+### The bats
+
+Five black vinyl bat clings in the strip above the monitor, at different
+sizes and angles. Double-click any one and you'll hear squeaks and wing
+flutter, synthesized from scratch in Python, and all five peel off the
+glass and fly at you, fanning out and down, staggered. Each bat's wings
+are the same shape clipped into two halves that flap at the shoulders. They
+stay solid black until they're nearly full size, then fade while still
+flying.
+
+One detail ties the scares back to the rest of the desk. The double-clicks
+are caught at the page, not on the decorations, so the glass underneath
+still knocks and the dove still hears it, and the cursor never changes to
+give the secret away.
+
+---
+
 ## The Process
 
 I lost count of how many times we deployed. The deploy script
@@ -1095,6 +1769,15 @@ out fake code, the notification fading in and out on the phone, and the
 window beyond the desk showing the right time of day for whatever
 moment I happened to be looking. Every one of those moments was paid
 for in hours of struggle. Every one was worth it.
+
+### The second act
+
+I thought the desk was done in June. Then in December, over about five
+days, it got a night sky, two planes, live weather, a terminal, a dove,
+and six holidays. Around twenty-five commits, most of them deployed the
+same hour. Almost all of it went the same way as before: build it, look
+at it, take a screenshot, draw a red circle around what's wrong, say what
+should be there instead, repeat.
 
 ---
 
@@ -1134,6 +1817,20 @@ mid-stream. None of these will get a compliment from a visitor — but
 their absence would have been felt. The art is the sum of details
 nobody points out.
 
+**Real beats drawn.** The seagull, the bats, the web, the spider, the
+flag, the party hats: every drawn version failed, and every real photo or
+video clip that replaced it worked. On a scene built from a photographic
+render, anything drawn looks like a sticker. Find the footage.
+
+**A red circle beats a paragraph.** The fastest way to describe a visual
+problem was a screenshot with the problem circled. "The rain stops just
+above the radio handle" plus a circle got fixed in one round. The same
+sentence without the picture took three.
+
+**Know when to quit.** The back wave, the dust in the sunbeam, the glints
+on the water, the party hats, the falling leaves. Each got real effort and
+each got cut. The desk is better for what isn't on it.
+
 ---
 
 ## Tools
@@ -1142,11 +1839,17 @@ For the record, the tools that built this site:
 
 - **Angular 21** + TypeScript 5.9, SCSS, signals, standalone components
 - **Vitest** for unit tests
-- **PIL** + NumPy for the image-processing pipelines (birds, notification)
+- **PIL** + NumPy for the image-processing pipelines (birds, notification,
+  waves, palm plates, masks, every seasonal cut-out)
+- **ffmpeg** for the dove footage and the sound files
 - **Claude Code** as the pair-programmer
 - **Azure App Service** + `pm2 serve --spa` for hosting
 - A custom `deploy.sh` for one-command pushes
 - **Unsplash** for the photo gallery
+- **Pixabay** for the dove footage and the spider-web photo
+- **Open-Meteo** for the live San Diego weather
+- **Suno** for the Halloween songs, and US military band recordings
+  (public domain) for the rest of the holiday radio
 
 And one walnut desk, conceptually.
 

@@ -1,0 +1,92 @@
+@if (!compact()) {
+  <!-- Short lists (and every sub variant): one row, scrolls sideways if it must. -->
+  <div class="row-wrap">
+  @if (variant() === 'sub' && fadeLeft()) {
+    <button type="button" class="arrow left" aria-label="Scroll tabs left" (click)="scrollRow(-1)">‹</button>
+  }
+  <div
+    #row
+    class="row"
+    role="tablist"
+    [attr.aria-label]="ariaLabel()"
+    [class.fade-left]="fadeLeft()"
+    [class.fade-right]="fadeRight()"
+    (scroll)="updateFades()"
+  >
+    @for (item of items(); track item.slug) {
+      <button
+        type="button"
+        class="pill"
+        role="tab"
+        [class.is-active]="item.slug === selected()"
+        [attr.aria-selected]="item.slug === selected()"
+        (click)="choose(item.slug)"
+      >
+        @if (item.num != null) { <span class="num">{{ item.num }}</span> }
+        {{ item.label }}
+        @if (item.wip) { <span class="wip">In progress</span> }
+      </button>
+    }
+  </div>
+  @if (variant() === 'sub' && fadeRight()) {
+    <button type="button" class="arrow right" aria-label="Scroll tabs right" (click)="scrollRow(1)">›</button>
+  }
+  </div>
+} @else {
+  <!-- Long lists: compact bar + "All" panel. -->
+  <nav class="bar" [attr.aria-label]="ariaLabel()">
+    <button
+      type="button"
+      class="step"
+      [disabled]="!prev()"
+      [attr.aria-label]="prev() ? 'Previous: ' + prev()!.label : 'Previous'"
+      (click)="prev() && choose(prev()!.slug)"
+    >‹</button>
+
+    <button
+      type="button"
+      class="current"
+      aria-haspopup="true"
+      [attr.aria-expanded]="open()"
+      (click)="open.set(!open())"
+    >
+      <span class="count">{{ index() + 1 }}<span class="of">of</span>{{ items().length }}</span>
+      <span class="current-label">
+        {{ current().label }}
+        @if (current().wip) { <span class="wip">In progress</span> }
+      </span>
+      <span class="all">All <span class="chev" [class.up]="open()">▾</span></span>
+    </button>
+
+    <button
+      type="button"
+      class="step"
+      [disabled]="!next()"
+      [attr.aria-label]="next() ? 'Next: ' + next()!.label : 'Next'"
+      (click)="next() && choose(next()!.slug)"
+    >›</button>
+  </nav>
+
+  @if (open()) {
+    <div #panel class="panel" [attr.aria-label]="ariaLabel()">
+      @for (item of items(); track item.slug) {
+        <button
+          type="button"
+          class="tile"
+          [class.is-active]="item.slug === selected()"
+          [attr.aria-current]="item.slug === selected() ? 'true' : null"
+          (click)="choose(item.slug)"
+        >
+          @if (item.num != null) { <span class="num">{{ item.num }}</span> }
+          <span class="tile-text">
+            <span class="tile-label">
+              {{ item.label }}
+              @if (item.wip) { <span class="wip">In progress</span> }
+            </span>
+            @if (item.meta) { <span class="meta">{{ item.meta }}</span> }
+          </span>
+        </button>
+      }
+    </div>
+  }
+}

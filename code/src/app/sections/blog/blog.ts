@@ -3,6 +3,7 @@ import { Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { Analytics } from '../../analytics.service';
 import { SectionShell } from '../section-shell/section-shell';
+import { TabItem, TabNav } from '../tab-nav/tab-nav';
 import { TENSION_PARTS } from './tension.content';
 
 /** One section of a long-form post that's split into parts. Mirrors the
@@ -39,7 +40,7 @@ interface Post {
 
 @Component({
   selector: 'app-blog',
-  imports: [SectionShell],
+  imports: [SectionShell, TabNav],
   templateUrl: './blog.html',
   styleUrl: './blog.scss',
 })
@@ -465,6 +466,8 @@ export class Blog implements AfterViewInit {
 
   /** The post the user is currently reading. Defaults to the most recent
    *  (first entry in the array). */
+  readonly tabItems: readonly TabItem[] = this.posts.map(p => ({ slug: p.slug, label: p.label, meta: p.date }));
+
   selectedSlug = signal<string>(this.posts[0].slug);
   selectedPost = computed<Post>(
     () => this.posts.find(p => p.slug === this.selectedSlug()) ?? this.posts[0],

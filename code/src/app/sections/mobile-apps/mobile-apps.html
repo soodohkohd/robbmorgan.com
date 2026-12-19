@@ -11,30 +11,12 @@
     title="Robb Morgan - Mobile Apps"
   />
 
-  <!-- Selector pills: shipped apps on the left, current projects on
-       the right with a distinct dark fill. -->
-  <div class="app-index" role="tablist" aria-label="Mobile apps">
-    @for (app of apps; track app.slug) {
-      <button
-        type="button"
-        class="app-index-pill"
-        role="tab"
-        [class.is-active]="selectedSlug() === app.slug"
-        [attr.aria-selected]="selectedSlug() === app.slug"
-        (click)="select(app.slug)"
-      >{{ app.label }}</button>
-    }
-    @for (project of currentProjects; track project.slug) {
-      <button
-        type="button"
-        class="app-index-pill is-wip"
-        role="tab"
-        [class.is-active]="selectedSlug() === project.slug"
-        [attr.aria-selected]="selectedSlug() === project.slug"
-        (click)="select(project.slug)"
-      >Current Project: {{ project.label }}</button>
-    }
-  </div>
+  <app-tab-nav
+    ariaLabel="Mobile apps"
+    [items]="tabItems"
+    [selected]="selectedSlug()"
+    (pick)="select($event)"
+  />
 
   <!-- Selected app card -->
   <ul class="apps">

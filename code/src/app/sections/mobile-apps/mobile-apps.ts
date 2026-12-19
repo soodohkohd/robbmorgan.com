@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
 import { Analytics } from '../../analytics.service';
 import { SectionShell } from '../section-shell/section-shell';
+import { TabItem, TabNav } from '../tab-nav/tab-nav';
 
 interface MobileApp {
   slug: string;
@@ -27,7 +28,7 @@ interface MobileApp {
 
 @Component({
   selector: 'app-mobile-apps',
-  imports: [SectionShell],
+  imports: [SectionShell, TabNav],
   templateUrl: './mobile-apps.html',
   styleUrl: './mobile-apps.scss',
 })
@@ -128,6 +129,11 @@ export class MobileApps implements AfterViewInit {
   /** Flat list used to look up the currently selected app from either
    *  the published or current-project pill groups. */
   private readonly allApps = [...this.apps, ...this.currentProjects];
+  readonly tabItems: readonly TabItem[] = [
+    ...this.apps.map(a => ({ slug: a.slug, label: a.label })),
+    ...this.currentProjects.map(a => ({ slug: a.slug, label: a.label, wip: true })),
+  ];
+
   private analytics = inject(Analytics);
 
   selectedSlug = signal<string>(this.allApps[0].slug);

@@ -3,6 +3,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { SectionShell } from '../section-shell/section-shell';
+import { TabItem, TabNav } from '../tab-nav/tab-nav';
 import { AGENT_ANATOMY_INTRO, AGENT_ANATOMY_TABS } from './agent-anatomy.content';
 import { LOOM_INTRO, LOOM_TABS } from './loom.content';
 
@@ -16,8 +17,7 @@ interface Topic {
   intro?: string;
   /** Pre-rendered HTML body for the topic (used when the topic has no sub-tabs). */
   bodyHtml?: string;
-  /** Current-project (work-in-progress) pill: dark walnut fill + a
-   *  "Current Project:" prefix, matching the Mobile Apps section. */
+  /** Current project (work in progress): its tab gets an "In progress" tag. */
   wip?: boolean;
   /** Kept in the source but not rendered — no pill, unreachable. Used to
    *  retire a topic whose content has gone stale without deleting the write-up,
@@ -36,7 +36,7 @@ interface SubTab {
 
 @Component({
   selector: 'app-web-apps',
-  imports: [SectionShell],
+  imports: [SectionShell, TabNav],
   templateUrl: './web-apps.html',
   styleUrl: './web-apps.scss',
 })
@@ -98,6 +98,8 @@ export class WebApps implements AfterViewInit {
   /** The topics that actually get a pill. Hidden ones stay in `topics` so
    *  their content (and the method that builds it) is still referenced. */
   readonly visibleTopics: readonly Topic[] = this.topics.filter(t => !t.hidden);
+  readonly tabItems: readonly TabItem[] =
+    this.visibleTopics.map(t => ({ slug: t.slug, label: t.label, wip: t.wip }));
 
   /** Sub-tabs shown only when the EPIC Pipeline topic is selected. */
   readonly epicTabs: readonly SubTab[] = [

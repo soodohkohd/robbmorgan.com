@@ -11,20 +11,12 @@
     title="Robb Morgan - Code"
   />
 
-  <!-- Topic selector -->
-  <div class="topic-tabs" role="tablist" aria-label="Code topics">
-    @for (topic of visibleTopics; track topic.slug) {
-      <button
-        type="button"
-        class="topic-tab"
-        role="tab"
-        [class.is-wip]="topic.wip"
-        [class.is-active]="selectedSlug() === topic.slug"
-        [attr.aria-selected]="selectedSlug() === topic.slug"
-        (click)="select(topic.slug)"
-      >{{ topic.wip ? 'Current Project: ' + topic.label : topic.label }}</button>
-    }
-  </div>
+  <app-tab-nav
+    ariaLabel="Code topics"
+    [items]="tabItems"
+    [selected]="selectedSlug()"
+    (pick)="select($event)"
+  />
 
   <!-- Selected topic content -->
   <article class="topic" [attr.data-topic]="selectedSlug()">
@@ -35,63 +27,43 @@
 
     @if (selectedSlug() === 'loom') {
       <!-- Loom sub-tabs (question / probe / results / failure split / store / integrity / limits) -->
-      <div class="epic-subtabs" role="tablist" aria-label="Loom topics">
-        @for (tab of loomTabs; track tab.slug) {
-          <button
-            type="button"
-            class="epic-subtab"
-            role="tab"
-            [class.is-active]="selectedLoomSlug() === tab.slug"
-            [attr.aria-selected]="selectedLoomSlug() === tab.slug"
-            (click)="selectLoom(tab.slug)"
-          >{{ tab.label }}</button>
-        }
-      </div>
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="Loom topics"
+        [items]="loomTabs"
+        [selected]="selectedLoomSlug()"
+        (pick)="selectLoom($event)"
+      />
       <div class="topic-body" [innerHTML]="selectedLoomTab().bodyHtml"></div>
     } @else if (selectedSlug() === 'epic-pipeline') {
       <!-- EPIC component sub-tabs (pipeline / web / api / modules) -->
-      <div class="epic-subtabs" role="tablist" aria-label="EPIC components">
-        @for (tab of epicTabs; track tab.slug) {
-          <button
-            type="button"
-            class="epic-subtab"
-            role="tab"
-            [class.is-active]="selectedEpicSlug() === tab.slug"
-            [attr.aria-selected]="selectedEpicSlug() === tab.slug"
-            (click)="selectEpic(tab.slug)"
-          >{{ tab.label }}</button>
-        }
-      </div>
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="EPIC components"
+        [items]="epicTabs"
+        [selected]="selectedEpicSlug()"
+        (pick)="selectEpic($event)"
+      />
       <div class="topic-body" [innerHTML]="selectedEpicTab().bodyHtml"></div>
     } @else if (selectedSlug() === 'nine') {
       <!-- NINE sub-tabs (overview / models / custom models / agent / memory / runtime) -->
-      <div class="epic-subtabs" role="tablist" aria-label="NINE topics">
-        @for (tab of nineTabs; track tab.slug) {
-          <button
-            type="button"
-            class="epic-subtab"
-            role="tab"
-            [class.is-active]="selectedNineSlug() === tab.slug"
-            [attr.aria-selected]="selectedNineSlug() === tab.slug"
-            (click)="selectNine(tab.slug)"
-          >{{ tab.label }}</button>
-        }
-      </div>
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="NINE topics"
+        [items]="nineTabs"
+        [selected]="selectedNineSlug()"
+        (pick)="selectNine($event)"
+      />
       <div class="topic-body" [innerHTML]="selectedNineTab().bodyHtml"></div>
     } @else if (selectedSlug() === 'agent-anatomy') {
       <!-- Agent Anatomy sub-tabs (story / the seven layers / putting it together) -->
-      <div class="epic-subtabs" role="tablist" aria-label="Agent anatomy topics">
-        @for (tab of agentTabs; track tab.slug) {
-          <button
-            type="button"
-            class="epic-subtab"
-            role="tab"
-            [class.is-active]="selectedAgentSlug() === tab.slug"
-            [attr.aria-selected]="selectedAgentSlug() === tab.slug"
-            (click)="selectAgent(tab.slug)"
-          >{{ tab.label }}</button>
-        }
-      </div>
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="Agent anatomy topics"
+        [items]="agentTabs"
+        [selected]="selectedAgentSlug()"
+        (pick)="selectAgent($event)"
+      />
       <div class="topic-body" [innerHTML]="selectedAgentBody()"></div>
     } @else {
       <div class="topic-body" [innerHTML]="selectedTopic().bodyHtml"></div>

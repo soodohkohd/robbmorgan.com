@@ -11,18 +11,12 @@
     title="Robb Morgan - Thoughts"
   />
 
-  <div class="post-index" role="tablist" aria-label="Posts">
-    @for (post of posts; track post.slug) {
-      <button
-        type="button"
-        class="post-index-pill"
-        role="tab"
-        [class.is-active]="selectedSlug() === post.slug"
-        [attr.aria-selected]="selectedSlug() === post.slug"
-        (click)="select(post.slug)"
-      >{{ post.label }}</button>
-    }
-  </div>
+  <app-tab-nav
+    ariaLabel="Posts"
+    [items]="tabItems"
+    [selected]="selectedSlug()"
+    (pick)="select($event)"
+  />
 
   <article class="post" [id]="selectedPost().slug">
     <h2 class="post-title">{{ selectedPost().title }}</h2>
@@ -51,18 +45,13 @@
     @if (selectedPart(); as part) {
       <!-- Multi-part essay: a part strip, one part at a time, prev/next at
            the foot. Same pattern as the sub-tabs on the Code page. -->
-      <div class="part-tabs" role="tablist" aria-label="Essay sections">
-        @for (p of selectedPost().parts; track p.slug) {
-          <button
-            type="button"
-            class="part-tab"
-            role="tab"
-            [class.is-active]="part.slug === p.slug"
-            [attr.aria-selected]="part.slug === p.slug"
-            (click)="selectPart(p.slug)"
-          >{{ p.label }}</button>
-        }
-      </div>
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="Essay sections"
+        [items]="selectedPost().parts!"
+        [selected]="part.slug"
+        (pick)="selectPart($event)"
+      />
       <div class="post-body" [innerHTML]="part.bodyHtml"></div>
 
       @if (prevPart() || nextPart()) {

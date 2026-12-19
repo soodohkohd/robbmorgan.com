@@ -11,19 +11,12 @@
     title="Robb Morgan - The Desk"
   />
 
-  <!-- Chapter selector pills -->
-  <div class="chapter-index" role="tablist" aria-label="Chapters">
-    @for (chapter of chapters; track chapter.slug; let i = $index) {
-      <button
-        type="button"
-        class="chapter-pill"
-        role="tab"
-        [class.is-active]="selectedSlug() === chapter.slug"
-        [attr.aria-selected]="selectedSlug() === chapter.slug"
-        (click)="select(chapter.slug)"
-      ><span class="chapter-pill-num">{{ i + 1 }}</span>{{ chapter.label }}</button>
-    }
-  </div>
+  <app-tab-nav
+    ariaLabel="Chapters"
+    [items]="tabItems"
+    [selected]="selectedSlug()"
+    (pick)="select($event)"
+  />
 
   <!-- Selected chapter -->
   <article class="chapter" [attr.data-chapter]="selectedSlug()">

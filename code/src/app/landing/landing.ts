@@ -14,6 +14,7 @@ import { DeskFlag } from './desk-flag/desk-flag';
 import { Tinsel } from './tinsel/tinsel';
 import { NyBanner } from './ny-banner/ny-banner';
 import { NyBalloons } from './ny-balloons/ny-balloons';
+import { NyScreenFireworks } from './ny-screen-fireworks/ny-screen-fireworks';
 import { ShamrockClings } from './shamrock-clings/shamrock-clings';
 import { Thanksgiving } from './thanksgiving/thanksgiving';
 import { Halloween } from './halloween/halloween';
@@ -67,7 +68,7 @@ const MONITOR_SPOTS: ReadonlySet<SpotKey> = new Set<SpotKey>(['web-apps', 'termi
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },

@@ -245,6 +245,8 @@
       <div class="ny-screen" aria-hidden="true"><span class="ny-count">{{ nyN() }}</span></div>
       } @else if (nyYear(); as year) {
       <div class="ny-screen" aria-hidden="true">
+        <!-- fireworks on the screen behind the message -->
+        <app-ny-screen-fireworks />
         <span class="ny-happy">Happy</span>
         <span class="ny-happy">New Year</span>
         <span class="ny-year">{{ year }}</span>
@@ -346,6 +348,24 @@
     <app-halloween [time]="activeTime()" />
     <!-- St. Patrick's shamrock clings on the window glass -->
     <app-shamrock-clings [time]="activeTime()" />
+    <!-- Night only: the two sticky notes (painted into the scene) read too
+         bright and yellow against the dark desk, so a multiply layer cut to
+         their shapes dims them. Always mounted; fades with the scene swap.
+         Polygons trace the paper's exact pixel edges in the night image, with
+         no blur: growing / feathering them darkened the bezel and desk around
+         the notes and read as a dark border. -->
+    <svg class="night-notes" [class.is-on]="activeTime() === 'night'" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="nn-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c6c0c6" />
+          <stop offset="1" stop-color="#aea8b0" />
+        </linearGradient>
+      </defs>
+      <g fill="url(#nn-g)">
+        <polygon points="578,450 699,448 700,528 578,531" />
+        <polygon points="953,445 1072,443 1074,523 954,525" />
+      </g>
+    </svg>
     <app-holiday-lights />
     <!-- July 4th bunting along the monitor top -->
     <app-bunting [time]="activeTime()" />

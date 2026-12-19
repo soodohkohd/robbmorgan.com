@@ -1,0 +1,315 @@
+/* Shared tab nav for the section pages. The look is the scene picker's:
+   a recessed tray, uppercase letter-spaced pills, brass for the selected
+   one. Row mode for short lists, bar + "All" panel for long ones. */
+
+:host {
+  display: block;
+  position: relative;
+  margin: 0 0 clamp(1.5rem, 4vw, 2.25rem);
+}
+
+%tray {
+  padding: 2px;
+  background: rgba(58, 42, 31, 0.08);
+  border: 1px solid rgba(58, 42, 31, 0.16);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 3px rgba(38, 24, 18, 0.14);
+}
+
+%pill-text {
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--walnut);
+}
+
+%hover {
+  background: rgba(176, 136, 80, 0.2);
+  color: var(--walnut-deep);
+  outline: none;
+}
+
+%active {
+  background: linear-gradient(180deg, #c79c60, var(--brass));
+  color: var(--walnut-deep);
+  box-shadow: 0 1px 0 rgba(255, 240, 210, 0.35) inset, 0 2px 8px rgba(176, 136, 80, 0.4);
+}
+
+button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background var(--dur-quick) var(--ease-soft),
+    color var(--dur-quick) var(--ease-soft);
+}
+
+/* Numbered chip (The Desk) */
+.num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--parchment-soft);
+  color: var(--walnut-deep);
+  font-family: var(--serif);
+  font-size: 0.78rem;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1;
+}
+.is-active .num {
+  background: var(--walnut-deep);
+  color: var(--brass);
+}
+
+/* "In progress" tag for current projects */
+.wip {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid rgba(176, 136, 80, 0.7);
+  border-radius: 4px;
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  color: #8a6634;
+  vertical-align: 0.08em;
+}
+.is-active .wip {
+  border-color: rgba(21, 12, 8, 0.45);
+  color: var(--walnut-deep);
+}
+
+/* ---------- row mode ---------- */
+
+.row {
+  @extend %tray;
+  position: relative;
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+
+  &.fade-left  { mask-image: linear-gradient(90deg, transparent, #000 2.5rem); }
+  &.fade-right { mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); }
+  &.fade-left.fade-right {
+    mask-image: linear-gradient(90deg, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  }
+}
+
+.pill {
+  @extend %pill-text;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  white-space: nowrap;
+  padding: 0.38rem 0.7rem;
+  border-radius: 6px;
+
+  &:has(.num) { padding-left: 0.38rem; }
+  &:hover, &:focus-visible { @extend %hover; }
+  &.is-active { @extend %active; }
+}
+
+/* ---------- compact bar ---------- */
+
+.bar {
+  @extend %tray;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.step {
+  @extend %pill-text;
+  flex: none;
+  width: 2.4rem;
+  border-radius: 6px;
+  font-size: 1.25rem;
+  line-height: 1;
+
+  &:hover:not(:disabled), &:focus-visible { @extend %hover; }
+  &:disabled { opacity: 0.3; cursor: default; }
+}
+
+.current {
+  @extend %pill-text;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.38rem 0.6rem;
+  border-radius: 6px;
+  text-align: left;
+
+  &:hover, &:focus-visible, &[aria-expanded='true'] { @extend %hover; }
+}
+
+.count {
+  @extend %active;
+  flex: none;
+  padding: 0.22rem 0.55rem;
+  border-radius: 5px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+
+  .of { margin: 0 0.3em; opacity: 0.7; }
+}
+
+.current-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.all {
+  flex: none;
+  color: #8a6634;
+  font-size: 0.7rem;
+}
+
+.chev {
+  display: inline-block;
+  margin-left: 0.15rem;
+  transition: transform var(--dur-quick) var(--ease-soft);
+  &.up { transform: rotate(180deg); }
+}
+
+/* ---------- "All" panel ---------- */
+
+.panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 2px;
+  max-height: min(70vh, 34rem);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--parchment-card);
+  border: 1px solid rgba(58, 42, 31, 0.18);
+  border-radius: 8px;
+  box-shadow: 0 14px 34px rgba(38, 24, 18, 0.22), 0 2px 6px rgba(38, 24, 18, 0.12);
+  animation: panel-in var(--dur-quick) var(--ease-soft);
+
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.tile {
+  @extend %pill-text;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  text-align: left;
+
+  &:hover, &:focus-visible { @extend %hover; }
+  &.is-active { @extend %active; }
+}
+
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.meta {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.75;
+}
+
+/* ---------- sub variant (sections inside one post / topic) ---------- */
+
+.row-wrap { position: relative; }
+
+:host(.sub) {
+  margin-bottom: 2rem;
+
+  .row {
+    width: 100%;
+    gap: 0.25rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    /* the rule under the tabs: inset, so the row's overflow clip can't cut
+       the 2px underline the way a border plus -1px margin would be */
+    box-shadow: inset 0 -1px 0 rgba(58, 42, 31, 0.22);
+  }
+
+  .pill {
+    font-size: 0.82rem;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    padding: 0.6rem 1rem;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-soft);
+    transition:
+      color var(--dur-quick) var(--ease-soft),
+      border-color var(--dur-quick) var(--ease-soft);
+
+    &:hover, &:focus-visible {
+      background: none;
+      color: var(--walnut-deep);
+      border-bottom-color: var(--brass-soft);
+    }
+
+    &.is-active {
+      background: none;
+      box-shadow: none;
+      color: var(--walnut-deep);
+      border-bottom-color: var(--brass);
+    }
+  }
+}
+
+.arrow {
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  z-index: 1;
+  width: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--walnut);
+
+  &.left  { left: 0;  justify-content: flex-start; background: linear-gradient(90deg, var(--parchment) 55%, transparent); }
+  &.right { right: 0; justify-content: flex-end;   background: linear-gradient(270deg, var(--parchment) 55%, transparent); }
+  &:hover, &:focus-visible { color: var(--brass); outline: none; }
+}

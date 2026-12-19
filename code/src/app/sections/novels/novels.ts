@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, computed, signal } from '@angular/core';
 import { SectionShell } from '../section-shell/section-shell';
+import { TabItem, TabNav } from '../tab-nav/tab-nav';
 
 interface Novel {
   slug: string;
@@ -32,7 +33,7 @@ interface Novel {
 
 @Component({
   selector: 'app-novels',
-  imports: [SectionShell],
+  imports: [SectionShell, TabNav],
   templateUrl: './novels.html',
   styleUrl: './novels.scss',
 })
@@ -89,6 +90,11 @@ export class Novels implements AfterViewInit {
   /** All novels in one list, used to find the currently selected entry
    *  from either the published or current-project pill rows. */
   private readonly allNovels = [...this.novels, ...this.currentProjects];
+  readonly tabItems: readonly TabItem[] = [
+    ...this.novels.map(n => ({ slug: n.slug, label: n.label })),
+    ...this.currentProjects.map(n => ({ slug: n.slug, label: n.label, wip: true })),
+  ];
+
 
   selectedSlug = signal<string>(this.allNovels[0].slug);
   selectedNovel = computed<Novel>(

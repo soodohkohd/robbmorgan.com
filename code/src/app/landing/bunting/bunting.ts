@@ -11,7 +11,7 @@ import { seasonalShown } from '../../seasonal';
  * lights). Each swag's straight top edge hangs from the window frame; its bands are
  * crescents that deepen toward the middle, the pleats are fold shadows and
  * highlights fanning out from the gathers, and only a faint contact shade
- * along the top rail (backlit by the window: no cast shadow). Lit per time of day (dimmer and cooler at night, warmer in
+ * along the top rail (backlit by the window: no cast shadow). Lit per time of day (darker but still in colour at night, warmer in
  * the evening) so the fabric sits in the room's light.
  */
 
@@ -153,7 +153,7 @@ function build(): Swag[] {
       filter: brightness(0.8) contrast(0.88) saturate(0.82) sepia(0.12) blur(0.3px);
     }
     :host([data-time='evening']) .bunting { filter: sepia(0.8) saturate(2.1) hue-rotate(-24deg) brightness(0.74) contrast(0.95) blur(0.3px); }
-    :host([data-time='night']) .bunting { filter: brightness(0.22) saturate(0.5) sepia(0.3) hue-rotate(180deg) contrast(0.9) blur(0.3px); }
+    :host([data-time='night']) .bunting { filter: brightness(0.46) saturate(1.05) sepia(0.18) contrast(0.95) blur(0.3px); }
     :host([data-time='morning']) .bunting { filter: brightness(0.84) contrast(0.88) saturate(0.8) blur(0.3px); }
     .shadow { fill: rgba(0, 0, 0, 0.28); }
     :host([data-time='evening']) .shadow { fill: rgba(30, 10, 0, 0.32); }
