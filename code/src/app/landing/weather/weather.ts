@@ -258,10 +258,13 @@ function boltPaths(): { x: number; paths: string[] } {
       position: absolute; inset: 0; display: none;
       mix-blend-mode: darken;
       background:
-        radial-gradient(ellipse 5.4% 9.6% at 94.3% 13.4%, rgb(14, 21, 32) 0, rgb(14, 21, 32) 55%, rgba(14, 21, 32, 0) 100%),
-        linear-gradient(to bottom, rgba(18, 28, 43, 0) 18.6%, rgb(16, 24, 37) 20.4%, rgb(18, 28, 43) 24%, rgb(18, 28, 43) 52%, rgba(18, 28, 43, 0) 56%);
-      -webkit-mask-image: var(--lglass), linear-gradient(to right, transparent 85.8%, #000 88.6%);
-      mask-image: var(--lglass), linear-gradient(to right, transparent 85.8%, #000 88.6%);
+        linear-gradient(to bottom, rgb(9, 14, 22) 0, rgb(11, 17, 27) 12%, rgb(12, 18, 28) 19.4%, rgb(15, 23, 36) 21%,
+          rgb(18, 28, 43) 24%, rgb(18, 28, 43) 52%, rgba(18, 28, 43, 0) 56%);
+      /* the WHOLE sky on the moon's side, not just a disc around it (that
+         left the moonlit clouds around it glowing), easing in across the
+         middle window where the moon's light on the clouds thins out */
+      -webkit-mask-image: var(--lglass), linear-gradient(to right, transparent 66%, #000 82%);
+      mask-image: var(--lglass), linear-gradient(to right, transparent 66%, #000 82%);
       -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
       -webkit-mask-composite: source-in; mask-composite: intersect;
