@@ -2247,7 +2247,12 @@ app-landing .palm-breeze-layer .branch {
 /* While the December strand is wound round the trunks (a static drawing in
    scene px) the trunks hold still, or they would sway out from under it;
    the crowns then rock on a still trunk, as they did before. */
-app-landing .scene:has(app-palm-trunk-lights) .palm-trunk { animation: none !important; }
+/* (Held still by zeroing their sway, NOT with `animation: none`: that
+   restarted the trunks' animation when the night scene was left, out of
+   step with the crowns, which had never stopped. From then on the trunk
+   and the crown above it swung at different moments: a split under the
+   palms after any visit to the December night scene.) */
+app-landing .scene:has(app-palm-trunk-lights) .palm-trunk { --sway: 0deg !important; }
 app-landing .scene:has(app-palm-trunk-lights) .palm-breeze-layer { --tx: 0cqw !important; }
 app-landing .palm-breeze-layer { --flut: 0.5deg; --fspeed: 2.4; }   /* calm: a slow, small stir on top of each branch's own sway */
 app-landing .scene.windy .palm-breeze-layer { --bamp: 1.8; --bspeed: 0.7; --blow: 5deg; --flut: 2.8deg; --fspeed: 0.85; }   /* slightly faster than a breezy day */
@@ -2262,6 +2267,14 @@ app-landing .scene .palm-still .branch { animation: none; -webkit-mask: linear-g
    against each other and the branches visibly toss on their own. Still a
    smooth ease-in-out both ways: no jolts (twitching was rejected). The
    worst case two neighbours part by stays inside their 30 deg solid overlap. */
+/* The December bulbs on a branch move with it: same keyframes, same timing
+   (the variables are set inline per group, palm-lights.ts). */
+app-landing app-palm-lights .palm-light-group {
+  position: absolute;
+  inset: 0;
+  animation: branch-sway calc(var(--dur, 7s) * var(--bspeed, 1)) ease-in-out var(--delay, 0s) infinite alternate,
+             branch-flutter calc(var(--fdur, 2s) * var(--fspeed, 1)) ease-in-out var(--fdelay, 0s) infinite alternate;
+}
 @keyframes branch-flutter {
   from { rotate: calc(var(--famp, 0) * var(--flut, 0deg) * -1); }
   to   { rotate: calc(var(--famp, 0) * var(--flut, 0deg)); }
@@ -2320,18 +2333,10 @@ app-landing .palm-breeze-1, app-landing .palm-breeze-2,
 app-landing .palm-breeze-3a, app-landing .palm-breeze-3b { clip-path: inset(0.75px); }
 app-landing .scene.windy .palm-breeze-1 { --grow: 1.08; }
 app-landing .scene.stormy .palm-breeze-1 { --grow: 1.12; }
-/* Mid-day storm: the weather layers (on top of everything) take ~90% of the
-   colour off the sky band, which left the palm crowns grey (Robb: a little
-   of the green back). The frond COVERS are fronds only (keyed, soft alpha,
-   no sky) and ride each crown in lock step, so they are over-saturated
-   first and come out of the weather with some green. On the crown layers
-   themselves this also coloured the sky caught in their rough masks (a blue
-   halo); easing the weather's own desaturation up there let its blue sky
-   tint through and turned the palms blue. */
-app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover { filter: saturate(5.5); }   /* (7 turned the brown skirts pink) */
-/* (palm 3 stands lower, where the weather takes less colour off) */
-app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover.palm-breeze-3a,
-app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover.palm-breeze-3b { filter: saturate(3); }
+/* (Mid-day storm green: over-saturating the frond covers was tried and
+   REMOVED. It turned the brown skirt under each crown orange, and the
+   colour stopped dead at the cover's foot: under the storm that read as the
+   trunk splitting from the crown again.) */
 /* palm 3 stands against the window post: it swings a little less, or its
    right half (3b, whose layer starts under the post) pulls clear of it */
 app-landing .scene.windy .palm-breeze-3a, app-landing .scene.windy .palm-breeze-3b, app-landing .scene.windy .trunk-3 { --wind: 1.6; }

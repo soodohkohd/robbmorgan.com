@@ -18,7 +18,8 @@ import { NyScreenFireworks } from './ny-screen-fireworks/ny-screen-fireworks';
 import { ShamrockClings } from './shamrock-clings/shamrock-clings';
 import { Thanksgiving } from './thanksgiving/thanksgiving';
 import { Halloween } from './halloween/halloween';
-import { PalmLights } from './palm-lights/palm-lights';
+import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
+import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { SkyPlane } from './sky-plane/sky-plane';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
@@ -219,6 +220,23 @@ const CROWN_ORIGIN: Record<string, string> = Object.fromEntries(Object.entries(P
 const CROWN_TX: Record<string, string> = { '1': TRUNKS_BUILT['1'].top, '2': TRUNKS_BUILT['2'].top, '3a': TRUNKS_BUILT['3'].top, '3b': TRUNKS_BUILT['3'].top, '4': '0cqw', '5': '0cqw' };
 
 const PALM_BRANCHES: Record<string, PalmBranch[]> = Object.fromEntries(Object.keys(PALM_CROWNS).map(k => [k, palmBranches(k)]));
+
+/** The December crown bulbs, grouped by the BRANCH each one sits on (the
+ *  wedge its angle from the hub falls in), so the lights toss with their own
+ *  frond instead of riding the crown as one rigid sheet. */
+function palmLightGroups(key: string): PalmLightGroup[] {
+  const { box: [x, y, w, h], hub: [hx, hy], n } = PALM_CROWNS[key];
+  const span = 360 / n, tr = PALM_TRUNKS[key[0]]?.pts[0];
+  const down = tr ? Math.atan2(tr[1] - hy, tr[0] - hx) * 180 / Math.PI : 90;
+  const first = down - span / 2 - (n - 1) * span;            // as in palmBranches()
+  const groups: PalmLightGroup[] = PALM_BRANCHES[key].map(b => ({ b, bulbs: [] }));
+  (PALM_LIGHTS[key] ?? []).forEach((bulb, i) => {
+    const ang = Math.atan2(y + bulb[1] / 100 * h - hy, x + bulb[0] / 100 * w - hx) * 180 / Math.PI;
+    groups[Math.floor((((ang - first) % 360) + 360) % 360 / span) % n].bulbs.push([bulb[0], bulb[1], bulb[2], i]);
+  });
+  return groups.filter(g => g.bulbs.length);
+}
+const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries(['1', '2', '3a', '3b'].map(k => [k, palmLightGroups(k)]));
 
 @Component({
   selector: 'app-landing',
@@ -1093,6 +1111,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   readonly palmTrunks = (['1', '2', '3'] as const).map(k => ({ key: k, ...PALM_TRUNKS[k], segs: TRUNKS_BUILT[k].segs }));
   readonly crownTx = CROWN_TX;
   readonly crownOrigin = CROWN_ORIGIN;
+  readonly palmLightGroups = PALM_LIGHT_GROUPS;
 
   readonly spots: readonly Spot[] = [
     {
