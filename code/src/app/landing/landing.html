@@ -395,7 +395,10 @@
          spread them across one cycle so puffs are always visible
          at every height of the column. Pointer-events disabled
          so the break hotspot underneath still receives clicks. -->
-    <div class="coffee-steam" aria-hidden="true">
+    <!-- Same billow in every scene, only FAINTER at night and in a storm
+         (little light catches it then; at full strength it glowed white
+         against the dark window). -->
+    <div class="coffee-steam" [class.is-night]="activeTime() === 'night'" [class.is-storm]="weather() === 'storm'" aria-hidden="true">
       <span class="puff puff-1"></span>
       <span class="puff puff-2"></span>
       <span class="puff puff-3"></span>

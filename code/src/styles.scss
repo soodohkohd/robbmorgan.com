@@ -738,6 +738,14 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   z-index: 2;
 }
 
+/* Less of it when the light is low (Robb: keep the billowing, "just less
+   on the night / storm scene"; a rework into thin curling wisps was
+   rejected). The puffs themselves are untouched. */
+.coffee-steam { transition: opacity 0.72s ease; }
+.coffee-steam.is-storm { opacity: 0.7; }
+.coffee-steam.is-night { opacity: 0.45; }
+.coffee-steam.is-night.is-storm { opacity: 0.32; }
+
 /* Soft puffs — high blur + radial gradient → no hard edges.
    Each puff has slight per-puff variations (size, h-offset, blur)
    for organic differentiation. */

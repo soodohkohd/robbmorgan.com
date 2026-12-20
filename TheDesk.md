@@ -1336,9 +1336,37 @@ dark, the way a real water trail does. The first trails were too strong
 and had to come way down. Behind the drops, the view goes grey and soft
 through wet glass, with distant streaks of rain falling over the bay.
 
-Storm is the same rain blown sideways: the streaks slant left to right with
-the wind and the drops on the glass are pushed diagonally. The palms sway
-harder and faster in a storm and in plain wind.
+Storm started as the same rain blown sideways: the streaks slant left to
+right with the wind and the drops on the glass are pushed diagonally. The
+palms sway harder and faster in a storm and in plain wind. That was not
+enough. A storm at noon still looked like a sunny day with rain on the
+window.
+
+So the storm got its own sky. Two soft decks of dark cloud drift left to
+right, whiter in the morning, a blue-ish white at mid-day, darker in the
+evening. The whole view outside dims, and so does the room, because less
+light is coming in. My first pass at the mood simply turned everything
+outside grey:
+
+> Robb: "don't remove the color outside!"
+
+Fair. Now only the sky goes grey. The hills, the town and the ocean keep
+their colour, just muted: the mid-day sea is less blue and the sunset loses
+most of its orange. The far shore fades into mist.
+
+Then lightning. Every ten to thirty seconds the clouds light up from
+somewhere and flicker out. About one strike in three shows a bolt over the
+bay, and it is never a straight line down: it leans, kinks and forks. At
+night the flash lifts the palms out of the dark for a moment.
+
+Two things had to go. A storm at night has no moon, but the moon and its
+long reflection are painted into the night scene, so a layer clamps that
+side of the sky and water down to their ordinary dark, and the stars stay
+hidden. And the dove does not come out during a storm. If one is on the sill
+when it breaks, it leaves.
+
+I also tried giving the clouds real shape, with generated cloud cells. They
+looked like blotches and were pulled within minutes. The soft deck stayed.
 
 The curtain was its own problem. In rain, I wanted the whole outside view
 seen *through* the curtain softened too, but no drops on the fabric. So
