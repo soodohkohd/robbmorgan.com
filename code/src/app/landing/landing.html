@@ -30,6 +30,8 @@
     [style.--p3b]="'url(/palm3b-' + activeTime() + '.webp)'"
     [style.--p3a]="'url(/palm3a-' + activeTime() + '.webp)'"
     [class.windy]="weather() === 'wind' || weather() === 'storm'"
+    [class.stormy]="weather() === 'storm'"
+    [attr.data-time]="activeTime()"
     [class.wave-loading]="!waveReady()"
     (mousemove)="onSceneMouseMove($event)"
     (click)="onSceneClick($event)"
@@ -109,19 +111,22 @@
 
         <mask id="palm1-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm1-feather)" fill="#fff"
-            points="0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.26,0.788 0.21,0.709 0.09,0.698 0,0.62 0.02,0.425 0.09,0.179" />
+            points="0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.30,0.80 0.295,0.70 0.21,0.675 0.09,0.665 0,0.62 0.02,0.425 0.09,0.179" />
         </mask>
         <mask id="palm2-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm2-feather)" fill="#fff"
             points="0.522,0 0.722,0.044 0.867,0.122 0.967,0.254 1,0.414 0.978,0.525 0.933,0.624 0.867,0.768 0.744,0.873 0.622,0.972 0.522,1 0.389,0.989 0.278,0.923 0.156,0.845 0.056,0.713 0.022,0.552 0,0.414 0.067,0.254 0.244,0.061" />
         </mask>
+        <!-- 3a / 3b: the edge that lies UNDER the window post runs well past the
+             box, so the feather never thins it there (it showed as a pale line
+             beside the post when the crown swung away from it) -->
         <mask id="palm3a-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm3a-feather)" fill="#fff"
-            points="1,0 1,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0" />
+            points="1.3,0 1.3,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0" />
         </mask>
         <mask id="palm3b-mask" maskContentUnits="objectBoundingBox">
           <polygon filter="url(#palm3b-feather)" fill="#fff"
-            points="0,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 0,1" />
+            points="-0.4,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 -0.4,1" />
         </mask>
       </defs>
     </svg>
@@ -137,18 +142,67 @@
     @if (activeTime() === 'night' && sceneSettled()) {
       <app-palm-trunk-lights />
     }
-    <div class="palm-breeze-layer palm-breeze-1"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
-    <div class="palm-breeze-layer palm-breeze-2"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
-    <div class="palm-breeze-layer palm-breeze-3a"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
-    <div class="palm-breeze-layer palm-breeze-3b"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
-    <div class="palm-breeze-layer palm-breeze-4"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
-    <div class="palm-breeze-layer palm-breeze-5"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <!-- The three tall TRUNKS, each a stack of segments that bends with the
+         sway (landing.ts PALM_TRUNKS): nearly still at the ground, leaning
+         more toward the top, the crown riding on the tip. They run the
+         crown's own animation and timing (class trunk-N; in wind the shared
+         one), so trunk and crown never part. -->
+    @for (t of palmTrunks; track t.key) {
+      @for (sg of t.segs; track $index) {
+        <i [class]="'palm-breeze-layer palm-trunk trunk-' + t.key"
+           [style.left]="sg.box[0]" [style.top]="sg.box[1]" [style.width]="sg.box[2]" [style.height]="sg.box[3]"
+           [style.background-image]="'url(' + sceneSrc() + ')'" [style.background-position]="sg.bg"
+           [style.clip-path]="sg.clip" [style.transform-origin]="sg.origin"
+           [style.--sway]="sg.sway" [style.--tx]="sg.tx"
+           [style.animation-duration]="t.dur" [style.animation-delay]="t.delay" aria-hidden="true"></i>
+      }
+    }
+    <!-- Each crown layer holds BRANCHES: wedges of the crown, cut from its
+         hub outward (landing.ts PALM_CROWNS), each rocking around the hub on
+         its own period, so the fronds move independently instead of the
+         whole crown as one rigid piece. The layer itself still sways (and
+         carries the crown mask); the frond covers below hold the same
+         branches with the same timing, so they stay in lock-step. -->
+    <div class="palm-breeze-layer palm-breeze-1" [style.--tx]="crownTx['1']" [style.transform-origin]="crownOrigin['1']" aria-hidden="true">
+      @for (b of palmBranches['1']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
+    <div class="palm-breeze-layer palm-breeze-2" [style.--tx]="crownTx['2']" [style.transform-origin]="crownOrigin['2']" aria-hidden="true">
+      @for (b of palmBranches['2']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
+    <div class="palm-breeze-layer palm-breeze-3a" [style.--tx]="crownTx['3a']" [style.transform-origin]="crownOrigin['3a']" aria-hidden="true">
+      @for (b of palmBranches['3a']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
+    <!-- A STILL copy of 3b's strip beside the window post, under the moving
+         one: when the crown swings away from the post the gap shows fronds,
+         not a sliver of bare sky. -->
+    <div class="palm-breeze-layer palm-breeze-3b palm-still" aria-hidden="true"><i class="branch"></i></div>
+    <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
+      @for (b of palmBranches['3b']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
+    <div class="palm-breeze-layer palm-breeze-4" [style.--tx]="crownTx['4']" [style.transform-origin]="crownOrigin['4']" aria-hidden="true">
+      @for (b of palmBranches['4']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
+    <div class="palm-breeze-layer palm-breeze-5" [style.--tx]="crownTx['5']" [style.transform-origin]="crownOrigin['5']" aria-hidden="true">
+      @for (b of palmBranches['5']; track $index) {
+        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+           [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+      }
+    </div>
     <!-- Static strip of the scene over the right-window mullion, above the
          swaying crowns: palm3's crown is split across the mullion (3a/3b) and
          its sway would otherwise drag fronds over the frame. -->
@@ -173,8 +227,11 @@
          from artifacts/make-palm-lights.py. -->
     @for (c of ['1', '2', '3a', '3b']; track c) {
       <div [class]="'palm-breeze-layer palm-frond-cover palm-breeze-' + c"
-           [style.background-image]="'url(' + sceneSrc() + ')'"
-           [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" aria-hidden="true">
+           [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+        @for (b of palmBranches[c]; track $index) {
+          <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.soft"
+             [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+        }
         @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights [crown]="c" /> }
       </div>
     }
@@ -182,6 +239,9 @@
          the swaying crowns AND their frond covers, so nothing that sways can
          ever slide over the window frame. -->
     <div class="top-edge-patch" [class.is-evening]="activeTime() === 'evening'" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <!-- ... and over the MONITOR's top-right corner, which sits inside palm
+         1's crown box: the monitor is in front of the palms. -->
+    <div class="monitor-patch" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
     <div class="mullion-patch"
          [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
 
@@ -295,7 +355,7 @@
     <svg width="0" height="0" aria-hidden="true" style="position:absolute;">
       <defs>
         <clipPath id="bird-flight-mask" clipPathUnits="objectBoundingBox">
-          <polygon points="0.857,0.002 1.000,0.004 1.000,0.435 0.850,0.422 0.853,0.224 0.872,0.196 0.875,0.160 0.870,0.119 0.856,0.090" />
+          <polygon points="0.8554,0.002 1.000,0.004 1.000,0.435 0.8493,0.422 0.8522,0.224 0.872,0.196 0.875,0.160 0.870,0.119 0.8541,0.090" />
           <polygon points="0.825,0.263 0.824,0.459 0.805,0.461" />
           <polygon points="0.821,0.251 0.806,0.391 0.799,0.476 0.718,0.462 0.677,0.499 0.674,0.530 0.660,0.533 0.664,0.405 0.668,0.330 0.672,0.271 0.676,0.172 0.686,0.170 0.688,0.129 0.693,0.127 0.699,0.148 0.701,0.110 0.711,0.130 0.712,0.105 0.739,0.098 0.724,0.123 0.734,0.113 0.735,0.128 0.730,0.141 0.735,0.157 0.742,0.150 0.755,0.130 0.748,0.164 0.750,0.179 0.769,0.193 0.775,0.176 0.783,0.170" />
           <polygon points="0.670,0.175 0.651,0.507 0.651,0.160" />

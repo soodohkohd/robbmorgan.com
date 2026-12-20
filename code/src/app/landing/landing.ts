@@ -66,6 +66,160 @@ const timePickState = signal<TimeOfDay | null>(TIMES.find(t => t === saved.time)
 /** The monitor's hotspots: hidden while `monitorLocked` (New Year's). */
 const MONITOR_SPOTS: ReadonlySet<SpotKey> = new Set<SpotKey>(['web-apps', 'terminal']);
 
+/** One swinging piece of a palm crown: a wedge of the crown layer (`clip`
+ *  is its mask, a conic gradient around the crown's hub), which rocks around the hub on its
+ *  own period. (Robb: each branch must move on its own, not the whole palm
+ *  as one piece.) */
+interface PalmBranch { clip: string; soft: string; hub: string; dur: string; delay: string; amp: string; lean: string; fdur: string; fdelay: string; famp: string; }
+
+/** The crown layers' boxes (scene px: x, y, w, h; as in landing.scss), the
+ *  hub the fronds fan out from (scene px) and how many wedges to cut. 3a and
+ *  3b are ONE palm either side of the mullion: same hub, same wedges, same
+ *  timing, so a frond that crosses the frame moves as one. */
+const PALM_CROWNS: Record<string, { box: [number, number, number, number]; hub: [number, number]; n: number; seed: number }> = {
+  '1': { box: [1043.75, 0.94, 167, 168.44], hub: [1128, 92], n: 10, seed: 1 },
+  '2': { box: [1207.41, 13.17, 150.3, 170.32], hub: [1277, 106], n: 10, seed: 2 },
+  '3a': { box: [1322.64, 97.86, 72.48, 144.91], hub: [1374, 182], n: 8, seed: 3 },
+  '3b': { box: [1417.83, 89.4, 48.43, 126.09], hub: [1374, 182], n: 8, seed: 3 },
+  '4': { box: [1157.31, 303, 76.82, 74.34], hub: [1197, 341], n: 6, seed: 4 },
+  '5': { box: [1259.18, 357.58, 50.1, 57.4], hub: [1283, 388], n: 6, seed: 5 },
+};
+
+function palmBranches(key: string): PalmBranch[] {
+  const { box: [x, y, w, h], hub: [hx, hy], n, seed } = PALM_CROWNS[key];
+  // a small fixed-seed generator: the same crown always gets the same motion
+  let r = seed * 9301 + 49297;
+  const rnd = () => (r = (r * 233280 + 12345) % 2147483647) / 2147483647;
+  const pct = (px: number, py: number) => `${((px - x) / w * 100).toFixed(2)}% ${((py - y) / h * 100).toFixed(2)}%`;
+  const span = 360 / n;
+  // The LAST wedge (on top of both neighbours, both edges feathered) is
+  // centred on the TRUNK (hub -> trunk top; straight down for the two small
+  // palms) and does not rock: it holds the top of the trunk and the skirt
+  // hanging round it. Rocked (and in wind blown) like the others, it swung
+  // the trunk's top away from the trunk below: a visible split (rejected).
+  const tr = PALM_TRUNKS[key[0]]?.pts[0];
+  const down = tr ? Math.atan2(tr[1] - hy, tr[0] - hx) * 180 / Math.PI : 90;
+  const first = down - span / 2 - (n - 1) * span;
+  // NO visible breaks between branches (Robb): the wedges OVERLAP their
+  // neighbours by OV degrees, so two branches swinging apart never open a
+  // gap onto the sky, and where one lies on top of another its edge is
+  // FEATHERED over F degrees, so the two blend instead of meeting at a line.
+  // Stacking order is DOM order: branch i lies on top of branch i-1, and the
+  // last also on top of the first. The edge that is on top is the feathered
+  // one; the edge underneath is hard but reaches well in under its neighbour.
+  const OV = 20, F = 10;   // (14 was enough for a pixel or two of motion; the branches now toss much further apart)
+  const out: PalmBranch[] = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = first + i * span, last = i === n - 1;
+    const lowOnTop = i > 0, highOnTop = last;               // which of its edges sit on top of a neighbour
+    const start = a0 - OV, len = span + 2 * OV;
+    const stops = [
+      lowOnTop ? `transparent 0deg, #000 ${F}deg` : '#000 0deg',
+      highOnTop ? `#000 ${len - F}deg, transparent ${len}deg` : `#000 ${len}deg, transparent ${len}deg`,
+    ];
+    const from = `conic-gradient(from ${(start + 90).toFixed(1)}deg at ${pct(hx, hy)}, `;
+    out.push({
+      // CSS conic angles run clockwise from 12 o'clock; ours from 3 o'clock
+      clip: from + stops.join(', ') + ')',
+      // for the FROND COVERS: both edges feathered. A cover is see-through
+      // between its fronds, so a hard edge lying under the next branch
+      // showed through that branch's sky gaps as a straight line once the
+      // two fluttered apart; fading out there only reveals the crown below.
+      soft: from + `transparent 0deg, #000 ${F}deg, #000 ${len - F}deg, transparent ${len}deg)`,
+      hub: pct(hx, hy),
+      dur: (5.2 + rnd() * 4.2).toFixed(2) + 's',      // slow; every branch its own period
+      delay: (-rnd() * 9).toFixed(2) + 's',
+      amp: last ? '0deg' : ((rnd() < 0.5 ? -1 : 1) * (1.2 + rnd() * 1.4)).toFixed(2) + 'deg',   // clearly visible even on a calm day (Robb: independent in EVERY weather)
+      // which way this branch must turn for its TIP to go right (downwind):
+      // +1 for one pointing straight up, -1 straight down, 0 for one that
+      // already points along the wind. Wind and storm lean every branch by
+      // this much of --blow, so the whole crown streams left -> right.
+      lean: last ? '0' : (-Math.sin((a0 + span / 2) * Math.PI / 180)).toFixed(2),
+      // a second, quicker FLUTTER on top (wind / storm only; styles.scss):
+      // its own period, unrelated to the sway's, so no branch ever repeats
+      fdur: (1.1 + rnd() * 1.3).toFixed(2) + 's',
+      fdelay: (-rnd() * 5).toFixed(2) + 's',
+      famp: last ? '0' : ((rnd() < 0.5 ? -1 : 1) * (0.55 + rnd() * 0.75)).toFixed(2),
+    });
+  }
+  return out;
+}
+/* ---------- bending trunks ----------
+   The three tall trunks sway too, and BEND: almost still at the ground,
+   leaning more and more toward the top, with the crown riding on the tip.
+   A trunk is a stack of short segments (pieces of the scene image cut along
+   the traced centerline). Segment k turns a little further than the one
+   below it and is shifted sideways by how far the joint under it has
+   travelled; both are small and proportional to the same sway, so each
+   segment runs the crown's own `palm-sway` animation with its own --sway
+   (turn) and --tx (shift): flat siblings, no nesting, compositor only.
+   The clean plate has the trunks painted out (make-palm-plates.py). */
+interface TrunkSeg { box: string[]; bg: string; clip: string; origin: string; sway: string; tx: string; }
+
+/** Centerlines (scene px, top -> bottom; as in palm-trunk-lights.ts), each
+ *  palm's crown sway (deg, as in landing.scss) and its calm period / offset. */
+const PALM_TRUNKS: Record<string, { pts: [number, number][]; sway: number; dur: string; delay: string }> = {
+  '1': { pts: [[1124, 172], [1121, 210], [1116.5, 250], [1111.5, 300], [1103.5, 352], [1102, 360]], sway: 2.4, dur: '6s', delay: '0s' },
+  '2': { pts: [[1276.5, 186], [1272, 220], [1265.5, 260], [1261, 300], [1257, 340], [1255, 360], [1254, 380], [1252, 410], [1251, 432]], sway: 2.0, dur: '7.2s', delay: '-2.6s' },
+  '3': { pts: [[1374, 248], [1371, 260], [1367.5, 280], [1363, 300], [1359, 320], [1355.5, 340], [1351.5, 360], [1347, 380], [1343, 400], [1341, 412]], sway: 1.7, dur: '5.6s', delay: '-4.1s' },
+};
+const TRUNK_SEGS = 9, TRUNK_HALF = 10, CQW = 100 / 1670;
+
+function palmTrunk(key: string): { segs: TrunkSeg[]; top: string; pivot: [number, number] } {
+  const { pts, sway } = PALM_TRUNKS[key];
+  // (2 px below where the plate's fill ends: flush with it, a pale hairline showed across the trunk's foot)
+  // (and 16 px up INTO the crown, under it: stopping at the crown's foot left a hard-cut trunk top below palm 3's skirt)
+  const yTop = pts[0][1] - 16, yBot = pts[pts.length - 1][1] + 2;
+  const cx = (y: number) => {
+    if (y <= pts[0][1]) return pts[0][0] + (pts[1][0] - pts[0][0]) * (y - pts[0][1]) / (pts[1][1] - pts[0][1]);
+    for (let k = 1; k < pts.length; k++) {
+      if (y <= pts[k][1]) return pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * (y - pts[k - 1][1]) / (pts[k][1] - pts[k - 1][1]);
+    }
+    return pts[pts.length - 1][0];
+  };
+  // palm 3 stands right against the window post (its left edge leans:
+  // 1383 at the top of the scene, 1375 at y 507): the segment stops short
+  // of it, or it carries post pixels out with it as it sways
+  const rx = (y: number) => key === '3' ? Math.min(cx(y) + TRUNK_HALF, 1382.5 - 8 * y / 507) : cx(y) + TRUNK_HALF;
+  const h = (yBot - yTop) / TRUNK_SEGS;
+  const segs: TrunkSeg[] = [];
+  let shift = 0, top = 0, pivot: [number, number] = [0, 0];
+  // (shift:) how far the joint under this segment has moved (px per unit sway)
+  for (let k = 0; k < TRUNK_SEGS; k++) {
+    const yb = yBot - k * h, yt = yb - h - 1.5;       // 1.5 px up under the next one: no seam
+    // it bends more the higher it goes: the turn grows with the SQUARE of the height
+    const turn = sway * ((k + 1) / TRUNK_SEGS) ** 2;
+    const xs = [cx(yb), cx(yt)];
+    const x0 = Math.min(...xs) - TRUNK_HALF, x1 = Math.max(...xs) + TRUNK_HALF;
+    const w = x1 - x0, ht = yb - yt;
+    const pc = (x: number, y: number) => `${((x - x0) / w * 100).toFixed(1)}% ${((y - yt) / ht * 100).toFixed(1)}%`;
+    segs.push({
+      box: [x0, yt, w, ht].map(v => (v * CQW).toFixed(3) + 'cqw'),
+      bg: `${(-x0 * CQW).toFixed(3)}cqw ${(-yt * CQW).toFixed(3)}cqw`,
+      clip: `polygon(${pc(cx(yt) - TRUNK_HALF, yt)}, ${pc(rx(yt), yt)}, ${pc(rx(yb), yb)}, ${pc(cx(yb) - TRUNK_HALF, yb)})`,
+      origin: pc(cx(yb), yb),
+      sway: turn.toFixed(3) + 'deg',
+      tx: (shift * CQW).toFixed(4) + 'cqw',
+    });
+    top = shift; pivot = [cx(yb), yb];               // the top segment's own shift and hinge
+    shift += h * turn * Math.PI / 180;                 // this segment's lean carries everything above it
+  }
+  return { segs, top: (top * CQW).toFixed(4) + 'cqw', pivot };
+}
+const TRUNKS_BUILT = Object.fromEntries(Object.keys(PALM_TRUNKS).map(k => [k, palmTrunk(k)]));
+/** The crown is RIGID with its trunk's top segment: same hinge, same shift,
+ *  same turn, so the two can never part (hinged at its own box's foot, a
+ *  step showed where trunk met crown). The two small palms hinge where
+ *  their (still) trunk leaves the crown box. */
+const CROWN_ORIGIN: Record<string, string> = Object.fromEntries(Object.entries(PALM_CROWNS).map(([k, { box: [x, y, w, h], hub }]) => {
+  const [px, py] = TRUNKS_BUILT[k[0]]?.pivot ?? [hub[0], y + h];
+  return [k, `${((px - x) / w * 100).toFixed(2)}% ${((py - y) / h * 100).toFixed(2)}%`];
+}));
+/** How far each crown layer rides sideways with that segment (per unit sway). */
+const CROWN_TX: Record<string, string> = { '1': TRUNKS_BUILT['1'].top, '2': TRUNKS_BUILT['2'].top, '3a': TRUNKS_BUILT['3'].top, '3b': TRUNKS_BUILT['3'].top, '4': '0cqw', '5': '0cqw' };
+
+const PALM_BRANCHES: Record<string, PalmBranch[]> = Object.fromEntries(Object.keys(PALM_CROWNS).map(k => [k, palmBranches(k)]));
+
 @Component({
   selector: 'app-landing',
   imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
@@ -933,6 +1087,13 @@ The monitor should show a typing session now. Hot reload picks it up.
      are positioned by clip-path coords so reordering is visual-only
      for mobile. Keep `keyboard` last — it's special (no route, no
      mobile entry, opens the scene picker overlay). */
+  /** The palm crowns, cut into branches that move on their own. */
+  readonly palmBranches = PALM_BRANCHES;
+  /** The three tall trunks as bending stacks of segments, and how far each crown rides on its tip. */
+  readonly palmTrunks = (['1', '2', '3'] as const).map(k => ({ key: k, ...PALM_TRUNKS[k], segs: TRUNKS_BUILT[k].segs }));
+  readonly crownTx = CROWN_TX;
+  readonly crownOrigin = CROWN_ORIGIN;
+
   readonly spots: readonly Spot[] = [
     {
       key: 'resume',

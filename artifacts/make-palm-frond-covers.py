@@ -26,7 +26,7 @@ from PIL import Image, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'code', 'public', 'sky-plane')
 W, H = 1670, 941
-BAND_H = 140                 # sky-plane flight band (14.88% of 941)
+BAND_H = 246                 # the sky-plane flight band is y < 140, but the fronds are keyed all the way down the crowns (to just above the horizon): the covers are also what gives the palms their green back in a mid-day storm (styles.scss), and an opaque block there coloured the sky too
 PALM_X = (1020, 1480)        # palm crowns live in this span
 MULLION_X = (1383, 1431)     # = .mullion-patch: covers stay CLEAR here (full height)
 

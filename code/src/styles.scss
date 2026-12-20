@@ -2127,16 +2127,41 @@ app-web-apps .topic-body:has(.as-stage) { max-width: none; }
    ============================================================ */
 app-landing .mullion-patch {
   position: absolute;
-  left: 82.81%;
+  /* the WHOLE post beside the palms, down past palm 3's trunk (scene px
+     1375-1432 x 0-440), cut to its lean (left edge 1383 -> 1376, right
+     1428.8 -> 1417.6). It used to stop at 27%: below that the bending trunk
+     swung over the post, and the trunk's layers dragged post pixels out. */
+  left: calc(1375 / 1670 * 100%);
   top: 0;
-  width: 2.87%;
-  height: 27%;
+  width: calc(57 / 1670 * 100%);
+  height: calc(440 / 941 * 100%);
+  /* (right edge: EXACTLY the post's, measured 1428.5 at the top -> 1417.3 at y 440. Any margin is a strip of frozen background in front of the palm: Robb saw it) */
+  clip-path: polygon(13.9% 0, 94.4% 0, 74.7% 100%, 1.9% 100%);
   background-repeat: no-repeat;
   background-size: 100cqw auto;
-  background-position: -82.81cqw 0;
+  background-position: calc(-1375 / 1670 * 100cqw) 0;
   pointer-events: none;
   transition: opacity 350ms var(--ease-soft);
 }
+/* The monitor's top-right corner (scene px to x 1085.6, from y 124.3,
+   corner radius 7.5), static, above the crowns and their covers: palm 1's
+   crown swings wide in wind and must pass BEHIND the monitor. (Its mask
+   and the clean plate also leave the monitor alone: a crown copy that
+   carried a sliver of it dragged a dark spike out of the monitor's edge.) */
+app-landing .monitor-patch {
+  position: absolute;
+  left: calc(1015 / 1670 * 100%);
+  top: calc(124.3 / 941 * 100%);
+  width: calc(70.6 / 1670 * 100%);
+  height: calc(90 / 941 * 100%);
+  border-top-right-radius: calc(7.5 / 1670 * 100cqw);
+  background-repeat: no-repeat;
+  background-size: 100cqw auto;
+  background-position: calc(-1015 / 1670 * 100cqw) calc(-124.3 / 1670 * 100cqw);
+  pointer-events: none;
+  transition: opacity 350ms var(--ease-soft);
+}
+app-landing .scene.scene-swapping .monitor-patch,
 app-landing .scene.scene-swapping .mullion-patch {
   opacity: 0;
   transition: none;
@@ -2154,37 +2179,99 @@ app-landing .scene.scene-swapping .mullion-patch {
    ============================================================ */
 /* .scene in the selector outranks the scoped .palm-breeze-N { mask: ... }
    shorthand, which would otherwise reset size/repeat/composite. */
-app-landing .scene .palm-frond-cover {
-  -webkit-mask-size: auto, 100cqw auto;
-  mask-size: auto, 100cqw auto;
+app-landing .scene .palm-frond-cover .branch {
+  /* the fronds-only mask sits on each BRANCH (not the cover): it has to
+     swing with the branch, or the fronds would slide under a still mask.
+     The cover itself keeps just its crown mask (from landing.scss). */
+  -webkit-mask-image: var(--frond-mask), var(--wedge);
+  mask-image: var(--frond-mask), var(--wedge);
+  -webkit-mask-size: 100cqw auto, 100% 100%;
+  mask-size: 100cqw auto, 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
-app-landing .palm-frond-cover.palm-breeze-1 {
-  -webkit-mask-image: url(#palm1-mask), var(--frond-mask);
-  mask-image: url(#palm1-mask), var(--frond-mask);
-  -webkit-mask-position: 0 0, -62.5cqw -0.06cqw;
-  mask-position: 0 0, -62.5cqw -0.06cqw;
+app-landing .palm-frond-cover.palm-breeze-1 .branch { -webkit-mask-position: -62.5cqw -0.06cqw, 0 0; mask-position: -62.5cqw -0.06cqw, 0 0; }
+app-landing .palm-frond-cover.palm-breeze-2 .branch { -webkit-mask-position: -72.3cqw -0.79cqw, 0 0; mask-position: -72.3cqw -0.79cqw, 0 0; }
+app-landing .palm-frond-cover.palm-breeze-3a .branch { -webkit-mask-position: -79.2cqw -5.86cqw, 0 0; mask-position: -79.2cqw -5.86cqw, 0 0; }
+app-landing .palm-frond-cover.palm-breeze-3b .branch { -webkit-mask-position: -84.9cqw -5.35cqw, 0 0; mask-position: -84.9cqw -5.35cqw, 0 0; }
+/* 3b's branches fade in over the first 16% of the box (the part that lies
+   under the window post at rest): blown out from behind the post, the box's
+   own left edge showed as a hard notch across the fronds. */
+app-landing .scene div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch {
+  -webkit-mask-image: var(--wedge), linear-gradient(to right, transparent, #000 16%);
+  mask-image: var(--wedge), linear-gradient(to right, transparent, #000 16%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
-app-landing .palm-frond-cover.palm-breeze-2 {
-  -webkit-mask-image: url(#palm2-mask), var(--frond-mask);
-  mask-image: url(#palm2-mask), var(--frond-mask);
-  -webkit-mask-position: 0 0, -72.3cqw -0.79cqw;
-  mask-position: 0 0, -72.3cqw -0.79cqw;
+app-landing .scene .palm-frond-cover.palm-breeze-3b .branch {
+  -webkit-mask-image: var(--frond-mask), var(--wedge), linear-gradient(to right, transparent 28%, #000 46%);
+  mask-image: var(--frond-mask), var(--wedge), linear-gradient(to right, transparent 28%, #000 46%);   /* (later than the crown's own fade: the fronds-only mask is cut off hard at the post, x 1432, and that edge showed as a pale line when 3b was blown clear) */
+  -webkit-mask-size: 100cqw auto, 100% 100%, 100% 100%;
+  mask-size: 100cqw auto, 100% 100%, 100% 100%;
+  -webkit-mask-position: -84.9cqw -5.35cqw, 0 0, 0 0;
+  mask-position: -84.9cqw -5.35cqw, 0 0, 0 0;
 }
-app-landing .palm-frond-cover.palm-breeze-3a {
-  -webkit-mask-image: url(#palm3a-mask), var(--frond-mask);
-  mask-image: url(#palm3a-mask), var(--frond-mask);
-  -webkit-mask-position: 0 0, -79.2cqw -5.86cqw;
-  mask-position: 0 0, -79.2cqw -5.86cqw;
+
+/* ============================================================
+   LANDING — palm branches
+   Each crown layer (and its frond cover) is filled by BRANCHES, not by
+   one picture: wedges of the crown cut from its hub outward (clip-path,
+   geometry in landing.ts PALM_CROWNS), each rocking around the hub on
+   its own period, offset and reach (--dur / --delay / --amp, inline).
+   So the fronds move independently, in every weather: a lazy, uneven
+   stir in a breeze; more and a little quicker in wind and storm
+   (--bamp / --bspeed below). Compositor-only transforms. Hard-edged
+   wedges that simply parted showed light lines through the crown
+   (rejected): they overlap and feather instead.
+   ============================================================ */
+app-landing .palm-breeze-layer .branch {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100cqw auto;
+  background-position: inherit;
+  /* its wedge of the crown: a conic mask around the hub that overlaps the
+     neighbours and feathers where it lies on top of one (landing.ts), so
+     there is never a line or a gap between two branches */
+  -webkit-mask: var(--wedge) 0 0 / 100% 100% no-repeat;
+  mask: var(--wedge) 0 0 / 100% 100% no-repeat;
+  /* SMOOTH and slow (Robb: "independent", not jerky): a plain ease-in-out
+     rock between two leans, like the crown's own sway; the independence is
+     in each branch's own period, offset, reach and direction. A keyframe
+     list of gusts and flutters was tried and read as twitching. */
+  animation: branch-sway calc(var(--dur, 7s) * var(--bspeed, 1)) ease-in-out var(--delay, 0s) infinite alternate,
+             branch-flutter calc(var(--fdur, 2s) * var(--fspeed, 1)) ease-in-out var(--fdelay, 0s) infinite alternate;
 }
-app-landing .palm-frond-cover.palm-breeze-3b {
-  -webkit-mask-image: url(#palm3b-mask), var(--frond-mask);
-  mask-image: url(#palm3b-mask), var(--frond-mask);
-  -webkit-mask-position: 0 0, -84.9cqw -5.35cqw;
-  mask-position: 0 0, -84.9cqw -5.35cqw;
+/* While the December strand is wound round the trunks (a static drawing in
+   scene px) the trunks hold still, or they would sway out from under it;
+   the crowns then rock on a still trunk, as they did before. */
+app-landing .scene:has(app-palm-trunk-lights) .palm-trunk { animation: none !important; }
+app-landing .scene:has(app-palm-trunk-lights) .palm-breeze-layer { --tx: 0cqw !important; }
+app-landing .palm-breeze-layer { --flut: 0.5deg; --fspeed: 2.4; }   /* calm: a slow, small stir on top of each branch's own sway */
+app-landing .scene.windy .palm-breeze-layer { --bamp: 1.8; --bspeed: 0.7; --blow: 5deg; --flut: 2.8deg; --fspeed: 0.85; }   /* slightly faster than a breezy day */
+app-landing .scene.stormy .palm-breeze-layer { --bamp: 2.3; --bspeed: 0.6; --blow: 8deg; --flut: 3.6deg; --fspeed: 0.7; }
+app-landing .scene .palm-breeze-3b.palm-still { animation: none; }
+/* (fades out to the right: a hard-edged strip showed as a box) */
+app-landing .scene .palm-still .branch { animation: none; -webkit-mask: linear-gradient(to right, #000 22%, transparent 48%); mask: linear-gradient(to right, #000 22%, transparent 48%); }
+/* FLUTTER (slow and small on a breezy day; quick and wide in wind / storm,
+   which is what makes a windy day look different): a second, quicker rock on the `rotate`
+   property, so it simply adds to the sway's `transform`. Each branch has
+   its own flutter period, unrelated to its sway period, so the two drift
+   against each other and the branches visibly toss on their own. Still a
+   smooth ease-in-out both ways: no jolts (twitching was rejected). The
+   worst case two neighbours part by stays inside their 30 deg solid overlap. */
+@keyframes branch-flutter {
+  from { rotate: calc(var(--famp, 0) * var(--flut, 0deg) * -1); }
+  to   { rotate: calc(var(--famp, 0) * var(--flut, 0deg)); }
+}
+/* --blow (wind / storm only): the branches are BLOWN left -> right more than
+   anything: each is held over downwind by its --lean share of --blow and
+   rocks between partly and fully blown over, its own small sway on top. */
+@keyframes branch-sway {
+  from { transform: rotate(calc(var(--lean, 0) * var(--blow, 0deg) * 0.3 - var(--amp, 1deg) * var(--bamp, 1))); }
+  to   { transform: rotate(calc(var(--lean, 0) * var(--blow, 0deg) + var(--amp, 1deg) * var(--bamp, 1))); }
 }
 
 /* ============================================================
@@ -2211,19 +2298,63 @@ app-landing .hotspot[data-spot="terminal"] {
    keyframes) and quickens it; covers share the classes, so they stay
    in lock-step.
    ============================================================ */
-app-landing .scene.windy .palm-breeze-layer { --wind: 1.7; }
-app-landing .scene.windy .palm-breeze-1 { animation-duration: 3.1s; }
-app-landing .scene.windy .palm-breeze-2 { animation-duration: 3.6s; }
+/* In wind (and a storm) the palms move TOGETHER, the way one gust takes a
+   row of trees: all over to the right, all back, on ONE shared period, each
+   a beat behind the one upwind of it (the gust arrives from the left, so
+   palm 1 leads, then 2, then 3; the two small distant ones in between).
+   Different periods per palm (as in a calm breeze) drifted in and out of
+   step and looked random. The wind holds them over: they lean further with
+   it (to the right) than they spring back against it (--back), and they
+   swing wider, side to side, than in a calm breeze (--wind). (!important:
+   the trunk segments carry their calm timing inline.) */
+app-landing .scene.windy .palm-breeze-layer { --wind: 2.1; --back: -0.6; animation-duration: 4.4s !important; }
+/* Palm 1's crown is cut off by the top of the picture. Swaying, that cut
+   tilts into view as a straight edge across the fronds, so the crown is
+   drawn a little larger from its trunk hinge: the cut stays above the
+   scene's top however far it swings (more in wind and storm). */
+app-landing .palm-breeze-1 { --grow: 1.03; }
+/* The outermost row of a crown layer escaped its SVG mask (sub-pixel box
+   edge): a 1-px line of the copy along the box's foot, seen as a dash where
+   it crossed the monitor's edge and the trunk. Trim the edge. */
+app-landing .palm-breeze-1, app-landing .palm-breeze-2,
+app-landing .palm-breeze-3a, app-landing .palm-breeze-3b { clip-path: inset(0.75px); }
+app-landing .scene.windy .palm-breeze-1 { --grow: 1.08; }
+app-landing .scene.stormy .palm-breeze-1 { --grow: 1.12; }
+/* Mid-day storm: the weather layers (on top of everything) take ~90% of the
+   colour off the sky band, which left the palm crowns grey (Robb: a little
+   of the green back). The frond COVERS are fronds only (keyed, soft alpha,
+   no sky) and ride each crown in lock step, so they are over-saturated
+   first and come out of the weather with some green. On the crown layers
+   themselves this also coloured the sky caught in their rough masks (a blue
+   halo); easing the weather's own desaturation up there let its blue sky
+   tint through and turned the palms blue. */
+app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover { filter: saturate(5.5); }   /* (7 turned the brown skirts pink) */
+/* (palm 3 stands lower, where the weather takes less colour off) */
+app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover.palm-breeze-3a,
+app-landing .scene.stormy[data-time="afternoon"] .palm-frond-cover.palm-breeze-3b { filter: saturate(3); }
+/* palm 3 stands against the window post: it swings a little less, or its
+   right half (3b, whose layer starts under the post) pulls clear of it */
+app-landing .scene.windy .palm-breeze-3a, app-landing .scene.windy .palm-breeze-3b, app-landing .scene.windy .trunk-3 { --wind: 1.6; }
+app-landing .scene.windy .palm-breeze-3a, app-landing .scene.windy .palm-breeze-3b { --blow: 3deg; --flut: 1.8deg; }
+app-landing .scene.windy .palm-breeze-1,
+app-landing .scene.windy .trunk-1 { animation-delay: -8s !important; }
+app-landing .scene.windy .palm-breeze-4 { animation-delay: -7.8s; }
+app-landing .scene.windy .palm-breeze-2,
+app-landing .scene.windy .trunk-2 { animation-delay: -7.6s !important; }
+app-landing .scene.windy .palm-breeze-5 { animation-delay: -7.45s; }
 app-landing .scene.windy .palm-breeze-3a,
-app-landing .scene.windy .palm-breeze-3b { animation-duration: 2.8s; }
-app-landing .scene.windy .palm-breeze-4 { animation-duration: 3.3s; }
-app-landing .scene.windy .palm-breeze-5 { animation-duration: 2.9s; }
+app-landing .scene.windy .palm-breeze-3b,
+app-landing .scene.windy .trunk-3 { animation-delay: -7.2s !important; }
+
+/* (A gusty, lurching keyframe set for the whole crown in a storm was tried
+   and dropped: Robb wants the sway slow and smooth; the storm shows in the
+   stronger windy sway and in the branches reaching further.) */
 
 
 /* ============================================================
    LANDING — palm clean plate
    Offloaded from landing.scss (budget). The scene with the swaying
-   crowns painted out (scene px 1030-1530 x 0-430), laid over the scene
+   crowns and the three tall trunks painted out (scene px 1030-1530 x 0-440), laid over the scene
    image and under the .palm-breeze-* copies so the original palms never
    ghost beside a swaying copy. Hidden during a scene swap like them.
    ============================================================ */
@@ -2232,7 +2363,7 @@ app-landing .palm-plate {
   left: calc(1030 / 1670 * 100%);
   top: 0;
   width: calc(500 / 1670 * 100%);
-  height: calc(430 / 941 * 100%);
+  height: calc(440 / 941 * 100%);
   background-size: 100% 100%;
   pointer-events: none;
   transition: opacity 350ms var(--ease-soft);
@@ -2248,12 +2379,12 @@ app-landing .scene.scene-swapping .palm-plate { opacity: 0; transition: none; }
    frame + highlight replaced by the fronds continued leftward), so a
    swing never shows a gap or drags a copy of the frame.
    ============================================================ */
-app-landing .scene .palm-breeze-3a {
+app-landing .scene .palm-breeze-3a .branch {
   background-image: var(--p3a) !important;
   background-size: 100% 100% !important;
   background-position: 0 0 !important;
 }
-app-landing .scene .palm-breeze-3b {
+app-landing .scene .palm-breeze-3b .branch {
   background-image: var(--p3b) !important;
   background-size: 100% 100% !important;
   background-position: 0 0 !important;

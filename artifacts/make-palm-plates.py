@@ -21,15 +21,15 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1670, 941
-PLATE_BOX = (1030, 0, 1530, 430)
+PLATE_BOX = (1030, 0, 1530, 440)   # down past the last trunk bottom (palm 2, y 432)
 
 # palm-breeze layer bboxes (% of the scene, from landing.scss) + their masks
 # (objectBoundingBox points from landing.html / clip-path % from landing.scss)
 LAYERS = {
-    '1':  ((62.5, 0.1, 10.0, 17.9), '0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.26,0.788 0.21,0.709 0.09,0.698 0,0.62 0.02,0.425 0.09,0.179'),
+    '1':  ((62.5, 0.1, 10.0, 17.9), '0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.30,0.80 0.295,0.70 0.21,0.675 0.09,0.665 0,0.62 0.02,0.425 0.09,0.179'),
     '2':  ((72.3, 1.4, 9.0, 18.1), '0.522,0 0.722,0.044 0.867,0.122 0.967,0.254 1,0.414 0.978,0.525 0.933,0.624 0.867,0.768 0.744,0.873 0.622,0.972 0.522,1 0.389,0.989 0.278,0.923 0.156,0.845 0.056,0.713 0.022,0.552 0,0.414 0.067,0.254 0.244,0.061'),
-    '3a': ((79.2, 10.4, 4.34, 15.4), '1,0 1,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0'),
-    '3b': ((84.9, 9.5, 2.9, 13.4), '0,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 0,1'),
+    '3a': ((79.2, 10.4, 4.34, 15.4), '1.3,0 1.3,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0'),
+    '3b': ((84.9, 9.5, 2.9, 13.4), '-0.4,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 -0.4,1'),
     '4':  ((69.3, 32.2, 4.6, 7.9), '.565,0 .826,.076 1,.316 1,.57 .957,.81 .739,1 .543,.987 .348,.962 .109,.81 0,.532 .043,.241 .283,.013'),
     '5':  ((75.4, 38.0, 3.0, 6.1), '.5,0 .8,.098 .967,.311 1,.639 .8,.787 .567,1 .267,.984 .033,.803 0,.541 .067,.164'),
 }
@@ -38,9 +38,17 @@ TOP_KEEP = 1        # px, EVENING only: its 1-px dark top border row stays origi
                     # original frond TIPS still while the crown swayed: a static band)
 GROW_OUT = 4        # px: erase a little beyond each crown mask (outer tips)
 GROW_OUT_3B = 6     # (a bigger margin erased open sky + clouds: don't)
-TRUNK_HALF = 7      # px: half-width of the protected trunk column
+# The three tall TRUNKS are erased too: they are separate swaying layers now
+# (landing.ts PALM_TRUNKS: a chain of segments that bends, more toward the
+# top), so the plate must show what is BEHIND them. Only the top of a trunk
+# travels more than a pixel or two, so the fill is rarely seen.
+TRUNK_HALF = 9      # px: half-width of the erased trunk column. NARROWER than the trunk layers (10): a wider fill showed as pale slivers either side of a still trunk base
 # trunk centerlines (scene px), same as palm-trunk-lights.ts: top -> bottom
-TRUNKS = [((1124, 172), (1102, 360)), ((1276.5, 186), (1251, 432)), ((1374, 248), (1341, 412))]
+TRUNKS = [
+    [(1124, 172), (1121, 210), (1116.5, 250), (1111.5, 300), (1103.5, 352), (1102, 360)],
+    [(1276.5, 186), (1272, 220), (1265.5, 260), (1261, 300), (1257, 340), (1255, 360), (1254, 380), (1252, 410), (1251, 432)],
+    [(1374, 248), (1371, 260), (1367.5, 280), (1363, 300), (1359, 320), (1355.5, 340), (1351.5, 360), (1347, 380), (1343, 400), (1341, 412)],
+]
 GROW = 5            # px around palm pixels (the photo's soft frond halo)
 MULLION = (1376, 1430)
 
@@ -118,8 +126,7 @@ def main():
     x0, y0, x1, y1 = PLATE_BOX
     # Erase every frond in and just around each crown mask (grown OUT a few
     # px, so even the outer tips and the drooping lower fronds go; the swaying
-    # copy carries them). Only a narrow column around each TRUNK is kept, so
-    # the trunk never shows a gap under the swaying crown.
+    # copy carries them).
     reg = np.zeros((y1 - y0, x1 - x0), bool)
     for key, ((l, t, w, h), pts) in LAYERS.items():
         if key in ('4', '5'):
@@ -130,14 +137,24 @@ def main():
         ImageDraw.Draw(m).polygon(poly, fill=255)
         g = GROW_OUT_3B if (l, t) == LAYERS['3b'][0][:2] else GROW_OUT
         reg |= np.asarray(m.filter(ImageFilter.MaxFilter(2 * g + 1))) > 0
+    # palm 1's mask was pulled back from the monitor (a crown copy carrying a
+    # sliver of it dragged a dark spike out of the monitor's edge); the frond
+    # tips it no longer carries are still ERASED here, or they sit frozen
+    # above the monitor while the crown sways
+    reg[108 - y0:124 - y0, 1050 - x0:1097 - x0] = True
+    reg[124 - y0:142 - y0, 1086 - x0:1098 - x0] = True   # (from 1086: the static monitor patch ends at 1085.6; a frond bit left between the two sat still as a dark spot)
+    reg[124 - y0:, :1086 - x0] = False         # never the MONITOR (its top-right corner sits in palm 1's box: the fill ate the corner)
     yy, xx = np.mgrid[y0:y1, x0:x1]
-    for (tx0, ty0), (tx1, ty1) in TRUNKS:
-        cx = tx0 + (tx1 - tx0) * (yy - ty0) / (ty1 - ty0)
-        reg &= ~((np.abs(xx - cx) <= TRUNK_HALF) & (yy >= ty0 - 6))
+    trunk = np.zeros(reg.shape, bool)
+    for pts in TRUNKS:
+        ys = np.array([p[1] for p in pts]); xs = np.array([p[0] for p in pts])
+        cx = np.interp(yy, ys, xs)
+        trunk |= (np.abs(xx - cx) <= TRUNK_HALF) & (yy >= ys[0] - 8) & (yy <= ys[-1])
     # the mullion stays; it LEANS (1384-1427 at the top, 1376-1417 at y 507)
     for yy_ in range(y1 - y0):
         f = (yy_ + y0) / 507
         reg[yy_, int(1383 - 8 * f) - x0:int(1428 - 10 * f) - x0] = False
+        trunk[yy_, int(1383 - 8 * f) - x0:int(1428 - 10 * f) - x0] = False
     for t in ('morning', 'afternoon', 'evening', 'night'):
         im = Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(PLATE_BOX)
         a = np.asarray(im).astype(np.float64)
@@ -158,9 +175,26 @@ def main():
         palm &= reg
         palm = np.asarray(Image.fromarray((palm * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * GROW + 1))) > 0
         palm &= reg
+        palm |= trunk                                      # the trunks go too (they sway as their own layers)
+        # the post's sunlit right edge beside palm 3's crown (a pale strip just
+        # right of the dark post, x ~1424-1434): the fronds stand in front of
+        # it, so when 3b swings away it must not stay behind as a pale line
+        for yy_ in range(60 - y0, 240 - y0):
+            e = int(1428.5 - 0.0256 * (yy_ + y0)) + 1
+            palm[yy_, e - x0:1436 - x0] = True
         dirty = np.asarray(Image.fromarray((palm_all * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
         dirty[118 - y0:, :1090 - x0] = True        # the monitor (its screen glows): never sample it
+        dirty |= trunk
+        for yy_ in range(y1 - y0):                 # nor the mullion beside palm 3's trunk
+            f = (yy_ + y0) / 507
+            dirty[yy_, int(1381 - 8 * f) - x0:int(1430 - 10 * f) - x0] = True
         out = inpaint(a, palm, dirty)
+        # just above the monitor the fill's blur smeared the monitor's dark top
+        # edge upward (a grey smudge sitting on the monitor): take the sky
+        # from the row above the smear instead
+        ys_, xs_ = slice(112 - y0, 124 - y0), slice(1050 - x0, 1088 - x0)
+        m_ = palm[ys_, xs_]
+        out[ys_, xs_][m_] = np.broadcast_to(out[110 - y0, xs_], out[ys_, xs_].shape)[m_]
         # a touch of grain so the fill doesn't read as a flat smear
         out[palm] += np.random.default_rng(1).normal(0, 1.2, (palm.sum(), 3))
         plate = Image.fromarray(out.clip(0, 255).astype(np.uint8))

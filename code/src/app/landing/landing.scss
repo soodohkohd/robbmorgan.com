@@ -116,8 +116,9 @@
    + alternate decelerates at each end, the way a frond settles before
    the breeze pushes it back — reads as a continuous, gentle sway. */
 @keyframes palm-sway {
-  from { transform: rotate(calc(var(--sway, 0.8deg) * var(--wind, 1) * -1)); }
-  to   { transform: rotate(calc(var(--sway, 0.8deg) * var(--wind, 1))); }
+  /* --tx: carried by the bending trunk; --back: the return swing (styles.scss) */
+  from { transform: translateX(calc(var(--tx, 0px) * var(--wind, 1) * var(--back, -1))) rotate(calc(var(--sway, 0.8deg) * var(--wind, 1) * var(--back, -1))) scale(var(--grow, 1)); }
+  to   { transform: translateX(calc(var(--tx, 0px) * var(--wind, 1))) rotate(calc(var(--sway, 0.8deg) * var(--wind, 1))) scale(var(--grow, 1)); }
 }
 
 /* palm1 — leftmost crown. */
