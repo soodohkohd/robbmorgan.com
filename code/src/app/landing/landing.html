@@ -32,6 +32,7 @@
     [class.windy]="weather() === 'wind' || weather() === 'storm'"
     [class.stormy]="weather() === 'storm'"
     [attr.data-time]="activeTime()"
+    [class.clouds]="cloudsOn() || spritesOn()"
     [class.wave-loading]="!waveReady()"
     (mousemove)="onSceneMouseMove($event)"
     (click)="onSceneClick($event)"
@@ -57,15 +58,6 @@
       aria-hidden="true"
     />
 
-    <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
-         artifacts/make-night-stars.py). Sits right above the scene images so
-         the palm-breeze copies, birds, monitor etc. all paint over it. Only
-         once the night scene has settled (not mid-crossfade). -->
-    @if (activeTime() === 'night' && sceneSettled() && weather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
-      <app-night-stars aria-hidden="true" />
-      <!-- moonlight glittering on the ocean + a rare shooting star -->
-      <app-night-sky aria-hidden="true" />
-    }
 
 
     <!-- Palm breeze: one copy of the scene per palm crown, each
@@ -138,6 +130,25 @@
          (artifacts/make-palm-plates.py), under the breeze layers, so the
          static palms never show beside a swaying copy. -->
     <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + activeTime() + '.webp)'" aria-hidden="true"></div>
+    <!-- The painted clouds, drifting left -> right (sky-clouds/). Above the
+         clean plate, under everything else outside. Not at night, in fog or
+         in a storm (its own cloud decks). -->
+    @if (spritesOn()) {
+      <app-sky-sprites [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 9 : 2.2" />
+    }
+    <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
+         artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
+         the palm-breeze copies, birds, monitor etc. all paint over it. Only
+         once the night scene has settled (not mid-crossfade). -->
+    @if (activeTime() === 'night' && sceneSettled() && weather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
+      <!-- (while the sprite sky runs it draws its own stars, UNDER its clouds, so a passing cloud hides them) -->
+      @if (!spritesOn()) { <app-night-stars aria-hidden="true" /> }
+      <!-- moonlight glittering on the ocean + a rare shooting star -->
+      <app-night-sky aria-hidden="true" />
+    }
+    @if (cloudsOn()) {
+      <app-sky-clouds [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 9 : 2.2" />
+    }
     <!-- The open ocean, flowing right -> left toward the shore: the scene's
          own water in a small WebGL layer (ocean-flow/). Above the clean
          plate, UNDER the trunks, palms, post patch, dove and weather. -->
@@ -185,7 +196,7 @@
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
-    <div class="palm-breeze-layer palm-breeze-3a" [style.--tx]="crownTx['3a']" [style.transform-origin]="crownOrigin['3a']" aria-hidden="true">
+    <div class="palm-breeze-layer palm-breeze-3a" [style.--tx]="crownTx['3a']" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.transform-origin]="crownOrigin['3a']" aria-hidden="true">
       @for (b of palmBranches['3a']; track $index) {
         <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
@@ -195,7 +206,7 @@
          one: when the crown swings away from the post the gap shows fronds,
          not a sliver of bare sky. -->
     <div class="palm-breeze-layer palm-breeze-3b palm-still" aria-hidden="true"><i class="branch"></i></div>
-    <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
+    <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
       @for (b of palmBranches['3b']; track $index) {
         <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>

@@ -22,6 +22,8 @@ import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
 import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { OceanFlow } from './ocean-flow/ocean-flow';
+import { SkyClouds } from './sky-clouds/sky-clouds';
+import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
 import { SkyPlane } from './sky-plane/sky-plane';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
 import { Seagull } from './seagull/seagull';
@@ -241,7 +243,7 @@ const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries([
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -1113,6 +1115,16 @@ The monitor should show a typing session now. Hot reload picks it up.
   readonly crownTx = CROWN_TX;
   readonly crownOrigin = CROWN_ORIGIN;
   readonly palmLightGroups = PALM_LIGHT_GROUPS;
+  /** The painted clouds drift (sky-clouds/): by day and in the evening, in clear, rainy or windy weather. */
+  // (morning and mid-day only: evening and night skies are cloud from edge to edge and every attempt to move them showed blocks; they need a painted sky)
+  // MORNING only so far (Dec 20 2026): an empty sky with clouds painted by the shader (sky-clouds.ts PROC). The
+  // photo-derived clouds of the other times were all rejected (cuts, repeats); each time of day is done one at a
+  // time, with Robb's sign-off. Dev only: `?sky` also turns on the old mid-day attempt.
+  /** The sprite sky (sky-sprites/): morning (signed off) and mid-day so far; one time of day at a time, each with Robb's sign-off. */
+  spritesOn = computed(() => !this.debug() && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon' || this.activeTime() === 'evening' || this.activeTime() === 'night') && (this.weather() === 'clear' || this.weather() === 'rain' || this.weather() === 'wind'));
+  private readonly devSky = (() => { if (isDevMode() && typeof location !== 'undefined') { const v = +(new URLSearchParams(location.search).get('clouds') ?? 0); if (v) { devDrift('morning', v); devDrift('afternoon', v); devDrift('evening', v); devDrift('night', v); } } })();
+  // (all OFF again: Robb rejected the shader-painted clouds too, "look like SHIT". Real cloud images are needed. `?sky` in dev shows the attempts.)
+  cloudsOn = computed(() => !this.debug() && isDevMode() && /[?&]sky(&|=|$)/.test(location.search) && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon') && (this.weather() === 'clear' || this.weather() === 'rain' || this.weather() === 'wind'));
   /** Daytime storm: a colour-only copy of the frond covers goes ABOVE the
    *  storm layers, which otherwise leave the palms grey (landing.html). */
   greenPalms = computed(() => this.weather() === 'storm' && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon') && this.sceneSettled());

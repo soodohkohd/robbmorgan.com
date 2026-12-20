@@ -1,4 +1,4 @@
-import {
+import { isDevMode,
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect,
   inject, input, signal, viewChild,
 } from '@angular/core';
@@ -48,17 +48,34 @@ const STRIKE_FIRST: [number, number] = [4000, 10_000];
 const STRIKE_EVERY: [number, number] = [9000, 30_000];
 const BOLT_SHARE = 0.35;
 let nextStrikeAt = 0;
+/** About once a minute, at no fixed moment, the storm lets go: BARRAGE_LEN
+ *  of strike after strike right across the skyline, left window to right
+ *  (Robb). Module scope like the single strikes. */
+const BARRAGE_FIRST: [number, number] = [25_000, 55_000];
+const BARRAGE_EVERY: [number, number] = [45_000, 80_000];
+const BARRAGE_LEN: [number, number] = [3000, 5000];
+let nextBarrageAt = 0;
+/** Where a bolt can be seen: over the bay in the left window, in the strip
+ *  of sky above the monitor (it comes down behind it), or over the open sea
+ *  right of the palms. Never across the palms: the bolt is drawn in front. */
+type BoltZone = 'left' | 'mid' | 'right';
+const BOLT_ZONES: Record<BoltZone, { x: [number, number]; land: (x: number) => number }> = {
+  left: { x: [345, 505], land: x => (x < 420 ? rand(140, 165) : rand(196, 210)) },
+  mid: { x: [610, 1030], land: () => rand(108, 121) },      // ends at the monitor's top edge (y 124): it comes down BEHIND the monitor, never across it
+  right: { x: [1486, 1640], land: () => rand(238, 254) },
+};
 
 /** A distant bolt in the left window (scene px): from the cloud base down to
  *  the ridge (x < 420) or the sea horizon, jagged, with one or two forks. */
-function boltPaths(): { x: number; paths: string[] } {
-  const x1 = rand(345, 505);
-  const y1 = x1 < 420 ? rand(140, 165) : rand(196, 210);
+function boltPaths(zone: BoltZone = 'left'): { x: number; paths: string[] } {
+  const z = BOLT_ZONES[zone];
+  const x1 = rand(...z.x);
+  const y1 = z.land(x1);
   // NEVER a straight line down (Robb): it always leans (the top is well off
   // to one side of where it lands) and the channel is broken up by midpoint
   // displacement: big kinks first, smaller ones on each piece
   const lean = (Math.random() < 0.5 ? -1 : 1) * rand(30, 75);
-  const x0 = Math.max(332, Math.min(512, x1 + lean)), y0 = rand(-6, 24);
+  const x0 = Math.max(z.x[0] - 13, Math.min(z.x[1] + 7, x1 + lean)), y0 = rand(-6, 24);
   const jag = (a: [number, number], b: [number, number], depth: number, rough: number): [number, number][] => {
     if (!depth) return [a];
     const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
@@ -79,6 +96,45 @@ function boltPaths(): { x: number; paths: string[] } {
   return { x: x1, paths };
 }
 
+/** Where a bolt can run ACROSS the clouds (scene px: x range, y range):
+ *  the sky of the left window above the ridge, the strip above the monitor,
+ *  the open sky right of the palms. */
+const CRAWL_ZONES: Record<BoltZone, { x: [number, number]; y: [number, number] }> = {
+  left: { x: [326, 556], y: [8, 96] },
+  mid: { x: [596, 1036], y: [6, 104] },
+  right: { x: [1474, 1662], y: [8, 150] },
+};
+
+/** Cloud-to-cloud lightning (Robb: "across the clouds like it does in real
+ *  life"): a long jagged channel running sideways through the cloud deck,
+ *  wandering up and down a little, with short branches off it. Never level
+ *  and never straight, for the same reason the ground strikes never fall
+ *  straight down. */
+function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
+  const z = CRAWL_ZONES[zone];
+  const span = Math.min(z.x[1] - z.x[0], rand(150, 400));
+  const xa = rand(z.x[0], z.x[1] - span), xb = xa + span;
+  const ya = rand(z.y[0], z.y[1]), yb = Math.max(z.y[0], Math.min(z.y[1], ya + (Math.random() < 0.5 ? -1 : 1) * rand(14, 46)));
+  const [from, to]: [number, number][] = Math.random() < 0.5 ? [[xa, ya], [xb, yb]] : [[xb, yb], [xa, ya]];
+  const jag = (a: [number, number], b: [number, number], depth: number, rough: number): [number, number][] => {
+    if (!depth) return [a];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const off = (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 1) * rough * len;
+    const m: [number, number] = [(a[0] + b[0]) / 2 - dy / len * off, (a[1] + b[1]) / 2 + dx / len * off];
+    return [...jag(a, m, depth - 1, rough), ...jag(m, b, depth - 1, rough)];
+  };
+  const line = (ps: [number, number][]) => 'M' + ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L');
+  const pts = [...jag(from, to, 5, 0.17), to];
+  const paths = [line(pts)];
+  for (let f = 0, forks = 2 + Math.floor(rand(0, 3)); f < forks; f++) {
+    const o = pts[Math.floor(rand(3, pts.length - 3))];
+    const len = rand(18, 52), dir = Math.random() < 0.5 ? -1 : 1;
+    const e: [number, number] = [o[0] + dir * len * rand(0.4, 1), o[1] + (Math.random() < 0.7 ? 1 : -1) * len * rand(0.3, 0.8)];
+    paths.push(line([...jag(o, e, 3, 0.25), e]));
+  }
+  return { x: (xa + xb) / 2, y: (ya + yb) / 2, paths };
+}
+
 @Component({
   selector: 'app-weather',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,6 +153,12 @@ function boltPaths(): { x: number; paths: string[] } {
       </div>
       <canvas #c></canvas>
     </div>
+    <!-- rain / storm: the glass fogs up. Condensation round the edges and
+         into the corners of each pane (thickest along the bottom), clear in
+         the middle: one soft frosted layer per pane, on the open glass only. -->
+    @if (part() === 'glass' && (kind() === 'rain' || kind() === 'storm')) {
+      <div class="mist" aria-hidden="true"><i class="p1"></i><i class="p2"></i><i class="p3"></i></div>
+    }
     <!-- storm: lightning. Out in the world (behind the gull and the drops),
          seen through the glass and, dimmer, the curtain. Two light layers
          (a soft glow + a dodge that lifts the clouds far more than the dark
@@ -114,6 +176,7 @@ function boltPaths(): { x: number; paths: string[] } {
            curve of the beach in the left window, thickest furthest away -->
       <div class="shore-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i></div>
       <div class="desat-all" aria-hidden="true"></div>
+      <div class="hue" aria-hidden="true"></div>
       <!-- and the ROOM: with that sky outside, less light comes in, so the
            desk side loses some brightness too (and, in the evening, most of
            its sunset orange). Everything that is NOT glass. -->
@@ -125,6 +188,15 @@ function boltPaths(): { x: number; paths: string[] } {
       <!-- and the flash falls on the world below: palms, hills and water
            show for a moment (mostly noticed at night, when they are black) -->
       <div class="flash lit" #lit aria-hidden="true"></div>
+      <!-- ... and for that instant the world is SEEN: everything behind the
+           glass, as it is at that moment (palms mid-sway, the surf), turned
+           up several times over, the way a strike shows a whole landscape at
+           night. Then the room: the flash comes in through the window. Both
+           exist only while a strike is on (backdrop filters are not free). -->
+      @if (flashing()) {
+        <div class="flash reveal" #reveal aria-hidden="true"></div>
+        <div class="room roomlit" #roomlit aria-hidden="true"></div>
+      }
       <svg class="bolt" #bolt viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
         @for (d of strike().bolt; track $index) {
           <path [attr.d]="d" [attr.stroke-width]="$first ? 1.5 : 0.8" [attr.opacity]="$first ? 1 : 0.7" />
@@ -346,6 +418,18 @@ function boltPaths(): { x: number; paths: string[] } {
     :host([data-time='afternoon']) .desat-all { opacity: 0.7; }
     :host([data-time='evening']) .desat-all { opacity: 0.72; }
     :host([data-time='night']) .desat-all { display: none; }
+    /* ... and a HINT of colour goes back over the drained view (Robb: it read
+       as black and white): a soft blue by day, a soft dark orange in the
+       evening, as a colour-only blend, so nothing gets lighter or darker.
+       Subtle on purpose; not at night. */
+    .hue {
+      position: absolute; inset: 0; display: none;
+      -webkit-mask: var(--lglass) 0 0 / 100% 100% no-repeat;
+      mask: var(--lglass) 0 0 / 100% 100% no-repeat;
+      mix-blend-mode: color;
+    }
+    :host([data-time='morning']) .hue, :host([data-time='afternoon']) .hue { display: block; background: rgb(104, 142, 196); opacity: 0.2; }
+    :host([data-time='evening']) .hue { display: block; background: rgb(186, 104, 44); opacity: 0.13; }
     /* evening: below the horizon the dimming is deeper and cooler (a slightly
        darker ocean, its orange sunset glow taken down) */
     :host([data-time='evening']) .stormsky {
@@ -390,6 +474,30 @@ function boltPaths(): { x: number; paths: string[] } {
     @keyframes storm-in { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .cl { animation: none; } }
 
+    /* --- rain / storm: condensation on the panes --- */
+    .mist { position: absolute; inset: 0; animation: storm-in 4s ease both; }
+    .mist i {
+      position: absolute; top: 0;
+      -webkit-backdrop-filter: blur(3.2px) brightness(1.06); backdrop-filter: blur(3.2px) brightness(1.06);
+      background: rgba(214, 224, 236, 0.26);
+      /* the open glass (never the curtain, books, mug, radio), and within
+         it: edges half fogged, corners fully, plus a band along the bottom.
+         The glass mask is on the pane itself, not on a parent: a backdrop
+         filter inside a masked parent does not paint in Chromium. */
+      -webkit-mask-image: var(--bglass), radial-gradient(ellipse 62% 62% at 50% 47%, transparent 58%, #000 100%), linear-gradient(to top, #000, transparent 15%);
+      mask-image: var(--bglass), radial-gradient(ellipse 62% 62% at 50% 47%, transparent 58%, #000 100%), linear-gradient(to top, #000, transparent 15%);
+      -webkit-mask-size: 100cqw 56.347cqw, 100% 100%, 100% 100%; mask-size: 100cqw 56.347cqw, 100% 100%, 100% 100%;
+      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      -webkit-mask-position: var(--gx) 0, 0 0, 0 0; mask-position: var(--gx) 0, 0 0, 0 0;
+      -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
+    }
+    /* the panes (scene px): left 150-515 (its left edge is the curtain), middle 570-1385, right 1423-1670 */
+    .mist .p1 { left: 9%; width: 21.9%; height: 51%; --gx: -9cqw; }
+    .mist .p2 { left: 34.1%; width: 48.8%; height: 53%; --gx: -34.1cqw; }
+    .mist .p3 { left: 85.2%; width: 14.8%; height: 50.6%; --gx: -85.2cqw; }
+    :host([data-time='evening']) .mist i { background: rgba(196, 190, 190, 0.2); }
+    :host([data-time='night']) .mist i { background: rgba(140, 156, 186, 0.16); -webkit-backdrop-filter: blur(3.2px) brightness(1.3); backdrop-filter: blur(3.2px) brightness(1.3); }
+
     /* --- storm: lightning --- */
     :host { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
     :host([data-time='morning']) { --lglass: url(/glass/wet-morning.png); --bglass: url(/glass/mask-morning.png); }
@@ -415,6 +523,15 @@ function boltPaths(): { x: number; paths: string[] } {
        land lift a little out of the dark. Slight on purpose: a third dodge
        layer here whited the whole window out. */
     .lit { background: rgb(44, 52, 72); mix-blend-mode: screen; }
+    /* the view itself, brightened (a multiply-up, so detail comes OUT of the
+       dark instead of being fogged over like a screen layer does) and cooled */
+    .reveal { -webkit-backdrop-filter: brightness(1.5) saturate(0.8); backdrop-filter: brightness(1.5) saturate(0.8); background: rgba(150, 175, 255, 0.04); }
+    :host([data-time='evening']) .reveal { -webkit-backdrop-filter: brightness(2.1) saturate(0.6); backdrop-filter: brightness(2.1) saturate(0.6); background: rgba(150, 175, 255, 0.06); }
+    :host([data-time='night']) .reveal { -webkit-backdrop-filter: brightness(3.1) saturate(0.75); backdrop-filter: brightness(3.1) saturate(0.75); background: rgba(120, 150, 255, 0.07); }
+    /* the room catches it too: a cool lift on everything that is not glass */
+    .roomlit { opacity: 0; animation: none; display: block !important; -webkit-backdrop-filter: brightness(1.14); backdrop-filter: brightness(1.14); background: rgba(170, 190, 255, 0.03); }
+    :host([data-time='evening']) .roomlit { -webkit-backdrop-filter: brightness(1.3); backdrop-filter: brightness(1.3); background: rgba(170, 190, 255, 0.05); }
+    :host([data-time='night']) .roomlit { -webkit-backdrop-filter: brightness(1.38); backdrop-filter: brightness(1.38); background: rgba(150, 175, 255, 0.07); }
     .bolt {
       -webkit-mask-image: var(--bglass); mask-image: var(--bglass);   /* open glass only: never crisp over the curtain */
       filter: drop-shadow(0 0 2px rgba(190, 210, 255, 0.9)) drop-shadow(0 0 7px rgba(150, 180, 255, 0.6));
@@ -438,6 +555,11 @@ export class WeatherFx {
   private glow = viewChild<ElementRef<HTMLElement>>('glow');
   private dodge = viewChild<ElementRef<HTMLElement>>('dodge');
   private lit = viewChild<ElementRef<HTMLElement>>('lit');
+  private reveal = viewChild<ElementRef<HTMLElement>>('reveal');
+  private roomlit = viewChild<ElementRef<HTMLElement>>('roomlit');
+  /** True while a strike is lighting the scene (mounts the reveal layers). */
+  readonly flashing = signal(false);
+  private flashOff = 0;
   private boltEl = viewChild<ElementRef<SVGElement>>('bolt');
   private strikeTimer?: ReturnType<typeof setTimeout>;
   private raf = 0;
@@ -481,12 +603,22 @@ export class WeatherFx {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const now = Date.now();
       if (nextStrikeAt < now) nextStrikeAt = now + rand(...STRIKE_FIRST);
+      if (nextBarrageAt < now) nextBarrageAt = now + rand(...BARRAGE_FIRST);
+      if (isDevMode() && location.search.includes('barrage')) nextBarrageAt = now + 3000;   // dev only: ?barrage
       const arm = () => {
         this.strikeTimer = setTimeout(() => {
-          if (!document.hidden) this.lightning();
-          nextStrikeAt = Date.now() + rand(...STRIKE_EVERY);
+          const t = Date.now();
+          if (t >= nextBarrageAt) {
+            const len = rand(...BARRAGE_LEN);
+            if (!document.hidden) this.barrage(len);
+            nextBarrageAt = t + rand(...BARRAGE_EVERY);
+            nextStrikeAt = t + len + rand(5000, 14_000);          // a breath of dark after it
+          } else {
+            if (!document.hidden) this.lightning();
+            nextStrikeAt = t + rand(...STRIKE_EVERY);
+          }
           arm();
-        }, Math.max(0, nextStrikeAt - Date.now()));
+        }, Math.max(0, Math.min(nextStrikeAt, nextBarrageAt) - Date.now()));
       };
       arm();
     });
@@ -497,28 +629,60 @@ export class WeatherFx {
    *  flicker out (a main flash, one or two weaker return strokes). About a
    *  third of them show a thin, distant bolt over the bay in the left window;
    *  the rest are sheet lightning inside the clouds. */
-  private lightning(): void {
-    const withBolt = Math.random() < BOLT_SHARE;
-    const bolt = withBolt ? boltPaths() : null;
+  /** The once-a-minute burst: strike after strike for `len` ms, each
+   *  somewhere else along the skyline (the sky is walked in thirds so the
+   *  whole width is lit, in no fixed order), nearly half of them with a bolt
+   *  where one can be seen. Quicker flashes than a lone strike, overlapping. */
+  private barrage(len: number): void {
+    const zones: BoltZone[] = ['left', 'mid', 'right'];
+    let t = 0, order: number[] = [];
+    while (t < len) {
+      // every third of the sky gets its turn before any comes round again
+      if (!order.length) order = [0, 1, 2].sort(() => Math.random() - 0.5);
+      const third = order.pop()!;
+      const zone = Math.random() < 0.55 ? zones[third] : null;
+      const x = rand(third * 33 + 3, third * 33 + 31);
+      const id = window.setTimeout(() => { if (this.kind() === 'storm') this.lightning({ x, zone, dur: rand(380, 640) }); }, t);
+      this.destroyCbs.push(() => clearTimeout(id));
+      t += rand(210, 520);
+    }
+  }
+
+  private lightning(at?: { x: number; zone: BoltZone | null; dur: number }): void {
+    const withBolt = at ? at.zone !== null : Math.random() < BOLT_SHARE;
+    // a bolt either runs ACROSS the clouds or comes down to the land / sea,
+    // somewhere along the skyline (not only over the bay)
+    const zone: BoltZone = at?.zone ?? (['left', 'left', 'mid', 'mid', 'right'] as const)[Math.floor(rand(0, 5))];
+    const crawl = withBolt && Math.random() < 0.55 ? crawlPaths(zone) : null;
+    const bolt = crawl ?? (withBolt ? boltPaths(zone) : null);
     this.strike.set(bolt
-      ? { x: bolt.x / W * 100, y: 6, bolt: bolt.paths }
-      : { x: rand(8, 96), y: rand(1, 13), bolt: [] });
+      ? { x: bolt.x / W * 100, y: crawl ? crawl.y / H * 100 : 6, bolt: bolt.paths }
+      : { x: at?.x ?? rand(8, 96), y: rand(1, 13), bolt: [] });
     // by day the sky is already bright: a full-strength flash blew the window out white
     const scene = this.time() === 'night' ? 0.8 : this.time() === 'evening' ? 0.7 : 0.55;
     const power = (withBolt ? 1 : rand(0.45, 0.9)) * scene;
     // a main flash, then weaker return strokes; slow enough not to strobe
-    const dur = rand(520, 820);
+    const dur = at?.dur ?? rand(520, 820);
     const again = Math.random() < 0.7;
     const beats: Keyframe[] = [
       { opacity: 0, offset: 0 }, { opacity: power, offset: 0.06 }, { opacity: power * 0.3, offset: 0.2 },
       { opacity: power * (again ? 0.75 : 0.3), offset: 0.34 }, { opacity: power * 0.18, offset: 0.55 }, { opacity: 0, offset: 1 },
     ];
+    this.flashing.set(true);
+    clearTimeout(this.flashOff);
+    this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);
     // wait for the new position / bolt to render before lighting it
     requestAnimationFrame(() => requestAnimationFrame(() => {
       this.glow()?.nativeElement.animate(beats, { duration: dur, easing: 'linear' });
       this.dodge()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) * 0.6 })), { duration: dur, easing: 'linear' });
       // the trees and the land lit for a moment: clearest at night, slight by day
-      const land = this.time() === 'night' ? 0.7 : this.time() === 'evening' ? 0.45 : 0.25;
+      const land = this.time() === 'night' ? 0.45 : this.time() === 'evening' ? 0.3 : 0.25;
+      // how fully the brightened view / room shows at the peak (a bolt lights more than sheet lightning)
+      // (a bolt must stay the brightest thing in the sky: at 4.6x and 0.85 the night window went white as day and the bolt was lost in it)
+      const seen = (this.time() === 'night' ? 0.62 : this.time() === 'evening' ? 0.55 : 0.4) * (withBolt ? 1 : 0.8);
+      const lift = beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * seen }));
+      this.reveal()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
+      this.roomlit()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
       this.lit()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) / scene * land * (withBolt ? 1 : 0.8) })), { duration: dur, easing: 'linear' });
       if (withBolt) {
         this.boltEl()?.nativeElement.animate([

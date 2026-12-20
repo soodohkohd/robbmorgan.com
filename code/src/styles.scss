@@ -2455,3 +2455,41 @@ app-landing .top-edge-patch.is-evening { display: block; }
   transition: opacity 0.72s ease;
   &.is-on { opacity: 1; }
 }
+
+/* LANDING — no birds in a storm (Robb: like the dove, the black birds do
+   not fly then; every other weather is fine). The flights keep their
+   schedule and are simply not seen; one in the air fades out. */
+app-landing .scene .bird-flight-area { transition: opacity 0.9s ease; }
+app-landing .scene.stormy .bird-flight-area { opacity: 0; }
+
+/* LANDING — sky clouds (drifting clouds on, .scene.clouds). The base crown
+   layers of the tall palms are rough cut-outs that carry patches of the
+   STILL sky (and its clouds) between the fronds; over a moving sky those
+   would show. So the crowns are drawn by their fronds-only covers alone
+   (same boxes, same sway, mounted above), and 3b's cover is not faded in at
+   the post (its base no longer fills in behind it). */
+app-landing .scene.clouds div.palm-breeze-1:not(.palm-frond-cover) .branch,
+app-landing .scene.clouds div.palm-breeze-2:not(.palm-frond-cover) .branch { display: none; }
+/* (palm 3 keeps its base layers: its fronds-only mask stops at the window post, and without the base the fronds no longer reached the post) */
+
+/* Palm 3's BASE crown layers, while the sky moves: cut to the fronds too
+   (they carried the photo's own sky round the fronds: in the evening an
+   orange patch the shape of the crown against the new sky), plus the strip
+   that lies under the window post, where the fronds-only mask is empty. */
+app-landing .scene.clouds div.palm-breeze-3a:not(.palm-frond-cover) .branch {
+  -webkit-mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, transparent 74%, #000 79%);
+  mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, transparent 74%, #000 79%);
+  -webkit-mask-size: 100% 100%, 100cqw auto, 100% 100%; mask-size: 100% 100%, 100cqw auto, 100% 100%;
+  -webkit-mask-position: 0 0, -79.2cqw -5.86cqw, 0 0; mask-position: 0 0, -79.2cqw -5.86cqw, 0 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
+}
+app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch {
+  -webkit-mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, #000 31%, transparent 37%);
+  mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, #000 31%, transparent 37%);
+  -webkit-mask-size: 100% 100%, 100cqw auto, 100% 100%; mask-size: 100% 100%, 100cqw auto, 100% 100%;
+  -webkit-mask-position: 0 0, -84.9cqw -5.35cqw, 0 0; mask-position: 0 0, -84.9cqw -5.35cqw, 0 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
+}
+app-landing .scene.clouds .palm-still .branch { -webkit-mask: linear-gradient(to right, #000 18%, transparent 24%); mask: linear-gradient(to right, #000 18%, transparent 24%); }
