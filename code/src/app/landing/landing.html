@@ -398,6 +398,22 @@
 
     <!-- Weather, part 1: fog / overcast out in the world, behind the gull. -->
     <app-weather part="outside" [kind]="weather()" [time]="activeTime()" />
+    <!-- Daytime storm: the storm layers above take nearly all the colour off
+         the palm crowns. These are the frond covers once more, ABOVE the
+         storm layers, blended as COLOUR only (styles.scss "palm green"): the
+         fronds get some of their green back and nothing else changes. Synced
+         to the crowns' animation clocks when mounted (syncGreenPalms). -->
+    @if (greenPalms()) {
+      @for (c of ['1', '2', '3a', '3b']; track c) {
+        <div [class]="'palm-breeze-layer palm-frond-cover palm-green palm-breeze-' + c"
+             [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+          @for (b of palmBranches[c]; track $index) {
+            <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.soft"
+               [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+          }
+        </div>
+      }
+    }
     <!-- (After the distant birds so the gull, much nearer, is in front of
          them.) A seagull lands on the sill OUTSIDE the right window (lower than
          the desk), peeks over the coffee mug, looks around, and flies off.

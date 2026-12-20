@@ -2333,6 +2333,12 @@ app-landing .palm-breeze-1, app-landing .palm-breeze-2,
 app-landing .palm-breeze-3a, app-landing .palm-breeze-3b { clip-path: inset(0.75px); }
 app-landing .scene.windy .palm-breeze-1 { --grow: 1.08; }
 app-landing .scene.stormy .palm-breeze-1 { --grow: 1.12; }
+/* LANDING — palm green (daytime storm). The frond covers once more, mounted
+   ABOVE the storm's colour layers (landing.html) and blended as COLOUR only:
+   hue and saturation from the real fronds, brightness from the storm view
+   under them. The covers are keyed to the fronds (soft alpha), so no sky is
+   tinted; on the dark post and monitor a colour blend shows nothing. */
+app-landing .scene .palm-green { mix-blend-mode: color; opacity: 0.4; }   /* "a little more green" (Robb): 0.5 read as a sunny-day palm */
 /* (Mid-day storm green: over-saturating the frond covers was tried and
    REMOVED. It turned the brown skirt under each crown orange, and the
    colour stopped dead at the cover's foot: under the storm that read as the

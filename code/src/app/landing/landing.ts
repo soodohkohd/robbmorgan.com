@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
@@ -1112,6 +1112,34 @@ The monitor should show a typing session now. Hot reload picks it up.
   readonly crownTx = CROWN_TX;
   readonly crownOrigin = CROWN_ORIGIN;
   readonly palmLightGroups = PALM_LIGHT_GROUPS;
+  /** Daytime storm: a colour-only copy of the frond covers goes ABOVE the
+   *  storm layers, which otherwise leave the palms grey (landing.html). */
+  greenPalms = computed(() => this.weather() === 'storm' && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon') && this.sceneSettled());
+  private readonly injector = inject(Injector);
+  /** The green copies are created long after the crowns, so their CSS
+   *  animations would start from zero, out of step with the fronds under
+   *  them (the same trap as the trunks after the night scene). Each one
+   *  takes the start time of the matching animation on its cover. */
+  private readonly syncGreenPalms = effect(() => {
+    if (!this.greenPalms()) return;
+    afterNextRender(() => {
+      const pair = (ref: Element, el: Element) => {
+        const from = ref.getAnimations() as CSSAnimation[];
+        for (const a of el.getAnimations() as CSSAnimation[]) {
+          const m = from.find(r => r.animationName === a.animationName);
+          if (m && m.startTime !== null) a.startTime = m.startTime;
+        }
+      };
+      for (const g of Array.from(document.querySelectorAll('app-landing .palm-green'))) {
+        const cls = Array.from(g.classList).find(c => c.startsWith('palm-breeze-') && c !== 'palm-breeze-layer');
+        const ref = document.querySelector(`app-landing .palm-frond-cover.${cls}:not(.palm-green)`);
+        if (!ref) continue;
+        pair(ref, g);
+        const rb = ref.querySelectorAll(':scope > .branch');
+        g.querySelectorAll(':scope > .branch').forEach((b, i) => rb[i] && pair(rb[i], b));
+      }
+    }, { injector: this.injector });
+  });
 
   readonly spots: readonly Spot[] = [
     {
