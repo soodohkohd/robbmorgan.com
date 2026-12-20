@@ -131,6 +131,109 @@ const SOUND_LEVEL = 0.3, SOUND_LAG = 0.45;
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
 
+/** WHEN shells go up: the one-a-minute finale, the ordinary show between.
+ *  Shared by the show on the desk and by the one only HEARD from another
+ *  page (see `offstage`), so the clock is the same either way. `t` is
+ *  performance.now() time. */
+function schedule(t: number, theme: 'new-year' | 'july-4', launch: (boost?: number, fan?: number) => void): void {
+  // midnight on New Year's: the first 2 minutes of Jan 1 are one long finale
+  const nowD = new Date();
+  if (theme === 'new-year' && nowD.getMonth() === 0 && nowD.getDate() === 1
+      && nowD.getHours() === 0 && nowD.getMinutes() < 2 && volley < 2) volley = 6;
+
+  // the grand finale, every minute
+  if (!nextFinaleAt) nextFinaleAt = t + FINALE_EVERY;
+  seen = true;
+  // the clock kept running while nobody watched (another page, a hidden
+  // tab): skip the finales that were missed, keep the one-a-minute beat
+  while (nextFinaleAt + FINALE_LEN < t) nextFinaleAt += FINALE_EVERY;
+  if (finaleEndsAt && finaleEndsAt < t - 500) finaleEndsAt = 0;
+  if (t >= nextFinaleAt) { finaleEndsAt = nextFinaleAt + FINALE_LEN; nextFinaleAt += FINALE_EVERY; nextAt = t; }
+  if (finaleEndsAt) {
+    if (t < finaleEndsAt) {
+      if (t >= nextAt) {
+        const p = 1 - (finaleEndsAt - t) / FINALE_LEN;            // 0 -> 1: it builds
+        launch(1 + 0.2 * p);
+        if (Math.random() < 0.15 + 0.55 * p) launch(1 + 0.2 * p);   // two at once, more and more
+        nextAt = t + (330 - 250 * p) * rand(0.7, 1.3);       // ~3 a second -> ~12 a second
+      }
+    } else {
+      // the closing salvo: seven big shells at once, fanned from far left to far right
+      for (let i = 0; i < 7; i++) launch(1.3, -1 + i / 3 + rand(-0.08, 0.08));
+      finaleEndsAt = 0;
+      volley = 0;
+      nextAt = t + rand(4500, 6000);                         // then dark and quiet
+    }
+  }
+  // the ordinary show: singles and pairs, now and then a quick flurry
+  else if (t >= nextAt) {
+    launch();
+    if (volley > 0) { volley--; nextAt = t + rand(160, 420); }
+    else if (Math.random() < 0.08) { volley = Math.floor(rand(6, 12)); nextAt = t + rand(200, 400); }
+    else nextAt = t + (Math.random() < 0.35 ? rand(150, 350) : rand(600, 1700));
+  }
+}
+
+/* ---------- the show goes on when you leave the room ----------
+   The audio lives at module scope so it outlives the component. Leaving the
+   desk for another page while the show is running keeps it going by ear
+   only: the same schedule fires a launch pop and, a flight later, a thud,
+   but further off: quieter and duller, as heard from another room. It stops
+   by itself when the desk is back (the component takes over, or the scene
+   no longer has fireworks) or the season ends. */
+let audio: AudioContext | undefined, bus: GainNode | undefined, glass: BiquadFilterNode | undefined, noise: AudioBuffer | undefined;
+let muted = false;
+let offstageTimer: ReturnType<typeof setInterval> | undefined;
+/** The shells that went up while only heard (last few seconds): back on the
+ *  desk, the catch-up flies exactly these, so the sky matches what was heard
+ *  instead of starting empty (the clock has already moved past them). */
+let heard: { t: number; boost?: number; fan?: number }[] = [];
+const ROOM = { level: SOUND_LEVEL, cutoff: 620 }, NEXT_ROOM = { level: SOUND_LEVEL * 0.55, cutoff: 360 };
+
+function acoustics(a: { level: number; cutoff: number }): void {
+  if (!audio || !bus || !glass) return;
+  const at = audio.currentTime;
+  bus.gain.setTargetAtTime(a.level, at, 0.15);
+  glass.frequency.setTargetAtTime(a.cutoff, at, 0.15);
+}
+
+function showTheme(): 'new-year' | 'july-4' | null {
+  return seasonalShown('new-year-fireworks') ? 'new-year' : seasonalShown('july-4-fireworks') ? 'july-4' : null;
+}
+
+function enterRoom(): void {
+  clearInterval(offstageTimer);
+  offstageTimer = undefined;
+  acoustics(ROOM);
+}
+
+/** The component is going. If that's because the visitor left the desk
+ *  (not a change of scene on it), keep the show audible. */
+function leaveRoom(): void {
+  if (!seen || !showTheme()) return;
+  setTimeout(() => {
+    if (document.querySelector('app-landing') || offstageTimer) return;   // still on the desk: the scene changed
+    acoustics(NEXT_ROOM);
+    offstageTimer = setInterval(() => {
+      const theme = showTheme();
+      if (!theme || document.querySelector('app-landing')) {               // season over, or back at a desk without fireworks
+        clearInterval(offstageTimer);
+        offstageTimer = undefined;
+        return;
+      }
+      if (document.hidden) return;
+      const now = performance.now();
+      heard = heard.filter(h => h.t > now - WARM_MS);
+      schedule(now, theme, (boost = 1, fan) => {
+        heard.push({ t: now, boost, fan });
+        Fireworks.thump();
+        const x = LAUNCH[0] + rand(-150, 150), sc = rand(0.8, 1.3) * boost;
+        setTimeout(() => { if (offstageTimer) Fireworks.boom(x, sc, Math.random() < 0.15); }, rand(900, 2100));   // its flight
+      });
+    }, 50);
+  });
+}
+
 @Component({
   selector: 'app-fireworks',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -198,7 +301,6 @@ export class Fireworks {
   private rockets: Rocket[] = [];
   private flashes: Flash[] = [];
   private muzzles: Muzzle[] = [];
-  private muted = false;
   private raf = 0;
   private last = 0;
 
@@ -206,11 +308,12 @@ export class Fireworks {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      enterRoom();
       if (seen) {
-        this.muted = true;
+        muted = true;
         const now = performance.now();
         for (let t = now - WARM_MS; t < now; t += WARM_STEP) this.frame(t);
-        this.muted = false;
+        muted = false;
       }
       const tick = (t: number) => {
         this.raf = requestAnimationFrame(tick);
@@ -222,7 +325,7 @@ export class Fireworks {
       cancelAnimationFrame(this.raf);
       removeEventListener('pointerdown', this.wake);
       removeEventListener('keydown', this.wake);
-      void this.audio?.close();
+      leaveRoom();
     });
     // browsers only allow sound after the visitor has touched the page
     addEventListener('pointerdown', this.wake);
@@ -238,39 +341,36 @@ export class Fireworks {
      pop when a shell leaves the tube; a faint crackle after a crackle shell.
      Panned a little left / right with the burst. Silent until the visitor
      has clicked or typed (autoplay rules). SOUND_LEVEL = 0 switches it off. */
-  private audio?: AudioContext;
-  private bus?: GainNode;
-  private noise?: AudioBuffer;
-  private readonly wake = () => { if (this.audio?.state === 'suspended') void this.audio.resume(); };
+  private readonly wake = () => { if (audio?.state === 'suspended') void audio.resume(); };
 
   /** The audio graph, once the page may make sound; undefined until then. */
-  private sound(): AudioContext | undefined {
+  private static sound(): AudioContext | undefined {
     if (!SOUND_LEVEL || typeof AudioContext === 'undefined') return undefined;
-    if (!this.audio) {
+    if (!audio) {
       // don't even create it before a gesture (it would start suspended and warn)
       if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive === false) return undefined;
       try {
-        const ctx = this.audio = new AudioContext();
-        const bus = this.bus = ctx.createGain();
+        const ctx = audio = new AudioContext();
+        bus = ctx.createGain();
         bus.gain.value = SOUND_LEVEL;
-        const glass = ctx.createBiquadFilter();           // closed window: no top end
+        glass = ctx.createBiquadFilter();           // closed window: no top end
         glass.type = 'lowpass'; glass.frequency.value = 620; glass.Q.value = 0.5;
         const limit = ctx.createDynamicsCompressor();     // a finale must not get loud
         limit.threshold.value = -24; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.3;
         bus.connect(glass).connect(limit).connect(ctx.destination);
         const len = ctx.sampleRate * 2;
-        this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
-        const d = this.noise.getChannelData(0);
+        noise = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = noise.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       } catch { return undefined; }
     }
-    return this.audio.state === 'running' ? this.audio : undefined;
+    return audio.state === 'running' ? audio : undefined;
   }
 
   /** A burst of filtered noise: `f0` -> `f1` Hz low-pass sweep, `dur` s long. */
-  private rumble(ctx: AudioContext, out: AudioNode, at: number, gain: number, f0: number, f1: number, dur: number): void {
+  private static rumble(ctx: AudioContext, out: AudioNode, at: number, gain: number, f0: number, f1: number, dur: number): void {
     const src = ctx.createBufferSource();
-    src.buffer = this.noise!;
+    src.buffer = noise!;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.setValueAtTime(f0, at);
@@ -284,14 +384,14 @@ export class Fireworks {
   }
 
   /** A shell bursting at scene x, apparent size `sc` (nearer = a bit louder). */
-  private boom(x: number, sc: number, crackle: boolean): void {
-    if (this.muted) return;                             // the silent catch-up on return
+  static boom(x: number, sc: number, crackle: boolean): void {
+    if (muted) return;                             // the silent catch-up on return
     const ctx = this.sound();
-    if (!ctx || !this.bus) return;
+    if (!ctx || !bus) return;
     const at = ctx.currentTime + SOUND_LAG + rand(0, 0.05);
     const out = ctx.createStereoPanner();
     out.pan.value = Math.max(-0.5, Math.min(0.5, (x - LAUNCH[0]) / 320));
-    out.connect(this.bus);
+    out.connect(bus);
     const vol = (0.55 + 0.45 * sc) * rand(0.75, 1);
     // the thud you feel more than hear
     const o = ctx.createOscillator(), og = ctx.createGain();
@@ -307,7 +407,7 @@ export class Fireworks {
     if (crackle) {
       // a faint fizz of tiny pops as the stars burn out
       const src = ctx.createBufferSource();
-      src.buffer = this.noise!;
+      src.buffer = noise!;
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass'; hp.frequency.value = 900;
       const g = ctx.createGain();
@@ -322,10 +422,10 @@ export class Fireworks {
   }
 
   /** The lift charge: a small dull pop from the launch site. */
-  private thump(): void {
-    if (this.muted) return;                             // the silent catch-up on return
+  static thump(): void {
+    if (muted) return;                             // the silent catch-up on return
     const ctx = this.sound();
-    if (!ctx || !this.bus) return;
+    if (!ctx || !bus) return;
     const at = ctx.currentTime + SOUND_LAG;
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.setValueAtTime(105, at);
@@ -333,7 +433,7 @@ export class Fireworks {
     g.gain.setValueAtTime(0.0001, at);
     g.gain.exponentialRampToValueAtTime(0.2, at + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
-    o.connect(g).connect(this.bus);
+    o.connect(g).connect(bus);
     o.start(at); o.stop(at + 0.13);
   }
 
@@ -353,42 +453,11 @@ export class Fireworks {
     if (!ctx || !w) return;
     const k = w / 1670;                                   // scene px -> canvas px
 
-    // midnight on New Year's: the first 2 minutes of Jan 1 are one long finale
-    const nowD = new Date();
-    if (theme === 'new-year' && nowD.getMonth() === 0 && nowD.getDate() === 1
-        && nowD.getHours() === 0 && nowD.getMinutes() < 2 && volley < 2) volley = 6;
-
-    // the grand finale, every minute
-    if (!nextFinaleAt) nextFinaleAt = t + FINALE_EVERY;
-    seen = true;
-    // the clock kept running while nobody watched (another page, a hidden
-    // tab): skip the finales that were missed, keep the one-a-minute beat
-    while (nextFinaleAt + FINALE_LEN < t) nextFinaleAt += FINALE_EVERY;
-    if (finaleEndsAt && finaleEndsAt < t - 500) finaleEndsAt = 0;
-    if (t >= nextFinaleAt) { finaleEndsAt = nextFinaleAt + FINALE_LEN; nextFinaleAt += FINALE_EVERY; nextAt = t; }
-    if (finaleEndsAt) {
-      if (t < finaleEndsAt) {
-        if (t >= nextAt) {
-          const p = 1 - (finaleEndsAt - t) / FINALE_LEN;            // 0 -> 1: it builds
-          this.launch(theme, 1 + 0.2 * p);
-          if (Math.random() < 0.15 + 0.55 * p) this.launch(theme, 1 + 0.2 * p);   // two at once, more and more
-          nextAt = t + (330 - 250 * p) * rand(0.7, 1.3);       // ~3 a second -> ~12 a second
-        }
-      } else {
-        // the closing salvo: seven big shells at once, fanned from far left to far right
-        for (let i = 0; i < 7; i++) this.launch(theme, 1.3, -1 + i / 3 + rand(-0.08, 0.08));
-        finaleEndsAt = 0;
-        volley = 0;
-        nextAt = t + rand(4500, 6000);                         // then dark and quiet
-      }
+    while (heard.length && heard[0].t <= t) {              // the ones heard from the other page
+      const h = heard.shift()!;
+      if (h.t > t - 200) this.launch(theme, h.boost, h.fan);
     }
-    // the ordinary show: singles and pairs, now and then a quick flurry
-    else if (t >= nextAt) {
-      this.launch(theme);
-      if (volley > 0) { volley--; nextAt = t + rand(160, 420); }
-      else if (Math.random() < 0.08) { volley = Math.floor(rand(6, 12)); nextAt = t + rand(200, 400); }
-      else nextAt = t + (Math.random() < 0.35 ? rand(150, 350) : rand(600, 1700));
-    }
+    schedule(t, theme, (boost, fan) => this.launch(theme, boost, fan));
 
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
@@ -583,7 +652,7 @@ export class Fireworks {
 
     // the lift charge: the site lights up, and a few embers spit out of the tube
     this.muzzles.push({ life: 0.32, max: 0.32, power: rand(0.75, 1) });
-    this.thump();
+    Fireworks.thump();
     for (let i = 0; i < 9; i++) {
       const ang = -Math.PI / 2 + rand(-0.5, 0.5), sp = rand(18, 70);   // straight up, as the shell leaves
       const life = rand(0.18, 0.42);
@@ -619,7 +688,7 @@ export class Fireworks {
       });
     }
     this.flashes.push({ x, y, r: r.r * 2.6, life: 0.45, col: r.cols[0] });
-    this.boom(x, sc, r.kind === 'crackle');
+    Fireworks.boom(x, sc, r.kind === 'crackle');
   }
 }
 
