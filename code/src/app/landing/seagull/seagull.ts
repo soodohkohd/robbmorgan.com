@@ -70,7 +70,14 @@ const DOUBLE_TAP_MS = 550;
 let nextVisitAt = 0;
 /** Set while a bird sits on the sill: where, and when it will leave. Coming
  *  back to the desk before then finds it still there; after it, it's gone. */
-let perched: { px: number; leaveAt: number } | null = null;
+let perched: { px: number; leaveAt: number; facing: Side } | null = null;
+/** Set while a bird is flying IN: enough to pick the same approach up again
+ *  part-way (or, if it has landed meanwhile, to find it on the sill). */
+let arriving: { px: number; dx: number; travel: Side; startedAt: number } | null = null;
+/** The approach, then the drop onto the sill, then the pop-up (ms). */
+const GLIDE_MS = 6270;
+const DROP_MS = 520;
+const POP_MS = 380;
 
 const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
@@ -118,8 +125,16 @@ export class Seagull {
       new Image().src = `/seagull/${f}.webp`;             // warm the cache
     }
     const now = Date.now();
-    if (perched && perched.leaveAt > now) {
-      void this.resume(perched.px, perched.leaveAt);     // still on the sill
+    if (arriving && now - arriving.startedAt >= GLIDE_MS + DROP_MS) {
+      // it landed while we were on another page: it's sitting there now
+      const landed = arriving.startedAt + GLIDE_MS + DROP_MS + POP_MS;
+      perched = { px: arriving.px, leaveAt: landed + STAY_MS, facing: arriving.travel };
+      arriving = null;
+    }
+    if (arriving) {
+      void this.land(arriving, now - arriving.startedAt);   // still on its way in
+    } else if (perched && perched.leaveAt > now) {
+      void this.resume(perched.px, perched.leaveAt, perched.facing);   // still on the sill
     } else {
       if (perched) {                                    // it left while we were away
         nextVisitAt = Math.max(nextVisitAt, perched.leaveAt + rand(AGAIN_MS));
@@ -135,15 +150,15 @@ export class Seagull {
       clearTimeout(this.idleTimer);
       this.anim?.cancel();
       void this.audio?.close();
-      if (!perched && nextVisitAt <= Date.now()) nextVisitAt = Date.now() + rand(AGAIN_MS);
+      if (!perched && !arriving && nextVisitAt <= Date.now()) nextVisitAt = Date.now() + rand(AGAIN_MS);
     });
   }
 
   /** Back on the desk while the bird is still perched: it's right there. */
-  private async resume(px: number, leaveAt: number): Promise<void> {
+  private async resume(px: number, leaveAt: number, facing: Side): Promise<void> {
     this.px = px;
     this.lx = px + LAND_DX;
-    this.facing.set(Math.random() < 0.5 ? 'l' : 'r');
+    this.facing.set(facing);                             // the way it was sitting
     this.y = UP_Y;
     this.base.set(at(px, UP_Y));
     this.phase.set('perched');
@@ -168,11 +183,12 @@ export class Seagull {
     return t;
   }
 
-  private run(frames: Keyframe[], ms: number, easing: string): Promise<void> {
+  private run(frames: Keyframe[], ms: number, easing: string, from = 0): Promise<void> {
     const el = this.bird()?.nativeElement;
     if (!el) return Promise.resolve();
     this.anim?.cancel();
     this.anim = el.animate(frames, { duration: ms, easing, fill: 'forwards' });
+    if (from > 0) this.anim.currentTime = Math.min(from, ms);   // picked up part-way
     return this.anim.finished.then(() => undefined, () => undefined);
   }
 
@@ -188,30 +204,44 @@ export class Seagull {
     this.fading.set(false);
     // dev only: ?gull=1500 forces the perch spot (head x, scene px)
     const forced = isDevMode() ? Number(new URLSearchParams(location.search).get('gull')) : 0;
-    this.px = forced > 0 ? forced : Math.round(rand(pick(PERCH_SPOTS)));
-    this.lx = this.px + LAND_DX;
-    this.wing.set('slow');
+    const px = forced > 0 ? forced : Math.round(rand(pick(PERCH_SPOTS)));
     // the dove comes in from up and off to one side, far away (small), on a
     // slant toward the window, growing as it gets closer; from the side with
     // more room (randomly when the perch is in the middle)
-    const side = this.px < 1300 ? 1 : this.px > 1480 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+    const side = px < 1300 ? 1 : px > 1480 ? -1 : (Math.random() < 0.5 ? -1 : 1);
     const dx = side * rand([200, 320]);
     // it LOOKS where it's going: side > 0 = starts on the right, flies LEFT.
     // The dove as filmed turns its head to ITS right (our right); '.fly'
     // mirrors it unless facing is 'l', so flying left needs 'r' here.
     const travel: Side = side > 0 ? 'l' : 'r';
+    arriving = { px, dx, travel, startedAt: Date.now() };
+    await this.land(arriving, 0);
+  }
+
+  /** The flight in, from `elapsed` ms into it (0 = a fresh visit; more when
+   *  we come back to the desk while it is still on its way). */
+  private async land(a: NonNullable<typeof arriving>, elapsed: number): Promise<void> {
+    const { dx, travel } = a;
+    this.leaving = false;
+    this.lift.set(0);
+    this.fading.set(false);
+    this.px = a.px;
+    this.lx = a.px + LAND_DX;
+    this.wing.set(elapsed < 2100 ? 'slow' : elapsed < 3800 ? 'fast' : 'flare');
     this.facing.set(travel === 'l' ? 'r' : 'l');
     const start = at(this.lx + 1.9 * dx, -220, 0.3);
     this.base.set(start);
     this.phase.set('flying');
     await rendered();
-    this.later(2100, () => this.wing.set('fast'));     // about a third in: faster beats
-    this.later(3800, () => this.wing.set('flare'));    // fastest from the braking on
+    if (this.destroyed) return;
+    elapsed = Date.now() - a.startedAt;
+    if (elapsed < 2100) this.later(2100 - elapsed, () => this.wing.set('fast'));    // about a third in: faster beats
+    if (elapsed < 3800) this.later(3800 - elapsed, () => this.wing.set('flare'));   // fastest from the braking on
     // a diagonal glide in, growing; it BRAKES just short of the sill, pulls
     // back and up a little, hovers a beat, then comes in toward the window
     // and down onto the sill (still angling, still growing), beating hard
     // the whole time, until the touchdown below takes over.
-    await this.run([
+    if (elapsed < GLIDE_MS) await this.run([
       { transform: start, offset: 0.0, easing: 'cubic-bezier(0.3, 0.15, 0.6, 0.9)' },
       { transform: at(this.lx + 1.4 * dx, 150, 0.62), offset: 0.358, easing: 'linear' },
       { transform: at(this.lx + 1.05 * dx, 360, 0.98), offset: 0.559, easing: 'cubic-bezier(0.2, 0.5, 0.4, 1)' },
@@ -219,7 +249,7 @@ export class Seagull {
       { transform: at(this.lx + 0.95 * dx, 412, 1.02), offset: 0.759, easing: 'ease-in-out' },    // back + up
       { transform: at(this.lx + 0.94 * dx, 406, 1.01), offset: 0.885, easing: 'ease-in-out' },    // hover
       { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 1.0, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
-    ], 6270, 'linear');
+    ], GLIDE_MS, 'linear', elapsed);
     if (this.destroyed) return;
     // TOUCHDOWN: fastest beats all the way, a quick drop in toward the
     // window until its head is just below the sill, exactly where the
@@ -229,7 +259,7 @@ export class Seagull {
     await this.run([
       { transform: at(this.lx + 0.95 * dx, 413, 1.02), offset: 0 },
       { transform: at(this.lx, SETTLE_Y, 1.2), offset: 1 },
-    ], 520, 'cubic-bezier(0.45, 0.05, 0.6, 1)');
+    ], DROP_MS, 'cubic-bezier(0.45, 0.05, 0.6, 1)', elapsed - GLIDE_MS);
     if (this.destroyed) return;
 
     // the swap: the flying dove goes and the sitting one appears in the same
@@ -241,12 +271,13 @@ export class Seagull {
     await rendered();
     if (this.destroyed) return;
     await this.run([{ transform: at(this.px, DOWN_Y) }, { transform: at(this.px, UP_Y - 6), offset: 0.75 }, { transform: at(this.px, UP_Y) }],
-      380, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
+      POP_MS, 'cubic-bezier(0.2, 0.7, 0.3, 1)');
     if (this.destroyed) return;
     this.y = UP_Y;
     this.base.set(at(this.px, UP_Y));
     this.idle();
-    perched = { px: this.px, leaveAt: Date.now() + STAY_MS };
+    arriving = null;
+    perched = { px: this.px, leaveAt: Date.now() + STAY_MS, facing: travel };
     this.later(STAY_MS, () => this.leave());
   }
 

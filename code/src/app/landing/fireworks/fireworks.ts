@@ -113,6 +113,15 @@ const PALETTES = {
  *  so leaving the desk and coming back doesn't restart the minute. */
 const FINALE_EVERY = 60_000, FINALE_LEN = 10_000;
 let nextFinaleAt = 0, finaleEndsAt = 0;
+/** Module scope, like the finale clock: the show goes on while the visitor
+ *  is on another page. `nextAt` = the next launch, `volley` = shells left in
+ *  a flurry, `seen` = the show has run this visit (so a return to the desk
+ *  finds it already under way: see WARM_MS). */
+let nextAt = 0, volley = 0, seen = false;
+/** Back on the desk: the last few seconds of the show are run silently
+ *  before the first frame, so the sky already holds shells on their way up
+ *  and bursts fading, as if it never stopped. */
+const WARM_MS = 4000, WARM_STEP = 50;
 
 /** Sound (see "sound" in the component): overall level (0 = silent; kept
  *  LOW on purpose: the show is far off and the window is shut) and how long
@@ -189,8 +198,7 @@ export class Fireworks {
   private rockets: Rocket[] = [];
   private flashes: Flash[] = [];
   private muzzles: Muzzle[] = [];
-  private nextAt = 0;
-  private volley = 0;
+  private muted = false;
   private raf = 0;
   private last = 0;
 
@@ -198,6 +206,12 @@ export class Fireworks {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (seen) {
+        this.muted = true;
+        const now = performance.now();
+        for (let t = now - WARM_MS; t < now; t += WARM_STEP) this.frame(t);
+        this.muted = false;
+      }
       const tick = (t: number) => {
         this.raf = requestAnimationFrame(tick);
         this.frame(t);
@@ -271,6 +285,7 @@ export class Fireworks {
 
   /** A shell bursting at scene x, apparent size `sc` (nearer = a bit louder). */
   private boom(x: number, sc: number, crackle: boolean): void {
+    if (this.muted) return;                             // the silent catch-up on return
     const ctx = this.sound();
     if (!ctx || !this.bus) return;
     const at = ctx.currentTime + SOUND_LAG + rand(0, 0.05);
@@ -308,6 +323,7 @@ export class Fireworks {
 
   /** The lift charge: a small dull pop from the launch site. */
   private thump(): void {
+    if (this.muted) return;                             // the silent catch-up on return
     const ctx = this.sound();
     if (!ctx || !this.bus) return;
     const at = ctx.currentTime + SOUND_LAG;
@@ -340,33 +356,38 @@ export class Fireworks {
     // midnight on New Year's: the first 2 minutes of Jan 1 are one long finale
     const nowD = new Date();
     if (theme === 'new-year' && nowD.getMonth() === 0 && nowD.getDate() === 1
-        && nowD.getHours() === 0 && nowD.getMinutes() < 2 && this.volley < 2) this.volley = 6;
+        && nowD.getHours() === 0 && nowD.getMinutes() < 2 && volley < 2) volley = 6;
 
     // the grand finale, every minute
     if (!nextFinaleAt) nextFinaleAt = t + FINALE_EVERY;
-    if (t >= nextFinaleAt) { nextFinaleAt = t + FINALE_EVERY; finaleEndsAt = t + FINALE_LEN; this.nextAt = t; }
+    seen = true;
+    // the clock kept running while nobody watched (another page, a hidden
+    // tab): skip the finales that were missed, keep the one-a-minute beat
+    while (nextFinaleAt + FINALE_LEN < t) nextFinaleAt += FINALE_EVERY;
+    if (finaleEndsAt && finaleEndsAt < t - 500) finaleEndsAt = 0;
+    if (t >= nextFinaleAt) { finaleEndsAt = nextFinaleAt + FINALE_LEN; nextFinaleAt += FINALE_EVERY; nextAt = t; }
     if (finaleEndsAt) {
       if (t < finaleEndsAt) {
-        if (t >= this.nextAt) {
+        if (t >= nextAt) {
           const p = 1 - (finaleEndsAt - t) / FINALE_LEN;            // 0 -> 1: it builds
           this.launch(theme, 1 + 0.2 * p);
           if (Math.random() < 0.15 + 0.55 * p) this.launch(theme, 1 + 0.2 * p);   // two at once, more and more
-          this.nextAt = t + (330 - 250 * p) * rand(0.7, 1.3);       // ~3 a second -> ~12 a second
+          nextAt = t + (330 - 250 * p) * rand(0.7, 1.3);       // ~3 a second -> ~12 a second
         }
       } else {
         // the closing salvo: seven big shells at once, fanned from far left to far right
         for (let i = 0; i < 7; i++) this.launch(theme, 1.3, -1 + i / 3 + rand(-0.08, 0.08));
         finaleEndsAt = 0;
-        this.volley = 0;
-        this.nextAt = t + rand(4500, 6000);                         // then dark and quiet
+        volley = 0;
+        nextAt = t + rand(4500, 6000);                         // then dark and quiet
       }
     }
     // the ordinary show: singles and pairs, now and then a quick flurry
-    else if (t >= this.nextAt) {
+    else if (t >= nextAt) {
       this.launch(theme);
-      if (this.volley > 0) { this.volley--; this.nextAt = t + rand(160, 420); }
-      else if (Math.random() < 0.08) { this.volley = Math.floor(rand(6, 12)); this.nextAt = t + rand(200, 400); }
-      else this.nextAt = t + (Math.random() < 0.35 ? rand(150, 350) : rand(600, 1700));
+      if (volley > 0) { volley--; nextAt = t + rand(160, 420); }
+      else if (Math.random() < 0.08) { volley = Math.floor(rand(6, 12)); nextAt = t + rand(200, 400); }
+      else nextAt = t + (Math.random() < 0.35 ? rand(150, 350) : rand(600, 1700));
     }
 
     ctx.clearRect(0, 0, w, h);
