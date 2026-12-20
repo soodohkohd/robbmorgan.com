@@ -2150,14 +2150,19 @@ app-landing .mullion-patch {
    carried a sliver of it dragged a dark spike out of the monitor's edge.) */
 app-landing .monitor-patch {
   position: absolute;
+  /* EXACTLY the monitor (a larger patch froze a block of the photo round
+     the corner; the crown copy is kept away from the monitor's pale rim by
+     its mask instead, landing.html #palm1-mask) */
   left: calc(1015 / 1670 * 100%);
-  top: calc(124.3 / 941 * 100%);
+  /* (top 1.4 px below the monitor's edge: its top row carried the tip of a frond that touches the monitor: a dark bump once the frond was gone) */
+  top: calc(125.7 / 941 * 100%);
   width: calc(70.6 / 1670 * 100%);
-  height: calc(90 / 941 * 100%);
-  border-top-right-radius: calc(7.5 / 1670 * 100cqw);
+  height: calc(88.6 / 941 * 100%);
+  /* the monitor's real corner radius is ~13 px (7.5 left a wedge of frozen sky between the patch's corner and the monitor's) */
+  border-top-right-radius: calc(13 / 1670 * 100cqw);
   background-repeat: no-repeat;
   background-size: 100cqw auto;
-  background-position: calc(-1015 / 1670 * 100cqw) calc(-124.3 / 1670 * 100cqw);
+  background-position: calc(-1015 / 1670 * 100cqw) calc(-125.7 / 1670 * 100cqw);
   pointer-events: none;
   transition: opacity 350ms var(--ease-soft);
 }

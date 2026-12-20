@@ -42,6 +42,8 @@ uniform float t;
 uniform vec2 size;
 uniform float horizon;
 uniform vec3 foamColor;
+uniform float foamTint;
+uniform float warm;
 varying vec2 uv;
 float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 q) {
@@ -106,7 +108,16 @@ void main() {
   // equal at f = 0 and f = 1, or the wrap shows as a hairline cut along
   // each wave front; this one and the wash both jumped)
   c *= 1.0 - 0.14 * rise * strength * patchy * smoothstep(0.78, 0.9, f) * (1.0 - smoothstep(0.9, 1.0, f));
-  c = mix(c, foamColor, clamp(max(foam, 0.7 * wash), 0.0, 1.0) * FOAM);
+  // the white water takes a hint of the light it lies in (the water's own
+  // colour, lifted): plain foam looked pasted on the sunset sea
+  vec3 fcol = mix(foamColor, min(c * 1.9 + 0.12, vec3(1.0)), foamTint);
+  c = mix(c, fcol, clamp(max(foam, 0.7 * wash), 0.0, 1.0) * FOAM);
+  // evening: the photo's own surf is nearly white too, in an orange world.
+  // Whatever is pale and colourless near the shore is graded toward the
+  // sunset (warm = 0 at the other times of day).
+  float lo = min(c.r, min(c.g, c.b)), hi = max(c.r, max(c.g, c.b));
+  float pale = smoothstep(0.5, 0.82, lo / max(hi, 0.001)) * smoothstep(0.3, 0.55, hi) * smoothstep(FOAM_ZONE + 30.0, FOAM_ZONE * 0.6, s);
+  c = mix(c, c * vec3(1.0, 0.76, 0.52), pale * warm);
   float a = m.r;
   gl_FragColor = vec4(c * a, a);
 }`;
@@ -127,8 +138,12 @@ const FLOW = {
   PEEL: 14, FOAM_ZONE: 110,
 };
 /** White water, per time of day (the scene's own foam colour). */
+/** How far the foam leans to the water's own colour, per time of day. */
+const FOAM_TINT: Record<string, number> = { morning: 0.15, afternoon: 0.1, evening: 0.7, night: 0.3 };
+/** Evening only: how far pale surf is graded toward the sunset. */
+const WARM: Record<string, number> = { evening: 0.85 };
 const FOAM_COLOR: Record<string, [number, number, number]> = {
-  morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [232, 186, 146], night: [58, 72, 100],
+  morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [226, 164, 110], night: [58, 72, 100],
 };
 
 /**
@@ -175,6 +190,8 @@ export class OceanFlow {
   private gl: WebGLRenderingContext | null = null;
   private uT: WebGLUniformLocation | null = null;
   private uFoam: WebGLUniformLocation | null = null;
+  private uTint: WebGLUniformLocation | null = null;
+  private uWarm: WebGLUniformLocation | null = null;
   private texWater: WebGLTexture | null = null;
   private texMask: WebGLTexture | null = null;
   private texCalm: WebGLTexture | null = null;
@@ -220,6 +237,8 @@ export class OceanFlow {
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);
     this.uT = gl.getUniformLocation(prog, 't');
     this.uFoam = gl.getUniformLocation(prog, 'foamColor');
+    this.uTint = gl.getUniformLocation(prog, 'foamTint');
+    this.uWarm = gl.getUniformLocation(prog, 'warm');
     this.texWater = this.texture(gl);
     this.texMask = this.texture(gl);
     this.texCalm = this.texture(gl);
@@ -251,6 +270,8 @@ export class OceanFlow {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask);
       const fc = FOAM_COLOR[time] ?? FOAM_COLOR['afternoon'];
       gl.uniform3f(this.uFoam, fc[0] / 255, fc[1] / 255, fc[2] / 255);
+      gl.uniform1f(this.uTint, FOAM_TINT[time] ?? 0.1);
+      gl.uniform1f(this.uWarm, WARM[time] ?? 0);
       this.draw();
       this.ready.set(true);
       this.start();

@@ -26,7 +26,7 @@ PLATE_BOX = (1030, 0, 1530, 440)   # down past the last trunk bottom (palm 2, y 
 # palm-breeze layer bboxes (% of the scene, from landing.scss) + their masks
 # (objectBoundingBox points from landing.html / clip-path % from landing.scss)
 LAYERS = {
-    '1':  ((62.5, 0.1, 10.0, 17.9), '0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.30,0.80 0.295,0.70 0.21,0.675 0.09,0.665 0,0.62 0.02,0.425 0.09,0.179'),
+    '1':  ((62.5, 0.1, 10.0, 17.9), '0.23,0 0.79,0.006 0.93,0.101 0.97,0.223 1,0.413 0.98,0.542 0.95,0.642 0.9,0.777 0.77,0.888 0.65,0.955 0.53,1 0.43,0.994 0.34,0.933 0.325,0.82 0.325,0.665 0.21,0.635 0.09,0.625 0,0.60 0.02,0.425 0.09,0.179'),
     '2':  ((72.3, 1.4, 9.0, 18.1), '0.522,0 0.722,0.044 0.867,0.122 0.967,0.254 1,0.414 0.978,0.525 0.933,0.624 0.867,0.768 0.744,0.873 0.622,0.972 0.522,1 0.389,0.989 0.278,0.923 0.156,0.845 0.056,0.713 0.022,0.552 0,0.414 0.067,0.254 0.244,0.061'),
     '3a': ((79.2, 10.4, 4.34, 15.4), '1.3,0 1.3,1 0.53,0.948 0.299,0.851 0.138,0.721 0.023,0.578 0.184,0.396 0.0,0.351 0.254,0.286 0.208,0.182 0.484,0.11 0.484,0.11 0.783,0'),
     '3b': ((84.9, 9.5, 2.9, 13.4), '-0.4,0 0.241,0.0 0.586,0.075 0.862,0.231 0.966,0.403 1.0,0.657 0.724,0.851 0.448,0.978 0.207,1.0 -0.4,1'),
@@ -121,6 +121,11 @@ def inpaint(a, hole, dirty=None):
     out[hole] = sm[hole]
     return out
 
+def gblur2(a, sigma):
+    r = int(sigma * 3); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum()
+    a = np.apply_along_axis(lambda v: np.convolve(np.pad(v, r, mode='edge'), k, mode='valid'), 1, a)
+    return np.apply_along_axis(lambda v: np.convolve(np.pad(v, r, mode='edge'), k, mode='valid'), 0, a)
+
 def main():
     prev = sys.argv[sys.argv.index('--preview') + 1] if '--preview' in sys.argv else None
     x0, y0, x1, y1 = PLATE_BOX
@@ -141,8 +146,8 @@ def main():
     # sliver of it dragged a dark spike out of the monitor's edge); the frond
     # tips it no longer carries are still ERASED here, or they sit frozen
     # above the monitor while the crown sways
-    reg[108 - y0:124 - y0, 1050 - x0:1097 - x0] = True
-    reg[124 - y0:142 - y0, 1086 - x0:1098 - x0] = True   # (from 1086: the static monitor patch ends at 1085.6; a frond bit left between the two sat still as a dark spot)
+    reg[100 - y0:124 - y0, 1046 - x0:1102 - x0] = True
+    reg[124 - y0:146 - y0, 1086 - x0:1102 - x0] = True   # (from 1086: the static monitor patch ends at 1085.6; a frond bit left between the two sat still as a dark spot)
     reg[124 - y0:, :1086 - x0] = False         # never the MONITOR (its top-right corner sits in palm 1's box: the fill ate the corner)
     yy, xx = np.mgrid[y0:y1, x0:x1]
     trunk = np.zeros(reg.shape, bool)
@@ -188,13 +193,54 @@ def main():
         for yy_ in range(y1 - y0):                 # nor the mullion beside palm 3's trunk
             f = (yy_ + y0) / 507
             dirty[yy_, int(1381 - 8 * f) - x0:int(1430 - 10 * f) - x0] = True
+        # Round the monitor's corner EVERYTHING goes, not only what the colour
+        # test calls palm: the crown's mask stops at x ~1098 there, so nothing
+        # left of it is carried by the swaying copy, and the dim frond halo the
+        # test missed stayed behind as stray dark smudges beside the monitor.
+        palm[100 - y0:124 - y0, 1046 - x0:1099 - x0] = True
+        palm[124 - y0:150 - y0, 1086 - x0:1099 - x0] = True
         out = inpaint(a, palm, dirty)
         # just above the monitor the fill's blur smeared the monitor's dark top
         # edge upward (a grey smudge sitting on the monitor): take the sky
         # from the row above the smear instead
-        ys_, xs_ = slice(112 - y0, 124 - y0), slice(1050 - x0, 1088 - x0)
-        m_ = palm[ys_, xs_]
-        out[ys_, xs_][m_] = np.broadcast_to(out[110 - y0, xs_], out[ys_, xs_].shape)[m_]
+        # Everything erased round the monitor's corner (above it and right of
+        # it) is filled SMOOTHLY from the true sky pixels round it (weighted
+        # blur, widening until it finds some): never the monitor, never a
+        # frond. Tried and rejected here: copying one row down (a pale block
+        # above the top edge), the row-wise inpaint (a pale wedge with a hard
+        # edge), one flat sky colour (a flat block: the sky is hazier near the
+        # fronds than above them).
+        zone = np.zeros(palm.shape, bool)
+        zone[100 - y0:124 - y0, 1046 - x0:1104 - x0] = True
+        zone[124 - y0:150 - y0, 1086 - x0:1104 - x0] = True
+        zone &= palm
+        # + the bit of sky inside the monitor's bounding corner but outside its
+        # rounded corner (radius ~13, centre 1072.6, 137.3; = .monitor-patch)
+        cy_, cx_ = np.mgrid[122 - y0:139 - y0, 1070 - x0:1088 - x0]
+        corner = np.hypot(cx_ + x0 - 1072.6, cy_ + y0 - 137.3) > 13 + 0.4     # (incl. the photo's pale rim there: against the cleaned sky it stood out as a bright crescent)
+        zone[122 - y0:139 - y0, 1070 - x0:1088 - x0] |= corner & (cx_ + x0 > 1072.6) & (cy_ + y0 < 137.3)
+        zone[137 - y0:150 - y0, 1086 - x0:1089 - x0] = True      # the same rim down the right edge
+        src = ~palm & ~dirty
+        src[122 - y0:, :1088 - x0] = False                 # the monitor
+        src = src.astype(np.float64)
+        fill = np.zeros_like(out); got = np.zeros(palm.shape, bool)
+        for sg_ in (3.0, 7.0, 16.0):
+            den = gblur2(src, sg_)
+            est = np.dstack([gblur2(a[..., c] * src, sg_) for c in range(3)]) / np.maximum(den, 1e-4)[..., None]
+            use = ~got & (den > 0.04)
+            fill[use] = est[use]; got |= use
+        wz = (np.clip(gblur2(zone.astype(np.float64), 1.5) * 1.5, 0, 1) * zone * got)[..., None]
+        out = out * (1 - wz) + fill * wz
+        # the row ON the monitor's top edge is half monitor, half sky and is not
+        # erased; a frond tip that touched it there stayed as a dark notch on
+        # the edge. Median along the edge takes it out.
+        # (eased in from the left over 14 px: starting abruptly, the cleaned
+        # stretch of the edge began with a visible step)
+        for yy_ in range(120 - y0, 127 - y0):
+            r_ = out[yy_, 1030 - x0:1094 - x0].copy()
+            med = np.stack([np.median(r_[max(0, i - 9):i + 10], 0) for i in range(10, 56)])     # x 1040..1085
+            ramp = np.clip((np.arange(1040, 1086) - 1040) / 14.0, 0, 1)[:, None]
+            out[yy_, 1040 - x0:1086 - x0] = out[yy_, 1040 - x0:1086 - x0] * (1 - ramp) + med * ramp
         # a touch of grain so the fill doesn't read as a flat smear
         out[palm] += np.random.default_rng(1).normal(0, 1.2, (palm.sum(), 3))
         plate = Image.fromarray(out.clip(0, 255).astype(np.uint8))

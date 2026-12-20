@@ -41,7 +41,8 @@
    a little darker, with a soft warm sunset tint (a heavy amber grade at
    40% brightness read as too dark and too orange; Robb) */
 :host([data-time='evening']) .sprite img {
-  filter: sepia(0.4) saturate(1.25) hue-rotate(-10deg) brightness(0.6) contrast(1.04);
+  /* (Dec 2026: a little more of the evening in it, Robb: at sepia 0.4 it read as a grey-white bird in an orange world) */
+  filter: sepia(0.62) saturate(1.65) hue-rotate(-14deg) brightness(0.58) contrast(1.04);
 }
 /* night: moonlit, dark and blue like everything outside (a neutral grey
    read as glowing) */
