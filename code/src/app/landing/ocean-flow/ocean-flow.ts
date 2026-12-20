@@ -1,0 +1,282 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+
+/** The layer's box in scene px (x0, y0, x1, y1) and the horizon row: must
+ *  match BOX / HORIZON in artifacts/make-ocean-flow.py. */
+const BOX = [1076, 244, 1670, 476] as const;
+const HORIZON = 256;
+const W = BOX[2] - BOX[0], H = BOX[3] - BOX[1];
+const CQW = 100 / 1670;
+
+/** Wall-clock origin of the flow, module scope: leaving the desk and coming
+ *  back does not restart the water. */
+const T0 = typeof performance !== 'undefined' ? performance.now() : 0;
+
+const VERT = `
+attribute vec2 p;
+varying vec2 uv;
+void main() { uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }`;
+
+/* The water DRIFTS: every pixel shows the photo's own water from a little
+   upstream, and "upstream" slides steadily, so the real swells, ripples and
+   glints travel right -> left toward the shore. A drift cannot go on forever
+   (it would run out of picture), so two copies run half a cycle apart and
+   cross-fade: each fades in at its upstream end, crosses the pixel, fades
+   out downstream, while the other takes over (the looping technique photo
+   cinemagraphs use for water). Three things keep it from reading as an
+   effect:
+   - PERSPECTIVE: the far water barely moves, the near water moves most
+     (speed grows with distance below the horizon);
+   - the drift runs the way waves really travel, ACROSS their crests
+     toward the shore (down and to the left), and each copy only travels a
+     fraction of the distance between two crests before it hands over
+     (mostly LEFTWARD: Robb's rule is right to left, toward the shore)
+     (short cycle): the two copies are never far enough apart to show as a
+     double image. (Drifting ALONG the level swell lines was tried first:
+     nothing doubled, but nothing visibly moved either.)
+   - the cycle's phase varies smoothly from place to place (soft noise), so
+     the hand-over never happens everywhere at once: no pulse. */
+const FRAG = `
+precision highp float;
+uniform sampler2D tex, mask, calm;
+uniform float t;
+uniform vec2 size;
+uniform float horizon;
+uniform vec3 foamColor;
+varying vec2 uv;
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 q) {
+  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  vec2 px = uv * size;
+  vec4 m = texture2D(mask, uv);
+  float d = clamp((px.y - horizon) / (size.y - horizon - 46.0), 0.0, 1.0);
+  float speed = mix(SPEED_FAR, SPEED_NEAR, pow(d, 1.3));        // scene px / s
+  vec2 dir = vec2(DIR_X, DIR_Y);
+  float n = noise(px * vec2(0.010, 0.026)) + 0.5 * noise(px * vec2(0.023, 0.06) + 7.3);
+  float p1 = fract(t / CYCLE + n), p2 = fract(p1 + 0.5);
+  vec2 reach = dir * speed * CYCLE;
+  vec3 c1 = texture2D(tex, (px - reach * (p1 - 0.5)) / size).rgb;
+  vec3 c2 = texture2D(tex, (px - reach * (p2 - 0.5)) / size).rgb;
+  vec3 c = mix(c1, c2, abs(2.0 * p1 - 1.0));
+  // the same water with the photo's painted foam taken out (see below)
+  vec3 q = mix(texture2D(calm, (px - reach * (p1 - 0.5)) / size).rgb, texture2D(calm, (px - reach * (p2 - 0.5)) / size).rgb, abs(2.0 * p1 - 1.0));
+
+  // ---- swells running in to the shore ----
+  // s: px from the water's edge. u stretches it so the far swells sit
+  // closer together and travel slower (perspective). The fronts are bent
+  // and broken along the shore by slow noise: never ruled lines.
+  float s = m.g * SHORE_RANGE;
+  float u = s + s * s / 260.0;
+  float bend = 0.08 * noise(vec2(px.x * 0.006 + t * 0.01, 3.1)) + 0.03 * noise(vec2(px.x * 0.02, t * 0.03));   // (small: a bigger bend tilted stretches of a front against the photo's crests)
+  float w = u / SWELL_GAP + t / SWELL_PERIOD + bend;
+  float k = floor(w), f = fract(w);                 // f = 0 at the front, growing seaward behind it
+  // open water: each swell is a soft band of shade (its steep front) and
+  // light (its back) sliding toward the beach
+  float out_sea = smoothstep(26.0, 70.0, s) * smoothstep(0.0, 0.12, d);
+  float swell = sin(6.2831853 * f);                 // zero where f wraps: the per-wave breakup below changes there
+  // (broken up along their length: even bands across the whole bay read as stripes, worst on the bright morning water)
+  c *= 1.0 + SWELL_LIGHT * swell * out_sea * smoothstep(0.2, 0.75, noise(vec2((px.x + t * PEEL) * 0.012 + k * 5.3, k * 2.1)) + 0.25);
+  // the surf: nearing the beach the front steepens into a WHITE CREST that
+  // breaks, leaving foam that spreads behind it and fades. Each wave has its
+  // own strength and breaks in patches along its length.
+  float strength = 0.55 + 0.45 * hash(vec2(k, 9.7));
+  // The photo's OWN foam lines are not frozen (Robb): each is at full
+  // strength as a wave breaks over it, then dies away to blue water (the
+  // foam-less copy), and builds again as the next wave comes in.
+  float live = max(1.0 - smoothstep(0.06, 0.55, f), smoothstep(0.8, 1.0, f));
+  live = mix(0.12, 1.0, live);                     // (no per-wave strength here: it changes where f wraps, and showed as a cut)
+  c = mix(q, c, mix(1.0, live, smoothstep(FOAM_ZONE, FOAM_ZONE * 0.7, s)));
+  float patchy = smoothstep(0.25, 0.7, noise(vec2((px.x + t * PEEL) * 0.022 + k * 13.1, k * 1.7)) + 0.35 * strength);
+  float rise = smoothstep(BREAK_AT, BREAK_AT * 0.4, s) * smoothstep(0.0, 1.5, s);            // how broken the wave is by here
+  // WHITE WATER, not a drawn line: a soft band a few px deep right behind
+  // the front, thinning out seaward, EATEN INTO by fine drifting noise so
+  // its edges are ragged and it breaks up as it dissolves (a clean crest
+  // line of even width read as a pencil stroke: rejected by eye)
+  float tex = 0.65 * noise(px * vec2(0.07, 0.3) + vec2(t * PEEL * 0.07, k * 3.0)) + 0.35 * noise(px * vec2(0.2, 0.55) + vec2(t * PEEL * 0.2, k));
+  // (soft on both sides: the photo is soft-focus, and anything crisper than
+  // its own foam lines stands out as an overlay)
+  float body = smoothstep(0.0, 0.13, f) * exp(-pow(f / (0.2 + 0.14 * rise), 1.5));
+  float foam = smoothstep(0.12, 0.95, body * rise * strength * patchy * 1.9 * (0.45 + 0.9 * tex));
+  // the wash: at the very edge the spent wave slides up, lingers and fades
+  float wash = smoothstep(0.0, 1.5, s) * smoothstep(12.0, 2.0, s) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.85, f)) * strength * smoothstep(0.25, 0.7, tex + 0.25);
+  // just ahead of a breaking crest the face is in shade
+  // (a BUMP that is back to zero before f wraps: every term here must be
+  // equal at f = 0 and f = 1, or the wrap shows as a hairline cut along
+  // each wave front; this one and the wash both jumped)
+  c *= 1.0 - 0.14 * rise * strength * patchy * smoothstep(0.78, 0.9, f) * (1.0 - smoothstep(0.9, 1.0, f));
+  c = mix(c, foamColor, clamp(max(foam, 0.7 * wash), 0.0, 1.0) * FOAM);
+  float a = m.r;
+  gl_FragColor = vec4(c * a, a);
+}`;
+
+/** Tunables (scene px, seconds). */
+/* The crests in the picture are ~15-25 scene px apart along the drift, far
+   and near alike (measured, make-ocean-flow.py's scenes), so the far water
+   is not slowed all the way to nothing: SPEED x CYCLE (how far one copy
+   travels) stays well under half a crest spacing everywhere. */
+const FLOW = {
+  SPEED_FAR: 1.5, SPEED_NEAR: 4.4, DIR_X: -0.94, DIR_Y: 0.34, CYCLE: 2.2,
+  /* swells + surf (px along the shore distance, seconds) */
+  SHORE_RANGE: 170, SWELL_GAP: 36, SWELL_PERIOD: 6.5, SWELL_LIGHT: 0.085, BREAK_AT: 52, FOAM: 0.9,
+  /* Everything ALONG a wave travels RIGHT -> LEFT (px / s): where it is breaking, the ragged foam, the lit
+     stretches of a swell. A straight front only shows its motion square to itself (here mostly toward the
+     viewer), and with part of the foam texture sliding the other way the surf read as coming in left to
+     right (Robb). The waves come in from the right and peel along the beach to the left. */
+  PEEL: 14, FOAM_ZONE: 110,
+};
+/** White water, per time of day (the scene's own foam colour). */
+const FOAM_COLOR: Record<string, [number, number, number]> = {
+  morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [232, 186, 146], night: [58, 72, 100],
+};
+
+/**
+ * The open ocean in the middle and right windows, flowing right -> left
+ * toward the shore (Robb: it MUST look natural). A small WebGL layer over
+ * the water only: assets and outline from artifacts/make-ocean-flow.py
+ * (`ocean/water-<time>.webp` = the scene's water with trunks / post / land
+ * painted out, `ocean/mask-<time>.png` = where it shows). Mounted above the
+ * palm clean plate and UNDER the trunks, palms, post patch, dove and
+ * weather, so everything in front of the sea stays in front.
+ *
+ * Nothing moves but the photo's own pixels: no drawn waves, no shimmer
+ * filter. Off under reduced motion, without WebGL (the still scene shows),
+ * and while the tab is hidden.
+ */
+@Component({
+  selector: 'app-ocean-flow',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<canvas #cv aria-hidden="true"></canvas>`,
+  host: { '[class.on]': 'ready() && !hidden()' },
+  styles: `
+    :host {
+      position: absolute;
+      left: ${BOX[0] * CQW}cqw;
+      top: ${BOX[1] * CQW}cqw;
+      width: ${W * CQW}cqw;
+      height: ${H * CQW}cqw;
+      pointer-events: none;
+      opacity: 0;
+    }
+    /* fades in once its water is loaded; gone at once for a scene swap */
+    :host(.on) { opacity: 1; transition: opacity 350ms ease; }
+    canvas { display: block; width: 100%; height: 100%; }
+    @media (prefers-reduced-motion: reduce) { :host { display: none; } }
+  `,
+})
+export class OceanFlow {
+  readonly time = input.required<string>();
+  /** True while the scene is cross-fading to another time of day. */
+  readonly hidden = input(false);
+  readonly ready = signal(false);
+
+  private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
+  private gl: WebGLRenderingContext | null = null;
+  private uT: WebGLUniformLocation | null = null;
+  private uFoam: WebGLUniformLocation | null = null;
+  private texWater: WebGLTexture | null = null;
+  private texMask: WebGLTexture | null = null;
+  private texCalm: WebGLTexture | null = null;
+  private raf = 0;
+  private load = 0;
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !this.setup()) return;
+      const ro = new ResizeObserver(() => this.resize());
+      ro.observe(this.cv().nativeElement);
+      const vis = () => (document.hidden ? this.stop() : this.start());
+      document.addEventListener('visibilitychange', vis);
+      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); });
+      this.fetch(this.time());
+    });
+    // a new time of day: new water. Until it has loaded the layer is hidden
+    // (yesterday's water over today's sky would show as a patch).
+    effect(() => { const t = this.time(); if (this.gl) this.fetch(t); });
+  }
+
+  private setup(): boolean {
+    const gl = this.cv().nativeElement.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+    if (!gl) return false;
+    const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const frag = Object.entries(FLOW).reduce((s, [k, v]) => s.replace(new RegExp('\\b' + k + '\\b', 'g'), v.toFixed(3)), FRAG);
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(gl.getUniformLocation(prog, 'size'), W, H);
+    gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), HORIZON - BOX[1]);
+    gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);
+    this.uT = gl.getUniformLocation(prog, 't');
+    this.uFoam = gl.getUniformLocation(prog, 'foamColor');
+    this.texWater = this.texture(gl);
+    this.texMask = this.texture(gl);
+    this.texCalm = this.texture(gl);
+    this.gl = gl;
+    this.resize();
+    return true;
+  }
+
+  private texture(gl: WebGLRenderingContext): WebGLTexture {
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
+  }
+
+  private fetch(time: string): void {
+    const id = ++this.load;
+    this.ready.set(false);
+    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    Promise.all([img(`/ocean/water-${time}.webp`), img(`/ocean/mask-${time}.png`), img(`/ocean/calm-${time}.webp`)]).then(([water, mask, calm]) => {
+      const gl = this.gl;
+      if (!gl || id !== this.load) return;                     // a later pick won
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texWater);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, water);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.texCalm);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, calm);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask);
+      const fc = FOAM_COLOR[time] ?? FOAM_COLOR['afternoon'];
+      gl.uniform3f(this.uFoam, fc[0] / 255, fc[1] / 255, fc[2] / 255);
+      this.draw();
+      this.ready.set(true);
+      this.start();
+    }, () => { /* no water: the still scene shows */ });
+  }
+
+  private resize(): void {
+    const c = this.cv().nativeElement, gl = this.gl;
+    if (!gl) return;
+    const k = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(c.clientWidth * k)), h = Math.max(1, Math.round(c.clientHeight * k));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); this.draw(); }
+  }
+
+  private draw(): void {
+    const gl = this.gl;
+    if (!gl) return;
+    gl.uniform1f(this.uT, (performance.now() - T0) / 1000);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  private start(): void {
+    if (this.raf || !this.ready() || document.hidden) return;
+    const tick = () => { this.draw(); this.raf = requestAnimationFrame(tick); };
+    this.raf = requestAnimationFrame(tick);
+  }
+
+  private stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; }
+}

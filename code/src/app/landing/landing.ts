@@ -21,6 +21,7 @@ import { Halloween } from './halloween/halloween';
 import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
 import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
+import { OceanFlow } from './ocean-flow/ocean-flow';
 import { SkyPlane } from './sky-plane/sky-plane';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
 import { Seagull } from './seagull/seagull';
@@ -240,7 +241,7 @@ const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries([
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },

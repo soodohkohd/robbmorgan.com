@@ -2333,6 +2333,21 @@ app-landing .palm-breeze-1, app-landing .palm-breeze-2,
 app-landing .palm-breeze-3a, app-landing .palm-breeze-3b { clip-path: inset(0.75px); }
 app-landing .scene.windy .palm-breeze-1 { --grow: 1.08; }
 app-landing .scene.stormy .palm-breeze-1 { --grow: 1.12; }
+/* LANDING — palms in front of the flowing ocean. The small palms' crowns
+   and the trunk segments are rough cut-outs of the scene with a rim of
+   still water round the palm; masked by ocean/front.png (not-water, from
+   artifacts/make-ocean-flow.py) they are palm only, so the moving surf
+   runs right up to the fronds and bark instead of stopping at a block. */
+app-landing .scene .palm-breeze-4,
+app-landing .scene .palm-breeze-5,
+app-landing .scene .palm-trunk {
+  -webkit-mask: url(/ocean/front.png) no-repeat;
+  mask: url(/ocean/front.png) no-repeat;
+  -webkit-mask-size: 100cqw auto;
+  mask-size: 100cqw auto;
+}
+app-landing .scene .palm-breeze-4 { -webkit-mask-position: -69.3cqw -18.14cqw; mask-position: -69.3cqw -18.14cqw; }
+app-landing .scene .palm-breeze-5 { -webkit-mask-position: -75.4cqw -21.41cqw; mask-position: -75.4cqw -21.41cqw; }
 /* LANDING — palm green (daytime storm). The frond covers once more, mounted
    ABOVE the storm's colour layers (landing.html) and blended as COLOUR only:
    hue and saturation from the real fronds, brightness from the storm view

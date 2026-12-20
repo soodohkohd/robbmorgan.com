@@ -138,6 +138,12 @@
          (artifacts/make-palm-plates.py), under the breeze layers, so the
          static palms never show beside a swaying copy. -->
     <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + activeTime() + '.webp)'" aria-hidden="true"></div>
+    <!-- The open ocean, flowing right -> left toward the shore: the scene's
+         own water in a small WebGL layer (ocean-flow/). Above the clean
+         plate, UNDER the trunks, palms, post patch, dove and weather. -->
+    @if (!debug()) {
+      <app-ocean-flow [time]="activeTime()" [hidden]="!sceneSettled()" />
+    }
     <!-- The three tall TRUNKS, each a stack of segments that bends with the
          sway (landing.ts PALM_TRUNKS): nearly still at the ground, leaning
          more toward the top, the crown riding on the tip. They run the
@@ -147,7 +153,7 @@
       @for (sg of t.segs; track $index) {
         <i [class]="'palm-breeze-layer palm-trunk trunk-' + t.key"
            [style.left]="sg.box[0]" [style.top]="sg.box[1]" [style.width]="sg.box[2]" [style.height]="sg.box[3]"
-           [style.background-image]="'url(' + sceneSrc() + ')'" [style.background-position]="sg.bg"
+           [style.background-image]="'url(' + sceneSrc() + ')'" [style.background-position]="sg.bg" [style.mask-position]="sg.bg" [style.-webkit-mask-position]="sg.bg"
            [style.clip-path]="sg.clip" [style.transform-origin]="sg.origin"
            [style.--sway]="sg.sway" [style.--tx]="sg.tx"
            [style.animation-duration]="t.dur" [style.animation-delay]="t.delay" aria-hidden="true"></i>
