@@ -1,6 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input,
-  isDevMode, signal, viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, input,
+  isDevMode, signal, untracked, viewChild,
 } from '@angular/core';
 
 import { Analytics } from '../../analytics.service';
@@ -94,6 +94,9 @@ const rendered = () => new Promise<void>(r => requestAnimationFrame(() => reques
 export class Seagull {
   private analytics = inject(Analytics);
   readonly time = input<string>('afternoon');
+  /** A storm outside: the dove does NOT come out in one (Robb's rule). No
+   *  visits start; one already on the sill when it breaks flies off. */
+  readonly storm = input(false);
 
   readonly phase = signal<Phase>('away');
   /** Which way it faces (sprites face right; 'l' is mirrored). */
@@ -144,6 +147,11 @@ export class Seagull {
       else if (!nextVisitAt) nextVisitAt = now + rand(FIRST_MS);
       this.later(Math.max(0, nextVisitAt - now), () => this.visit());
     }
+    // the storm breaks while it sits there: off it goes
+    effect(() => {
+      if (!this.storm()) return;
+      untracked(() => { if (this.phase() === 'perched' && this.y === UP_Y) void this.leave(); });
+    });
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
       this.timers.forEach(clearTimeout);
@@ -165,7 +173,7 @@ export class Seagull {
     await rendered();
     if (this.destroyed) return;
     this.idle();
-    this.later(leaveAt - Date.now(), () => this.leave());
+    this.later(this.storm() ? 700 : leaveAt - Date.now(), () => this.leave());   // not in a storm
   }
 
   /** Sprite URL for the current pose / wing state. */
@@ -195,7 +203,7 @@ export class Seagull {
   /* ---------- arrive ---------- */
 
   private async visit(): Promise<void> {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (this.storm() || matchMedia('(prefers-reduced-motion: reduce)').matches) {   // it stays away in a storm
       this.scheduleNext();
       return;
     }
@@ -278,7 +286,7 @@ export class Seagull {
     this.idle();
     arriving = null;
     perched = { px: this.px, leaveAt: Date.now() + STAY_MS, facing: travel };
-    this.later(STAY_MS, () => this.leave());
+    this.later(this.storm() ? 700 : STAY_MS, () => this.leave());   // landed as the storm broke: straight off again
   }
 
   private hop(px = 16): Promise<void> {

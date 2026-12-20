@@ -59,7 +59,7 @@
          artifacts/make-night-stars.py). Sits right above the scene images so
          the palm-breeze copies, birds, monitor etc. all paint over it. Only
          once the night scene has settled (not mid-crossfade). -->
-    @if (activeTime() === 'night' && sceneSettled()) {
+    @if (activeTime() === 'night' && sceneSettled() && weather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
       <app-night-stars aria-hidden="true" />
       <!-- moonlight glittering on the ocean + a rare shooting star -->
       <app-night-sky aria-hidden="true" />
@@ -342,7 +342,7 @@
     <!-- Always mounted (not gated on sceneSettled): a dove already on the
          sill or in flight stays through a time-of-day swap; its lighting
          grade crossfades with the scene (seagull.scss). -->
-    <app-seagull [time]="activeTime()" />
+    <app-seagull [time]="activeTime()" [storm]="weather() === 'storm'" />
 
 <!-- Weather, part 2: rain on the glass, in front of the gull. -->
     <app-weather part="glass" [kind]="weather()" [time]="activeTime()" />
