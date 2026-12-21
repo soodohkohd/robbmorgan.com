@@ -195,11 +195,16 @@ const rnd = (k: number, s: number) => { const v = Math.sin(k * 127.1 + s * 311.7
 @Component({
   selector: 'app-sky-sprites',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<canvas #cv class="sky" aria-hidden="true"></canvas><canvas #cur class="cur" aria-hidden="true"></canvas>`,
+  template: `<canvas #cv class="sky" aria-hidden="true"></canvas><canvas #was class="was" aria-hidden="true"></canvas><canvas #cur class="cur" aria-hidden="true"></canvas>`,
   host: { '[class.on]': 'ready() && !hidden()', '[style.--m]': 'maskUrl()', '[style.--gm]': 'glassUrl()' },
   styles: `
     :host { position: absolute; left: 0; top: 0; width: 100%; height: ${H * CQW}cqw; pointer-events: none; opacity: 0; }
-    :host(.on) { opacity: 1; transition: opacity 350ms ease; }
+    /* (in and out on the weather's own 1.2 s: it used to be cut off at once when a storm or fog came in) */
+    :host { transition: opacity 1.2s ease; }
+    :host(.on) { opacity: 1; }
+    /* the sky as it WAS, faded out over the sky as it is now: a change of time of day or of rain's cloudless sky is a
+       dissolve, in step with the scene's own, never a cut (the canvas is opaque: redrawn at once it jumped ahead) */
+    .was { position: absolute; inset: 0; opacity: 0; -webkit-mask: var(--wm) 0 0 / 100% 100% no-repeat; mask: var(--wm) 0 0 / 100% 100% no-repeat; -webkit-mask-mode: luminance; mask-mode: luminance; }
     canvas { display: block; width: 100%; height: 100%; }
     .sky {
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
@@ -234,6 +239,19 @@ export class SkySprites {
   readonly ready = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly cur = viewChild.required<ElementRef<HTMLCanvasElement>>('cur');
+  private readonly was = viewChild.required<ElementRef<HTMLCanvasElement>>('was');
+  /** Keep the sky as it is now on top, and fade it away over `ms`: call just before the picture underneath changes. */
+  private dissolve(ms: number, ease: string): void {
+    if (!this.ready()) return;
+    const c = this.cv().nativeElement, w = this.was().nativeElement;
+    if (!c.width) return;
+    w.width = c.width; w.height = c.height; w.getContext('2d')?.drawImage(c, 0, 0);
+    w.style.setProperty('--wm', this.shownMask);
+    w.style.transition = 'none'; w.style.opacity = '1'; void w.offsetWidth;
+    w.style.transition = `opacity ${ms}ms ${ease}`; w.style.opacity = '0';
+  }
+  private shownMask = '';
+  private wasOvercast = false;
   private base: HTMLImageElement | null = null;
   private sprites: HTMLImageElement[] = [];
   private lit: HTMLImageElement[] = [];
@@ -269,8 +287,9 @@ export class SkySprites {
     const sk = SKIES[time], set = sk.sprite ?? 'cloud', n = SETS[set].length;
     Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]).then(([b, ...s]) => {
       if (id !== this.load) return;
+      if (this.loadedFor && this.loadedFor !== time) this.dissolve(700, 'var(--ease-soft)');
       this.base = b; this.sprites = (s as HTMLImageElement[]).slice(0, n); this.lit = (s as HTMLImageElement[]).slice(n);
-      this.loadedFor = time;
+      this.loadedFor = time; this.shownMask = this.maskUrl();
       this.draw(); this.ready.set(true); this.start();
     }, () => { /* no assets: the still sky shows */ });
   }
@@ -297,6 +316,7 @@ export class SkySprites {
     g.globalAlpha = 1; g.filter = 'none'; g.imageSmoothingQuality = 'high';
     if (base) g.drawImage(base, 0, 0, W, H); else g.clearRect(0, 0, W, H);
     const oc = this.overcast();
+    if (oc !== this.wasOvercast) { this.wasOvercast = oc; if (this.loadedFor) this.dissolve(1200, 'ease'); }   // (rain's sky comes and goes over the weather's 1.2 s)
     if (sky.stars && !oc) {
       // STARS, drawn UNDER the clouds (Robb: realism): the whole sky has them
       // now that it is clear, a passing cloud hides the ones behind it, and

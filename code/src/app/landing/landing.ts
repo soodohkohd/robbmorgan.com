@@ -1184,6 +1184,8 @@ The monitor should show a typing session now. Hot reload picks it up.
   spritesOn = computed(() => !this.debug() && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon' || this.shownTime() === 'evening' || this.shownTime() === 'night') && (this.shownWeather() === 'clear' || this.shownWeather() === 'rain' || this.shownWeather() === 'wind'));
   private readonly devSky = (() => { if (isDevMode() && typeof location !== 'undefined') { const v = +(new URLSearchParams(location.search).get('clouds') ?? 0); if (v) { devDrift('morning', v); devDrift('afternoon', v); devDrift('evening', v); devDrift('night', v); } } })();
   // (all OFF again: Robb rejected the shader-painted clouds too, "look like SHIT". Real cloud images are needed. `?sky` in dev shows the attempts.)
+  /** The sky layer is mounted for every time it knows; the weather only shows / hides it (a fade), it never unmounts it. */
+  skyMounted = computed(() => !this.debug() && ['morning', 'afternoon', 'evening', 'night'].includes(this.shownTime()));
   cloudsOn = computed(() => !this.debug() && isDevMode() && /[?&]sky(&|=|$)/.test(location.search) && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon') && (this.shownWeather() === 'clear' || this.shownWeather() === 'rain' || this.shownWeather() === 'wind'));
   /** Daytime storm: a colour-only copy of the frond covers goes ABOVE the
    *  storm layers, which otherwise leave the palms grey (landing.html). */

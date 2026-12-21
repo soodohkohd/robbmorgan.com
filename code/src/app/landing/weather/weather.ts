@@ -140,14 +140,14 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
 @Component({
   selector: 'app-weather',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.storm-leaving]': 'stormMounted() && kind() !== "storm"', '[attr.data-wx]': 'kind()', '[attr.data-time]': 'time()', '[attr.data-part]': 'part()' },
+  host: { '[class.storm-leaving]': 'stormMounted() && kind() !== "storm"', '[class.rain-leaving]': 'rainMounted() && kind() !== "rain"', '[attr.data-wx]': 'kind()', '[attr.data-time]': 'time()', '[attr.data-part]': 'part()' },
   template: `
     <!-- fog seen THROUGH the sheer curtain (fabric untouched): baked per scene -->
     <div class="curtain-fog" aria-hidden="true"></div>
     <!-- rain at night: the moon is behind thick cloud (sky-sprites dims it to
          a glow), so its glittering path on the water goes: the storm's
          darken clamp, on the water only. Under the wet glass. -->
-    @if (part() === 'outside' && kind() === 'rain') { <div class="moonless sea" aria-hidden="true"></div> }
+    @if (part() === 'outside' && rainMounted()) { <div class="moonless sea" aria-hidden="true"></div> }
     <div class="wx" aria-hidden="true">
       <div class="wet"></div>
       <div class="fog">
@@ -289,16 +289,18 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       position: absolute; inset: 0;
       /* (Robb, Dec 21: thickest in the sky and thinning steadily ALL the way down to the ground, in every scene. Before,
          it fell from 86% to 14% between the skyline and a little below it, and read as fog that stopped half-way down.) */
-      background: linear-gradient(to bottom,
-        rgba(var(--f), 0.92) 0%, rgba(var(--f), 0.9) 12%, rgba(var(--f), 0.84) 19%, rgba(var(--f), 0.74) 25%,
-        rgba(var(--f), 0.62) 31%, rgba(var(--f), 0.5) 37%, rgba(var(--f), 0.39) 43%, rgba(var(--f), 0.3) 49%,
-        rgba(var(--f), 0.22) 56%, rgba(var(--f), 0.16) 100%);
+      background-color: rgb(var(--f));
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.9) 12%, rgba(0,0,0,0.84) 19%, rgba(0,0,0,0.74) 25%,
+        rgba(0,0,0,0.62) 31%, rgba(0,0,0,0.5) 37%, rgba(0,0,0,0.39) 43%, rgba(0,0,0,0.3) 49%, rgba(0,0,0,0.22) 56%, rgba(0,0,0,0.16) 100%);
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.9) 12%, rgba(0,0,0,0.84) 19%, rgba(0,0,0,0.74) 25%,
+        rgba(0,0,0,0.62) 31%, rgba(0,0,0,0.5) 37%, rgba(0,0,0,0.39) 43%, rgba(0,0,0,0.3) 49%, rgba(0,0,0,0.22) 56%, rgba(0,0,0,0.16) 100%);
     }
     .band {
       position: absolute;
       height: 9%;
       border-radius: 50%;
-      background: radial-gradient(closest-side, rgba(var(--f), 0.28), rgba(var(--f), 0));
+      background-color: rgb(var(--f));
+      -webkit-mask-image: radial-gradient(closest-side, rgba(0,0,0,0.28), transparent); mask-image: radial-gradient(closest-side, rgba(0,0,0,0.28), transparent);
       filter: blur(6px);
       animation: fog-drift linear infinite alternate;
     }
@@ -311,7 +313,7 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
     .ridge.r2 { left: 19%; width: 16%; top: 15.4%; height: 6%; animation-duration: 75s; animation-delay: -25s; }
     .shore { left: 11%; width: 26%; top: 22.5%; height: 9%; animation-duration: 65s; animation-delay: -10s; }
     .shore.s2 { left: 19%; width: 17%; top: 27%; height: 8%; animation-duration: 85s; animation-delay: -40s; }
-    .ridge, .shore { background: radial-gradient(closest-side, rgba(var(--f), 1) 30%, rgba(var(--f), 0)); filter: blur(4px); }
+    .ridge, .shore { -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); mask-image: radial-gradient(closest-side, #000 30%, transparent); filter: blur(4px); }
     .ridge { opacity: 1; }
     .shore { opacity: 0.4; }
     @keyframes fog-drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
@@ -519,6 +521,9 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
        ended all of them were simply removed. Now every layer comes in on the same 1.2 s, and the storm's layers stay
        mounted 1.25 s after it ends to go out on the same curve (stormMounted). */
     .desat-all, .hue, .skylift, .moonless { animation: storm-in 1.2s ease both; }
+    :host(.rain-leaving) .moonless.sea { animation: storm-out 1.2s ease both; }
+    /* a change of TIME under rain, storm or fog: the layers' colours go over with the scene's crossfade, not at once */
+    .wet, .haze, .band, .stormsky, .hue, .skylift, .room-dim, .darksky { transition: opacity 1.2s ease, background-color 700ms ease; }
     :host(.storm-leaving) :is(.desat, .stormsky, .shore-mist, .desat-all, .hue, .skylift, .moonless, .darksky, .room) { animation: storm-out 1.2s ease both; }
     :host(.storm-leaving) :is(.flash, .bolt) { display: none; }
     @media (prefers-reduced-motion: reduce) { .cl { animation: none; } }
@@ -589,10 +594,12 @@ export class WeatherFx {
   readonly flashing = signal(false);
   /** The storm's layers are in the page: while it storms, and 1.25 s longer, so they can fade out together. */
   readonly stormMounted = signal(false);
+  readonly rainMounted = signal(false);
   private flashOff = 0;
   private boltEl = viewChild<ElementRef<SVGElement>>('bolt');
   private strikeTimer?: ReturnType<typeof setTimeout>;
   private unmountTimer = 0;
+  private rainTimer = 0;
   private raf = 0;
   private last = 0;
   private drops: Drop[] = [];
@@ -608,6 +615,12 @@ export class WeatherFx {
       clearTimeout(this.unmountTimer);
       if (on) this.stormMounted.set(true);
       else if (untracked(() => this.stormMounted())) this.unmountTimer = window.setTimeout(() => this.stormMounted.set(false), 1250);
+    });
+    effect(() => {
+      const on = this.kind() === 'rain';
+      clearTimeout(this.rainTimer);
+      if (on) this.rainMounted.set(true);
+      else if (untracked(() => this.rainMounted())) this.rainTimer = window.setTimeout(() => this.rainMounted.set(false), 1250);
     });
     // rain on the window, in rain and storm (one of the two weather layers owns it)
     effect(() => { if (this.part() === 'glass') setRain(this.kind() === 'storm' ? 2 : this.kind() === 'rain' ? 1 : 0); });

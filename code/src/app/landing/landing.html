@@ -133,8 +133,8 @@
     <!-- The painted clouds, drifting left -> right (sky-clouds/). Above the
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
-    @if (spritesOn()) {
-      <app-sky-sprites [time]="shownTime()" [hidden]="!sceneSettled()" [speed]="shownWeather() === 'wind' ? 3.6 : 1.2" [overcast]="shownWeather() === 'rain'" />
+    @if (skyMounted()) {
+      <app-sky-sprites [time]="shownTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 3.6 : 1.2" [overcast]="shownWeather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
