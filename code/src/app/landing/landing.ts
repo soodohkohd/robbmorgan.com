@@ -295,8 +295,8 @@ export class Landing {
      plus None. Live = the date decides (Christmas lights in December, ...);
      a pick overrides it while the picker is open (reset on close). */
   readonly seasonOptions: readonly { label: string; value: SeasonTheme | 'none' }[] = [
-    ...availableThemes(),
     { label: 'None', value: 'none' },
+    ...availableThemes(),
   ];
   activeSeason = computed<SeasonTheme | 'none'>(() => seasonPick() ?? liveTheme());
   /** What each picker row would show with no pick (marked with a dot). */

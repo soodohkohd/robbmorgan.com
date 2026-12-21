@@ -615,18 +615,6 @@
           >×</button>
         </div>
         <div class="tp-grid">
-          <span class="tp-label" id="tp-weather">Weather</span>
-          <div class="tp-seg" role="group" aria-labelledby="tp-weather">
-            @for (opt of weatherOptions; track opt.value) {
-              <button
-                type="button"
-                class="time-picker-btn"
-                [class.is-active]="weather() === opt.value"
-                [class.is-live]="liveWeather() === opt.value"
-                (click)="setWeatherPick(opt.value)"
-              >{{ opt.label }}</button>
-            }
-          </div>
           <span class="tp-label" id="tp-time">Time</span>
           <div class="tp-seg" role="group" aria-labelledby="tp-time">
             @for (opt of timeOptions; track opt.value) {
@@ -636,6 +624,18 @@
                 [class.is-active]="activeTime() === opt.value"
                 [class.is-live]="timeOfDay() === opt.value"
                 (click)="setPickerSelection(opt.value)"
+              >{{ opt.label }}</button>
+            }
+          </div>
+          <span class="tp-label" id="tp-weather">Weather</span>
+          <div class="tp-seg" role="group" aria-labelledby="tp-weather">
+            @for (opt of weatherOptions; track opt.value) {
+              <button
+                type="button"
+                class="time-picker-btn"
+                [class.is-active]="weather() === opt.value"
+                [class.is-live]="liveWeather() === opt.value"
+                (click)="setWeatherPick(opt.value)"
               >{{ opt.label }}</button>
             }
           </div>
