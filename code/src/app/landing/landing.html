@@ -29,16 +29,16 @@
     [class.scene-swapping]="!sceneSettled()"
     [style.--p3b]="'url(/palm3b-' + shownTime() + '.webp)'"
     [style.--p3a]="'url(/palm3a-' + shownTime() + '.webp)'"
-    [class.windy]="weather() === 'wind' || weather() === 'storm'"
-    [class.stormy]="weather() === 'storm'"
-    [attr.data-time]="activeTime()"
+    [class.windy]="shownWeather() === 'wind' || shownWeather() === 'storm'"
+    [class.stormy]="shownWeather() === 'storm'"
+    [attr.data-time]="shownTime()"
     [class.clouds]="cloudsOn() || spritesOn()"
     [class.wave-loading]="!waveReady()"
     (mousemove)="onSceneMouseMove($event)"
     (click)="onSceneClick($event)"
   >
     <!-- Two stacked scene images. The active one is fully visible;
-         when activeTime() changes, the new src loads into the
+         when shownTime() changes, the new src loads into the
          other slot, then activeSlot flips and CSS crossfades. -->
     <img
       class="scene-image"
@@ -134,27 +134,27 @@
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
     @if (spritesOn()) {
-      <app-sky-sprites [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 3.6 : 1.2" [overcast]="weather() === 'rain'" />
+      <app-sky-sprites [time]="shownTime()" [hidden]="!sceneSettled()" [speed]="shownWeather() === 'wind' ? 3.6 : 1.2" [overcast]="shownWeather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
          the palm-breeze copies, birds, monitor etc. all paint over it. Only
          once the night scene has settled (not mid-crossfade). -->
-    @if (activeTime() === 'night' && sceneSettled() && weather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
+    @if (shownTime() === 'night' && sceneSettled() && shownWeather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
       <!-- (while the sprite sky runs it draws its own stars, UNDER its clouds, so a passing cloud hides them) -->
       @if (!spritesOn()) { <app-night-stars aria-hidden="true" /> }
       <!-- moonlight glittering on the ocean + a rare shooting star -->
       <app-night-sky aria-hidden="true" />
     }
     @if (cloudsOn()) {
-      <app-sky-clouds [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 3.6 : 1.2" />
+      <app-sky-clouds [time]="shownTime()" [hidden]="!sceneSettled()" [speed]="shownWeather() === 'wind' ? 3.6 : 1.2" />
     }
     <!-- The open ocean, flowing right -> left toward the shore: the scene's
          own water in a small WebGL layer (ocean-flow/). Above the clean
          plate, UNDER the trunks, palms, post patch, dove and weather. -->
     @if (!debug()) {
       <!-- (shownTime: its water changes at the moment the scene's crossfade starts, not when the time is picked) -->
-      <app-ocean-flow [time]="shownTime()" [storm]="weather() === 'storm' ? 1 : weather() === 'wind' ? 0.55 : 0" />
+      <app-ocean-flow [time]="shownTime()" [storm]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" />
     }
     <!-- The three tall TRUNKS, each a stack of segments that bends with the
          sway (landing.ts PALM_TRUNKS): nearly still at the ground, leaning
@@ -176,7 +176,7 @@
          contains the trunks and would hide it) and BELOW the palm-breeze layers
          so the swaying crowns paint over the top of each strand (trunks are
          static; only crowns sway). Crown bulbs live inside the sway layers. -->
-    @if (activeTime() === 'night' && sceneSettled()) {
+    @if (shownTime() === 'night' && sceneSettled()) {
       <app-palm-trunk-lights />
     }
     <!-- Each crown layer holds BRANCHES: wedges of the crown, cut from its
@@ -235,9 +235,9 @@
          (so it hides behind real fronds only and shows in sky gaps), its clip
          hides it behind the window frames and monitor, and a second blurred
          copy is seen faintly through the sheer curtain on the far left. -->
-    <app-sky-plane route="east" [time]="activeTime()" [storm]="weather() === 'storm'" />
+    <app-sky-plane route="east" [time]="shownTime()" [storm]="shownWeather() === 'storm'" />
     <!-- A second, further-off jet: right -> left, higher, smaller, fainter. -->
-    <app-sky-plane route="west" [time]="activeTime()" [storm]="weather() === 'storm'" />
+    <app-sky-plane route="west" [time]="shownTime()" [storm]="shownWeather() === 'storm'" />
     <!-- Fronds-only copies of the 4 tall crowns, painted back OVER the planes:
          same box + sway as the .palm-breeze-* layer below (classes shared, so
          the animations run in lock-step), masked to real fronds by
@@ -254,13 +254,13 @@
           <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
              [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
         }
-        @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights [groups]="palmLightGroups[c]" /> }
+        @if (shownTime() === 'night' && sceneSettled()) { <app-palm-lights [groups]="palmLightGroups[c]" /> }
       </div>
     }
     <!-- Static strips of the scene over the mullion and the top edge, ABOVE
          the swaying crowns AND their frond covers, so nothing that sways can
          ever slide over the window frame. -->
-    <div class="top-edge-patch" [class.is-evening]="activeTime() === 'evening'" [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
+    <div class="top-edge-patch" [class.is-evening]="shownTime() === 'evening'" [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
     <!-- ... and over the MONITOR's top-right corner, which sits inside palm
          1's crown box: the monitor is in front of the palms. -->
     <div class="monitor-patch" [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
@@ -279,14 +279,14 @@
     <div class="beach-wave" [class.live]="waveCanvas()"
          [style.background-image]="waveCanvas() ? null : 'url(' + waveSrc() + ')'" aria-hidden="true">
       <!-- (Dec 21: played on one clock for every time of day, so a scene swap never restarts the waves) -->
-      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [rough]="weather() === 'storm' ? 1 : weather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
+      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [rough]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
     </div>
 
     <!-- seasonal fireworks (New Year's Eve, July 4th): night only. Mounted
          AFTER the beach wave: that layer is an opaque copy of the surf band,
          and under it the fireworks' reflections on the bay were cut off
          along the shore. -->
-    @if (activeTime() === 'night' && sceneSettled()) {
+    @if (shownTime() === 'night' && sceneSettled()) {
       <app-fireworks aria-hidden="true" />
     }
 
@@ -418,7 +418,7 @@
     </div>
 
     <!-- Weather, part 1: fog / overcast out in the world, behind the gull. -->
-    <app-weather part="outside" [kind]="weather()" [time]="activeTime()" />
+    <app-weather part="outside" [kind]="shownWeather()" [time]="shownTime()" />
     <!-- Daytime storm: the storm layers above take nearly all the colour off
          the palm crowns. These are the frond covers once more, ABOVE the
          storm layers, blended as COLOUR only (styles.scss "palm green"): the
@@ -443,25 +443,25 @@
     <!-- Always mounted (not gated on sceneSettled): a dove already on the
          sill or in flight stays through a time-of-day swap; its lighting
          grade crossfades with the scene (seagull.scss). -->
-    <app-seagull [time]="activeTime()" [storm]="weather() === 'storm'" />
+    <app-seagull [time]="shownTime()" [storm]="shownWeather() === 'storm'" />
 
 <!-- Weather, part 2: rain on the glass, in front of the gull. -->
-    <app-weather part="glass" [kind]="weather()" [time]="activeTime()" />
+    <app-weather part="glass" [kind]="shownWeather()" [time]="shownTime()" />
 
     <!-- SEASONAL (tag: christmas-lights): lights around the monitor. After the
          weather layers: the lights are inside the room, in front of fog / rain. On/off/
          auto-window is controlled in app/seasonal.ts. -->
     <!-- Halloween: bats in the sky, a web in the right window's corner -->
-    <app-halloween [time]="activeTime()" />
+    <app-halloween [time]="shownTime()" />
     <!-- St. Patrick's shamrock clings on the window glass -->
-    <app-shamrock-clings [time]="activeTime()" />
+    <app-shamrock-clings [time]="shownTime()" />
     <!-- Night only: the two sticky notes (painted into the scene) read too
          bright and yellow against the dark desk, so a multiply layer cut to
          their shapes dims them. Always mounted; fades with the scene swap.
          Polygons trace the paper's exact pixel edges in the night image, with
          no blur: growing / feathering them darkened the bezel and desk around
          the notes and read as a dark border. -->
-    <svg class="night-notes" [class.is-on]="activeTime() === 'night'" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
+    <svg class="night-notes" [class.is-on]="shownTime() === 'night'" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="nn-g" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#c6c0c6" />
@@ -475,17 +475,17 @@
     </svg>
     <app-holiday-lights />
     <!-- July 4th bunting along the monitor top -->
-    <app-bunting [time]="activeTime()" />
+    <app-bunting [time]="shownTime()" />
     <!-- New Year's tinsel along the monitor top -->
-    <app-tinsel [time]="activeTime()" />
+    <app-tinsel [time]="shownTime()" />
     <!-- New Year's letter banner across the monitor -->
-    <app-ny-banner [time]="activeTime()" />
+    <app-ny-banner [time]="shownTime()" />
     <!-- New Year's balloons tied to the succulent -->
-    <app-ny-balloons [time]="activeTime()" />
+    <app-ny-balloons [time]="shownTime()" />
     <!-- July 4th flag in the succulent pot -->
-    <app-desk-flag [time]="activeTime()" />
+    <app-desk-flag [time]="shownTime()" />
     <!-- Thanksgiving: pumpkins on the desk (+ the leaf garland) -->
-    <app-thanksgiving [time]="activeTime()" />
+    <app-thanksgiving [time]="shownTime()" />
 
     <!-- Matching glow over the radio face/display strip — clipped
          to the captured parallelogram, pulses with the sound. -->
@@ -499,7 +499,7 @@
     <!-- Same billow in every scene, only FAINTER at night and in a storm
          (little light catches it then; at full strength it glowed white
          against the dark window). -->
-    <div class="coffee-steam" [class.is-night]="activeTime() === 'night'" [class.is-storm]="weather() === 'storm'" aria-hidden="true">
+    <div class="coffee-steam" [class.is-night]="shownTime() === 'night'" [class.is-storm]="shownWeather() === 'storm'" aria-hidden="true">
       <span class="puff puff-1"></span>
       <span class="puff puff-2"></span>
       <span class="puff puff-3"></span>
@@ -515,9 +515,9 @@
          shadow can paint on top of the photo within the same shape. -->
     <div
       class="frame-photo"
-      [class.is-night]="activeTime() === 'night'"
-      [class.is-evening]="activeTime() === 'evening'"
-      [class.is-afternoon]="activeTime() === 'afternoon'"
+      [class.is-night]="shownTime() === 'night'"
+      [class.is-evening]="shownTime() === 'evening'"
+      [class.is-afternoon]="shownTime() === 'afternoon'"
       aria-hidden="true"
     >
       <img
@@ -833,7 +833,7 @@
     >
       <img [src]="sceneSrc()" alt="" decoding="async" />
       <span class="mobile-scene-chip" aria-hidden="true">
-        <span class="mobile-scene-chip-time">{{ activeTime() }}</span>
+        <span class="mobile-scene-chip-time">{{ shownTime() }}</span>
         <span class="mobile-scene-chip-arrow">↻</span>
       </span>
     </button>

@@ -262,8 +262,9 @@ export class SkySprites {
 
   private fetch(time: string): void {
     const id = ++this.load;
-    this.ready.set(false);
-    if (!SKIES[time]) return;
+    // (not hidden while the new time's pictures arrive: the landing has them loaded before it changes the time, so this
+    //  takes a moment, and the old sky stays up for it, under the scene's crossfade, instead of blinking off and fading back)
+    if (!SKIES[time]) { this.ready.set(false); return; }
     const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
     const sk = SKIES[time], set = sk.sprite ?? 'cloud', n = SETS[set].length;
     Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]).then(([b, ...s]) => {

@@ -242,6 +242,23 @@ function palmLightGroups(key: string): PalmLightGroup[] {
 }
 const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries(['1', '2', '3a', '3b'].map(k => [k, palmLightGroups(k)]));
 
+/** Every picture the desk needs to show `time` (besides the scene image itself). */
+function sceneAssets(time: string): string[] {
+  const skyMask = time === 'night' ? 'evening' : time === 'afternoon' ? 'afternoon-low' : time;
+  return [`/palm-plate-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
+    `/ocean/water-${time}.webp`, `/ocean/mask-${time}.png`, `/ocean/calm-${time}.webp`, '/ocean/front.png',
+    `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, `/glass/mask-${time}.png`,
+    ...({ morning: ['cloud-m-0'], afternoon: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 'cloud-a-' + n), evening: [0, 1, 2, 3, 4, 5, 6].map(n => 'cloud-v-' + n),
+      night: [0, 1, 2, 3].flatMap(n => ['cloud-d-' + n, 'cloud-n-' + n]) }[time] ?? []).map(n => `/sky/${n}.png`),
+    ...(time === 'night' ? ['/night/moon-path.png', '/night/sky-mask.png'] : [])];
+}
+/** ... and what `weather` adds at that time. */
+function weatherAssets(time: string, weather: string): string[] {
+  if (weather === 'rain' || weather === 'storm') return [`/glass/wet-${time}.png`, `/glass/mask-${time}.png`, ...(weather === 'storm' ? ['/glass/storm-clouds-1.webp', '/glass/storm-clouds-2.webp'] : [])];
+  if (weather === 'fog') return [`/glass/fog-${time}.png`, `/glass/curtain-fog-${time}.webp`];
+  return [];
+}
+
 @Component({
   selector: 'app-landing',
   imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, DeskTerminal, Seagull, WeatherFx],
@@ -282,6 +299,9 @@ export class Landing {
   private sdWeather = inject(SanDiegoWeather);
   weatherPick = weatherPickState;
   weather = computed<Weather>(() => this.weatherPick() ?? this.sdWeather.current());
+  /** The weather that is DRAWN. It follows `weather` (the pick / the live weather) only once every picture the new
+   *  weather needs for the current time is loaded and decoded: nothing is seen arriving piece by piece. */
+  shownWeather = signal<Weather>(this.weatherPick() ?? this.sdWeather.current());
   readonly weatherOptions: readonly { label: string; value: Weather }[] = [
     { label: 'Clear', value: 'clear' },
     { label: 'Rain',  value: 'rain' },
@@ -444,37 +464,43 @@ export class Landing {
     // Edge case: if the inactive slot already holds the target src
     // (browser cache + back-and-forth swaps), no (load) event fires,
     // so the swap has to happen here directly.
+    // the weather that is drawn follows the picked / live weather once its pictures are ready
+    effect(() => {
+      const w = this.weather();
+      untracked(() => { void this.preload(weatherAssets(this.shownTime(), w)).then(() => { if (this.weather() === w) this.shownWeather.set(w); }); });
+    });
     effect(() => {
       const newSrc = this.sceneSrc();
       untracked(() => {
-        // (the new time's other palm pictures are fetched now, so they are loaded when the crossfade starts)
-        if (typeof Image !== 'undefined') {
-          const tm = this.activeTime();
-          for (const u of [`/palm-plate-${tm}.webp`, `/palm3a-${tm}.webp`, `/palm3b-${tm}.webp`, `/sky-plane/fronds-${tm}.png`,
-            `/ocean/water-${tm}.webp`, `/ocean/mask-${tm}.png`, `/ocean/calm-${tm}.webp`]) new Image().src = u;
-        }
         const active = this.activeSlot();
         const activeSrc = active === 'a' ? this.slotASrc() : this.slotBSrc();
         if (newSrc === activeSrc) return;
 
-        // A real swap is starting. Hide the scene-copy layers (palms, wave)
-        // NOW — before the crossfade — so they never sit over a half-blended
-        // desk and show a seam. scheduleSettle() reveals them after it ends.
-        this.sceneSettled.set(false);
-        if (this.settleTimer) clearTimeout(this.settleTimer);
+        // NOTHING CHANGES ON SCREEN until the new time of day is ready in full (Robb, Dec 21: the visitor must not see
+        // how it is made). Every picture the new time needs, for the weather that is up, is fetched and decoded first
+        // (a few hundred ms from cache, longer the first time); the old scene stays as it is meanwhile. Only then
+        // does the one crossfade start, with every layer already in hand.
+        const tm = this.activeTime();
+        void this.preload([newSrc, ...sceneAssets(tm), ...weatherAssets(tm, this.weather())]).then(() => {
+          if (this.sceneSrc() !== newSrc) return;                    // a later pick won
+          const active = this.activeSlot(), activeSrc = active === 'a' ? this.slotASrc() : this.slotBSrc();
+          if (newSrc === activeSrc) return;
+          this.sceneSettled.set(false);
+          if (this.settleTimer) clearTimeout(this.settleTimer);
 
-        const inactive: 'a' | 'b' = active === 'a' ? 'b' : 'a';
-        const inactiveSrc = inactive === 'a' ? this.slotASrc() : this.slotBSrc();
+          const inactive: 'a' | 'b' = active === 'a' ? 'b' : 'a';
+          const inactiveSrc = inactive === 'a' ? this.slotASrc() : this.slotBSrc();
 
-        if (inactiveSrc === newSrc) {
-          // Inactive slot already shows the target — just swap.
-          this.activeSlot.set(inactive);
-          this.scheduleSettle();
-        } else if (inactive === 'a') {
-          this.slotASrc.set(newSrc);
-        } else {
-          this.slotBSrc.set(newSrc);
-        }
+          if (inactiveSrc === newSrc) {
+            // Inactive slot already shows the target — just swap.
+            this.activeSlot.set(inactive);
+            this.scheduleSettle();
+          } else if (inactive === 'a') {
+            this.slotASrc.set(newSrc);
+          } else {
+            this.slotBSrc.set(newSrc);
+          }
+        });
       });
     });
 
@@ -789,6 +815,22 @@ export class Landing {
    *  sceneReady is gated on the loaded src matching sceneSrc so the
    *  blank-image seed in the inactive slot doesn't instantly flip
    *  ready=true on mount and defeat the loading veil. */
+  /** Fetch and decode every one of `urls` (each once per session); resolves when all are ready, or after 6 s at the
+   *  latest (a picture that fails to load must not hold the scene up for ever). */
+  private preload(urls: string[]): Promise<void> {
+    if (typeof Image === 'undefined') return Promise.resolve();
+    const all = Promise.all(urls.map(u => {
+      let p = this.loaded.get(u);
+      if (!p) {
+        p = new Promise<void>(ok => { const im = new Image(); im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).then(() => ok(), () => ok()); }; im.onerror = () => ok(); im.src = u; });
+        this.loaded.set(u, p);
+      }
+      return p;
+    })).then(() => undefined);
+    return Promise.race([all, new Promise<void>(ok => setTimeout(ok, 6000))]);
+  }
+  private readonly loaded = new Map<string, Promise<void>>();
+
   onSlotLoad(slot: 'a' | 'b'): void {
     const slotSrc = slot === 'a' ? this.slotASrc() : this.slotBSrc();
     if (slotSrc !== this.sceneSrc()) return;
@@ -1139,13 +1181,13 @@ The monitor should show a typing session now. Hot reload picks it up.
   // photo-derived clouds of the other times were all rejected (cuts, repeats); each time of day is done one at a
   // time, with Robb's sign-off. Dev only: `?sky` also turns on the old mid-day attempt.
   /** The sprite sky (sky-sprites/): morning (signed off) and mid-day so far; one time of day at a time, each with Robb's sign-off. */
-  spritesOn = computed(() => !this.debug() && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon' || this.activeTime() === 'evening' || this.activeTime() === 'night') && (this.weather() === 'clear' || this.weather() === 'rain' || this.weather() === 'wind'));
+  spritesOn = computed(() => !this.debug() && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon' || this.shownTime() === 'evening' || this.shownTime() === 'night') && (this.shownWeather() === 'clear' || this.shownWeather() === 'rain' || this.shownWeather() === 'wind'));
   private readonly devSky = (() => { if (isDevMode() && typeof location !== 'undefined') { const v = +(new URLSearchParams(location.search).get('clouds') ?? 0); if (v) { devDrift('morning', v); devDrift('afternoon', v); devDrift('evening', v); devDrift('night', v); } } })();
   // (all OFF again: Robb rejected the shader-painted clouds too, "look like SHIT". Real cloud images are needed. `?sky` in dev shows the attempts.)
-  cloudsOn = computed(() => !this.debug() && isDevMode() && /[?&]sky(&|=|$)/.test(location.search) && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon') && (this.weather() === 'clear' || this.weather() === 'rain' || this.weather() === 'wind'));
+  cloudsOn = computed(() => !this.debug() && isDevMode() && /[?&]sky(&|=|$)/.test(location.search) && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon') && (this.shownWeather() === 'clear' || this.shownWeather() === 'rain' || this.shownWeather() === 'wind'));
   /** Daytime storm: a colour-only copy of the frond covers goes ABOVE the
    *  storm layers, which otherwise leave the palms grey (landing.html). */
-  greenPalms = computed(() => this.weather() === 'storm' && (this.activeTime() === 'morning' || this.activeTime() === 'afternoon') && this.sceneSettled());
+  greenPalms = computed(() => this.shownWeather() === 'storm' && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon') && this.sceneSettled());
   private readonly injector = inject(Injector);
   /** The green copies are created long after the crowns, so their CSS
    *  animations would start from zero, out of step with the fronds under

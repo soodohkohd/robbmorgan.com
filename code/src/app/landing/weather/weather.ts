@@ -1,4 +1,4 @@
-import { isDevMode,
+import { isDevMode, untracked,
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect,
   inject, input, signal, viewChild,
 } from '@angular/core';
@@ -140,7 +140,7 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
 @Component({
   selector: 'app-weather',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[attr.data-wx]': 'kind()', '[attr.data-time]': 'time()', '[attr.data-part]': 'part()' },
+  host: { '[class.storm-leaving]': 'stormMounted() && kind() !== "storm"', '[attr.data-wx]': 'kind()', '[attr.data-time]': 'time()', '[attr.data-part]': 'part()' },
   template: `
     <!-- fog seen THROUGH the sheer curtain (fabric untouched): baked per scene -->
     <div class="curtain-fog" aria-hidden="true"></div>
@@ -164,7 +164,7 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
          (a soft glow + a dodge that lifts the clouds far more than the dark
          palms, so they stay silhouettes) and, some of the time, a distant
          bolt over the bay. -->
-    @if (part() === 'outside' && kind() === 'storm') {
+    @if (part() === 'outside' && stormMounted()) {
       <!-- the storm sky, whatever the hour: the SKY drained to grey (.desat;
            the land and sea keep their colour) and the view dimmed (.stormsky: a multiply layer, so the bright
            sky darkens far more than the dark palms in front of it), with two
@@ -513,6 +513,14 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
     }
     @keyframes cloud-drift { from { transform: translateX(-50%); } to { transform: translateX(0); } }
     @keyframes storm-in { from { opacity: 0; } }
+    @keyframes storm-out { to { opacity: 0; } }
+    /* ONE fade for the whole storm, in and out (Robb, Dec 21: nothing may be seen arriving piece by piece). Some layers
+       had no fade-in and stood there at once (the colour drain first, then the sky a second later); and when the storm
+       ended all of them were simply removed. Now every layer comes in on the same 1.2 s, and the storm's layers stay
+       mounted 1.25 s after it ends to go out on the same curve (stormMounted). */
+    .desat-all, .hue, .skylift, .moonless { animation: storm-in 1.2s ease both; }
+    :host(.storm-leaving) :is(.desat, .stormsky, .shore-mist, .desat-all, .hue, .skylift, .moonless, .darksky, .room) { animation: storm-out 1.2s ease both; }
+    :host(.storm-leaving) :is(.flash, .bolt) { display: none; }
     @media (prefers-reduced-motion: reduce) { .cl { animation: none; } }
     /* NO cloud or sky movement in a storm, in any scene (Robb, Dec 21): the decks stand still, as a fixed overcast */
     .cl { animation: none !important; transform: translateX(-27%); }
@@ -579,9 +587,12 @@ export class WeatherFx {
   private roomlit = viewChild<ElementRef<HTMLElement>>('roomlit');
   /** True while a strike is lighting the scene (mounts the reveal layers). */
   readonly flashing = signal(false);
+  /** The storm's layers are in the page: while it storms, and 1.25 s longer, so they can fade out together. */
+  readonly stormMounted = signal(false);
   private flashOff = 0;
   private boltEl = viewChild<ElementRef<SVGElement>>('bolt');
   private strikeTimer?: ReturnType<typeof setTimeout>;
+  private unmountTimer = 0;
   private raf = 0;
   private last = 0;
   private drops: Drop[] = [];
@@ -592,6 +603,12 @@ export class WeatherFx {
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     armThunder();
+    effect(() => {
+      const on = this.kind() === 'storm';
+      clearTimeout(this.unmountTimer);
+      if (on) this.stormMounted.set(true);
+      else if (untracked(() => this.stormMounted())) this.unmountTimer = window.setTimeout(() => this.stormMounted.set(false), 1250);
+    });
     // rain on the window, in rain and storm (one of the two weather layers owns it)
     effect(() => { if (this.part() === 'glass') setRain(this.kind() === 'storm' ? 2 : this.kind() === 'rain' ? 1 : 0); });
     // ... and a faint wind, in wind and storm
