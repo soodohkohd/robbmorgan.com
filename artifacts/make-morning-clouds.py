@@ -99,6 +99,25 @@ def main():
     #  ones, each travelling and re-shaping on its own: see the tuft deck in sky-sprites.ts)
     for i, (wd, ht) in enumerate(((200, 110), (250, 130), (300, 140), (350, 160))):
         im = tuft(90 + 11 * i, wd, ht); im.save(os.path.join(SKY, f'cloud-w-{12 + i}.png'), optimize=True); sizes.append(list(im.size))
+    # EVENING (Robb, Dec 21: the morning's shapes in the evening's colouring: ORANGE AND DARKER, turning YELLOWER toward
+    # the right, where the sun is). Two sets of the same sixteen shapes, cross-faded by where a cloud is (sky-sprites
+    # `toward`): cloud-we (left: deep orange where the low sun catches it, dusky brown-violet where it does not) and
+    # cloud-wy (right: bright yellow-gold, its shade a warm amber). The sun is low, so a cloud is lit from BELOW:
+    # its underside glows and its top is the dark part. No white, no blue.
+    for tag, dark, lit in (('we', (112.0, 72, 74), (244.0, 138, 58)), ('wy', (196.0, 132, 70), (255.0, 214, 104))):
+        for n in range(16):
+            a = np.asarray(Image.open(os.path.join(SKY, f'cloud-w-{n}.png')).convert('RGBA')).astype(float)
+            hh = a.shape[0]
+            if 8 <= n <= 11:      # puffs: by their own shading (bright = lit)
+                t = np.clip(((a[..., :3] @ np.array([0.3, 0.59, 0.11])) - 232) / 23, 0, 1)
+                t = 0.35 + 0.65 * t
+            else:                 # wisps and tufts: dark along the top, glowing underneath, and the densest parts brightest
+                yy = np.arange(hh)[:, None] / max(hh - 1, 1)
+                t = np.clip(0.25 + 0.75 * yy, 0, 1) * (0.55 + 0.45 * np.clip(a[..., 3] / 150, 0, 1))
+            t = t[..., None]
+            a[..., :3] = np.array(dark) * (1 - t) + np.array(lit) * t
+            if not 8 <= n <= 11: a[..., 3] = np.clip(a[..., 3] * 1.7, 0, 255)      # a little more body: dark cloud on a bright sky reads thinner than white on blue
+            Image.fromarray(a.clip(0, 255).astype(np.uint8), 'RGBA').save(os.path.join(SKY, f'cloud-{tag}-{n}.png'), optimize=True)
     print(sizes)
     if '--preview' in sys.argv:
         g = np.linspace(0, 1, 420)[:, None, None]
