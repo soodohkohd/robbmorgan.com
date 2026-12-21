@@ -97,6 +97,7 @@ export function thunder(bolt: boolean, x: number, near = false): void {
 //  glass: no hiss, no bright ticks, a soft dull patter. 1.7 unmuffled was too loud and sounded like rain in the room.)
 const RAIN_LEVEL = 0.8;
 let rainWant = 0, rainOn = 0, rainBus: AudioNode | undefined, hiss: GainNode | undefined, white: AudioBuffer | undefined;
+let pane: GainNode | undefined, pane2: GainNode | undefined;
 
 /** 0 = none, 1 = rain, 2 = storm. */
 export function setRain(level: number): void {
@@ -123,9 +124,26 @@ function applyRain(): void {
     src.connect(hp).connect(lp).connect(hiss).connect(rainBus); src.start();
   }
   rainOn = rainWant;
-  hiss.gain.cancelScheduledValues(now); hiss.gain.setTargetAtTime(RAIN_LEVEL * [0, 0.05, 0.085][rainOn], now, 0.5);
-  // (the taps of drops on the pane were removed at Robb's word, Dec 21: 'it sounds like shit'. Only the soft, muffled
-  //  wash of the rain outside is left.)
+  hiss.gain.cancelScheduledValues(now); hiss.gain.setTargetAtTime(RAIN_LEVEL * [0, 0.03, 0.085][rainOn], now, 0.5);   // (rain mode softened again, Robb; the storm's left as it is)
+  // RAIN HITTING THE WINDOW (Robb, second try; the first, a few bright ticks a second, each a ringing band of noise,
+  // 'sounded like shit' and was removed). Rain on glass is not separate ticks: it is a DENSE patter, ~90 soft
+  // impacts a second, most of them barely there and a few heavier, so close together that they fuse into a texture.
+  // So six seconds of it are rendered once into a stereo buffer (paneBuffer) and looped: each drop a few
+  // milliseconds of dull noise dying away at once (no ring), the heavier ones with a short low 'thup' of the pane
+  // under them. A storm plays a second copy on top, a little faster and out of step: twice as dense.
+  if (!pane) {
+    const mk = (rate: number, at: number) => {
+      const srcP = c.createBufferSource(); srcP.buffer = paneBuffer(c); srcP.loop = true; srcP.playbackRate.value = rate;
+      const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1900;
+      const gP = c.createGain(); gP.gain.value = 0;
+      srcP.connect(soft).connect(gP).connect(c.destination); srcP.start(0, at);
+      return gP;
+    };
+    pane = mk(1, 0); pane2 = mk(1.12, 2.7);
+  }
+  pane.gain.cancelScheduledValues(now); // (Robb: the amount first set for rain, 0.12, is the STORM's; rain itself has well under half of it. No second layer.)
+  pane.gain.setTargetAtTime(RAIN_LEVEL * [0, 0.03, 0.12][rainOn], now, 0.6);
+  pane2!.gain.cancelScheduledValues(now); pane2!.gain.setTargetAtTime(0, now, 0.6);
 }
 
 /* ---------- wind (wind and storm; Robb, Dec 21) ----------
@@ -166,4 +184,29 @@ function applyWind(): void {
   };
   gust();
   if (windOn) gusts = window.setInterval(gust, 1700);
+}
+
+/** Six seconds of rain on a window pane, stereo, seamless when looped (drops near the end wrap round to the start). */
+function paneBuffer(c: AudioContext): AudioBuffer {
+  const sr = c.sampleRate, n = sr * 6, buf = c.createBuffer(2, n, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    // (SUBTLE, Robb: the first render, ~90 drops a second with a few heavy ones that had a low 'thup' under them,
+    //  sounded like popcorn. Now ~260 a second, all of them light and nearly alike, very short and dull, no 'thup':
+    //  no single drop is heard, only a soft, even patter.)
+    for (let k = 0; k < 1560; k++) {
+      const at = Math.floor(Math.random() * n);
+      const amp = 0.55 + 0.45 * Math.random();
+      const tau = (0.0016 + 0.0042 * Math.random()) * sr, len = Math.floor(tau * 6);
+      const a = Math.exp(-2 * Math.PI * (500 + 1200 * Math.random()) / sr);   // how dull this drop is
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        y = (1 - a) * (Math.random() * 2 - 1) + a * y;
+        d[(at + i) % n] += amp * y * Math.min(1, i / (0.0006 * sr)) * Math.exp(-i / tau);
+      }
+    }
+    let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+    for (let i = 0; i < n; i++) d[i] /= peak || 1;
+  }
+  return buf;
 }
