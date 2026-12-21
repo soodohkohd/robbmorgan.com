@@ -46,6 +46,11 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       </filter>
     </svg>
     <div class="moon-path" aria-hidden="true"></div>
+    <!-- a cloud over the moon: its light on the water goes too. The same
+         shape as the path, in the colour of the dark water, as strong as the
+         moon is covered (--moon-cover, 0..1, set by sky-sprites.ts). Over both
+         the painted path and its glittering copy. -->
+    <div class="moon-shade" aria-hidden="true"></div>
     <div class="meteors" aria-hidden="true">
       @for (m of meteors(); track m.id) {
         <span class="meteor"
@@ -73,6 +78,24 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       filter: url(#moon-shimmer);
       mix-blend-mode: lighten;
       animation: moon-breathe 5.5s ease-in-out infinite alternate;
+    }
+    .moon-shade {
+      position: absolute;
+      left: calc(1440 * 0.05988cqw);
+      top: calc(188 * 0.05988cqw);
+      width: calc(230 * 0.05988cqw);
+      height: calc(232 * 0.05988cqw);
+      background: rgb(9, 18, 31);
+      /* (eased in below the horizon: at full strength right at the top it left a dark dash on the horizon line) */
+      -webkit-mask-image: url(/night/moon-path.png), linear-gradient(to bottom, transparent 4%, #000 16%);
+      mask-image: url(/night/moon-path.png), linear-gradient(to bottom, transparent 4%, #000 16%);
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      -webkit-mask-composite: source-in; mask-composite: intersect;
+      filter: blur(1.6px);
+      transform: scale(1.03);
+      opacity: calc(var(--moon-cover, 0) * 0.86);
+      transition: opacity 1.6s ease;
     }
     @keyframes moon-breathe {
       from { opacity: 0.75; }

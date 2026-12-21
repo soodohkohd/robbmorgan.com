@@ -2493,3 +2493,39 @@ app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-st
   -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
 }
 app-landing .scene.clouds .palm-still .branch { -webkit-mask: linear-gradient(to right, #000 18%, transparent 24%); mask: linear-gradient(to right, #000 18%, transparent 24%); }
+
+/* LANDING — palm 3b beside the window post (wind / storm; Robb, Dec 21:
+   "cut & paste style branches"). In a gust the branches nearest the post
+   swing right, further than the 14 px of crown that lies under the post,
+   and every straight edge that travelled with them showed in the fronds:
+   the strip under the post (solid, sky and all: a pale wedge), the fronds
+   mask's own cut at the post, the fade that hid it. Now palm3b-<time>.webp
+   carries ONE continuous fronds matte as its alpha (make-palm-plates.py:
+   the matte stretched under the post exactly as the fronds are), so the
+   moving layers need no fronds mask and have no cut to carry: just their
+   wedge and a short fade-in at the box's own left edge. When the fronds
+   swing clear of the post the gap is sky, as it would be, with the fronds'
+   own soft outline. (A still copy of the fronds left in that gap was tried:
+   a phantom leaf that stayed behind. .palm-still stays under the post.) */
+app-landing .scene div.palm-breeze-3b:not(.palm-still) .branch,
+app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch,
+app-landing .scene .palm-frond-cover.palm-breeze-3b .branch {
+  -webkit-mask-image: var(--wedge), linear-gradient(to right, transparent, #000 14%);
+  mask-image: var(--wedge), linear-gradient(to right, transparent, #000 14%);
+  -webkit-mask-size: 100% 100%, 100% 100%; mask-size: 100% 100%, 100% 100%;
+  -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+app-landing .scene .palm-still .branch,
+app-landing .scene.clouds .palm-still .branch {
+  /* (under the post only, x < 1432: carried on past it to fill the gap, it stayed behind when the fronds swung away: a phantom leaf, Robb) */
+  -webkit-mask: linear-gradient(to right, #000 22%, transparent 29%); mask: linear-gradient(to right, #000 22%, transparent 29%);
+}
+/* ... and 3b's few branches hold together in wind / storm. Each branch is a
+   wedge of the crown; blown over by different amounts, two neighbours part
+   along the straight line between them, and the one that leans least was
+   left by the post on its own: a leaf cut on a ruler (the last "phantom
+   leaf"). This small half-crown is hidden to the hub by the post, so its
+   branches barely lean or flutter apart; it still rides the trunk's sway. */
+app-landing .scene.windy .palm-breeze-3b, app-landing .scene.stormy .palm-breeze-3b { --blow: 0.8deg; --flut: 0.7deg; --bamp: 0.9; }

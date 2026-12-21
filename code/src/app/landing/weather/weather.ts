@@ -135,6 +135,8 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
   return { x: (xa + xb) / 2, y: (ya + yb) / 2, paths };
 }
 
+import { armThunder, setRain, setWind, thunder } from './thunder';
+
 @Component({
   selector: 'app-weather',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -142,6 +144,10 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
   template: `
     <!-- fog seen THROUGH the sheer curtain (fabric untouched): baked per scene -->
     <div class="curtain-fog" aria-hidden="true"></div>
+    <!-- rain at night: the moon is behind thick cloud (sky-sprites dims it to
+         a glow), so its glittering path on the water goes: the storm's
+         darken clamp, on the water only. Under the wet glass. -->
+    @if (part() === 'outside' && kind() === 'rain') { <div class="moonless sea" aria-hidden="true"></div> }
     <div class="wx" aria-hidden="true">
       <div class="wet"></div>
       <div class="fog">
@@ -153,12 +159,6 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
       </div>
       <canvas #c></canvas>
     </div>
-    <!-- rain / storm: the glass fogs up. Condensation round the edges and
-         into the corners of each pane (thickest along the bottom), clear in
-         the middle: one soft frosted layer per pane, on the open glass only. -->
-    @if (part() === 'glass' && (kind() === 'rain' || kind() === 'storm')) {
-      <div class="mist" aria-hidden="true"><i class="p1"></i><i class="p2"></i><i class="p3"></i></div>
-    }
     <!-- storm: lightning. Out in the world (behind the gull and the drops),
          seen through the glass and, dimmer, the curtain. Two light layers
          (a soft glow + a dodge that lifts the clouds far more than the dark
@@ -170,6 +170,10 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
            sky darkens far more than the dark palms in front of it), with two
            decks of dark cloud drifting left -> right across the sky -->
       <div class="moonless" aria-hidden="true"></div>
+      <!-- evening: a BASIC DARK storm sky (Robb, Dec 21). The sunset is still in the picture under the storm (a bright
+           band along the horizon, a glow up the sky); a darken layer clamps the sky to an even dark grey, a touch
+           lighter low down, and lets everything darker (palms, frames, land) through. Evening only. -->
+      <div class="darksky" aria-hidden="true"></div>
       <div class="desat" aria-hidden="true"></div>
       <div class="skylift" aria-hidden="true"></div>
       <!-- the far shore lost in rain: mist over the ridge, the town and the
@@ -253,6 +257,14 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
     :host([data-time='evening']) .wet { --tint: 88, 78, 84; }
     :host([data-time='night']) .wet { --tint: 12, 16, 26; }
     :host([data-wx='rain']) .wet, :host([data-wx='rain']) canvas { opacity: 1; }
+    /* RAIN (Robb): the clear scene with its clouds taken out (sky-sprites,
+       overcast) under one greyish hue over everything outside, the same
+       strength top to bottom: greyish white in the morning, greyish blue at
+       mid-day, greyish orange in the evening, blackish at night. */
+    :host([data-wx='rain']) .wet { --tint: 132, 150, 172; background: rgba(var(--tint), 0.5); }
+    :host([data-wx='rain'][data-time='morning']) .wet { --tint: 204, 207, 210; }
+    :host([data-wx='rain'][data-time='evening']) .wet { --tint: 156, 122, 96; }
+    :host([data-wx='rain'][data-time='night']) .wet { --tint: 6, 8, 13; background: rgba(var(--tint), 0.64); }   /* (Robb: a little darker) */
     :host([data-wx='storm']) .wet, :host([data-wx='storm']) canvas { opacity: 1; }
     :host([data-wx='storm']) .wet {
       -webkit-backdrop-filter: blur(2.2px) saturate(0.25) brightness(0.62) contrast(0.85);
@@ -275,10 +287,12 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
     :host([data-wx='fog']) .fog { opacity: 1; }
     .haze {
       position: absolute; inset: 0;
+      /* (Robb, Dec 21: thickest in the sky and thinning steadily ALL the way down to the ground, in every scene. Before,
+         it fell from 86% to 14% between the skyline and a little below it, and read as fog that stopped half-way down.) */
       background: linear-gradient(to bottom,
-        rgba(var(--f), 0.9) 0%, rgba(var(--f), 0.9) 14%, rgba(var(--f), 0.86) 19.5%,
-        rgba(var(--f), 0.62) 23%, rgba(var(--f), 0.32) 28%, rgba(var(--f), 0.14) 36%,
-        rgba(var(--f), 0.06) 50%);   /* the whole sky socked in (no clouds), mountains faint, the view below clearing */
+        rgba(var(--f), 0.92) 0%, rgba(var(--f), 0.9) 12%, rgba(var(--f), 0.84) 19%, rgba(var(--f), 0.74) 25%,
+        rgba(var(--f), 0.62) 31%, rgba(var(--f), 0.5) 37%, rgba(var(--f), 0.39) 43%, rgba(var(--f), 0.3) 49%,
+        rgba(var(--f), 0.22) 56%, rgba(var(--f), 0.16) 100%);
     }
     .band {
       position: absolute;
@@ -342,6 +356,28 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
       -webkit-mask-composite: source-in; mask-composite: intersect;
     }
     :host([data-time='night']) .moonless { display: block; }
+    .darksky {
+      position: absolute; inset: 0; display: none; mix-blend-mode: darken;
+      /* (carried on below the horizon and faded out down the water: the sunset's glow on the far sea was left as a lighter band along the horizon. Robb's red box) */
+      background: linear-gradient(to bottom, rgb(104, 106, 112) 0, rgb(116, 118, 124) 14%, rgb(122, 124, 130) 20.5%, rgb(112, 114, 120) 24%);
+      -webkit-mask-image: var(--lglass), linear-gradient(to bottom, #000 23%, transparent 31%);
+      mask-image: var(--lglass), linear-gradient(to bottom, #000 23%, transparent 31%);
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      -webkit-mask-composite: source-in; mask-composite: intersect;
+      animation: storm-in 1.2s ease both;
+    }
+    :host([data-time='evening']) .darksky { display: block; }
+    :host([data-time='evening']) .desat { opacity: 1; }
+    .moonless.sea {
+      /* (and the last rows of sky above the horizon, which the cloudless sky layer does not reach: the photo's moonlit
+         sky showed there as a lighter strip. Clamped to the veiled sky's own dark, then the water's as in a storm) */
+      background: linear-gradient(to bottom, rgb(21, 31, 48) 0, rgb(21, 31, 48) 20.2%, rgb(15, 23, 36) 20.9%,
+        rgb(18, 28, 43) 24%, rgb(18, 28, 43) 52%, rgba(18, 28, 43, 0) 56%);
+      -webkit-mask-image: var(--lglass), linear-gradient(to right, transparent 66%, #000 82%), linear-gradient(to bottom, transparent 16%, #000 18.4%);
+      mask-image: var(--lglass), linear-gradient(to right, transparent 66%, #000 82%), linear-gradient(to bottom, transparent 16%, #000 18.4%);
+      -webkit-mask-composite: source-in, source-in; mask-composite: intersect, intersect;
+    }
 
     /* a fog-like shoreline (Robb): in a storm the distant shore is not
        crisp. A haze the colour of the low sky lies over the left window's
@@ -385,24 +421,26 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
       -webkit-mask-composite: source-in; mask-composite: intersect;
     }
-    :host([data-time='morning']) .skylift { display: block; }
+    /* (Dec 21, Robb: morning and mid-day storms get the same BASIC sky as the evening's, only less dark, the morning
+       least of all: no lifted, streaky cloud. The sky-lift is off and the decks show only faintly.) */
+    :host([data-time='morning']) .skylift { display: none; }
     :host([data-time='morning']) .stormsky { --dim: 232, 234, 238; }
-    :host([data-time='morning']) .c1 { opacity: 0.62; }
-    :host([data-time='morning']) .c2 { opacity: 0.5; }
+    :host([data-time='morning']) .c1 { opacity: 0.22; }
+    :host([data-time='morning']) .c2 { opacity: 0.18; }
     /* mid-day: blue-ish WHITE clouds (a darker bluish-grey was too heavy),
        and less blue in the ocean: the dimming stays near neutral so it adds
        no blue to the sea, the blue comes only from the sky's own lift, and
        more of the view's saturation comes off (.desat-all below) */
-    :host([data-time='afternoon']) .skylift { display: block; background: rgb(134, 144, 166); }
+    :host([data-time='afternoon']) .skylift { display: none; }
     :host([data-time='afternoon']) .stormsky { --dim: 226, 230, 236; }
-    :host([data-time='afternoon']) .c1 { opacity: 0.62; }
-    :host([data-time='afternoon']) .c2 { opacity: 0.5; }
+    :host([data-time='afternoon']) .c1 { opacity: 0.3; }
+    :host([data-time='afternoon']) .c2 { opacity: 0.25; }
     :host([data-time='afternoon']) .desat { opacity: 0.6; }
 
     /* evening: darker clouds, and with more contrast between the heavy
        parts and the gaps: against the dim sunset sky the soft deck was so
        even that its drift could not be seen */
-    :host([data-time='evening']) .cl { filter: brightness(0.86) contrast(1.3); }
+    :host([data-time='evening']) .cl { opacity: 0.4; }   /* (a BASIC dark sky: the decks only faintly; with the contrast raised they showed as pale streaks) */
 
     /* under a storm the colours outside are muted, not gone (Robb: keep the
        colour, but the mid-day ocean was "too blue" and the evening had "too
@@ -473,30 +511,9 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
     @keyframes cloud-drift { from { transform: translateX(-50%); } to { transform: translateX(0); } }
     @keyframes storm-in { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .cl { animation: none; } }
-
-    /* --- rain / storm: condensation on the panes --- */
-    .mist { position: absolute; inset: 0; animation: storm-in 4s ease both; }
-    .mist i {
-      position: absolute; top: 0;
-      -webkit-backdrop-filter: blur(3.2px) brightness(1.06); backdrop-filter: blur(3.2px) brightness(1.06);
-      background: rgba(214, 224, 236, 0.26);
-      /* the open glass (never the curtain, books, mug, radio), and within
-         it: edges half fogged, corners fully, plus a band along the bottom.
-         The glass mask is on the pane itself, not on a parent: a backdrop
-         filter inside a masked parent does not paint in Chromium. */
-      -webkit-mask-image: var(--bglass), radial-gradient(ellipse 62% 62% at 50% 47%, transparent 58%, #000 100%), linear-gradient(to top, #000, transparent 15%);
-      mask-image: var(--bglass), radial-gradient(ellipse 62% 62% at 50% 47%, transparent 58%, #000 100%), linear-gradient(to top, #000, transparent 15%);
-      -webkit-mask-size: 100cqw 56.347cqw, 100% 100%, 100% 100%; mask-size: 100cqw 56.347cqw, 100% 100%, 100% 100%;
-      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-      -webkit-mask-position: var(--gx) 0, 0 0, 0 0; mask-position: var(--gx) 0, 0 0, 0 0;
-      -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
-    }
-    /* the panes (scene px): left 150-515 (its left edge is the curtain), middle 570-1385, right 1423-1670 */
-    .mist .p1 { left: 9%; width: 21.9%; height: 51%; --gx: -9cqw; }
-    .mist .p2 { left: 34.1%; width: 48.8%; height: 53%; --gx: -34.1cqw; }
-    .mist .p3 { left: 85.2%; width: 14.8%; height: 50.6%; --gx: -85.2cqw; }
-    :host([data-time='evening']) .mist i { background: rgba(196, 190, 190, 0.2); }
-    :host([data-time='night']) .mist i { background: rgba(140, 156, 186, 0.16); -webkit-backdrop-filter: blur(3.2px) brightness(1.3); backdrop-filter: blur(3.2px) brightness(1.3); }
+    /* NO cloud or sky movement in a storm, in any scene (Robb, Dec 21): the decks stand still, as a fixed overcast */
+    .cl { animation: none !important; transform: translateX(-27%); }
+    .c2 { transform: translateX(-11%); }
 
     /* --- storm: lightning --- */
     :host { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
@@ -571,6 +588,12 @@ export class WeatherFx {
 
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    armThunder();
+    // rain on the window, in rain and storm (one of the two weather layers owns it)
+    effect(() => { if (this.part() === 'glass') setRain(this.kind() === 'storm' ? 2 : this.kind() === 'rain' ? 1 : 0); });
+    // ... and a faint wind, in wind and storm
+    effect(() => { if (this.part() === 'glass') setWind(this.kind() === 'storm' ? 2 : this.kind() === 'wind' ? 1 : 0); });
+    this.destroyCbs.push(() => { if (this.part() === 'glass') { setRain(0); setWind(0); } });
     afterNextRender(() => {
       const ro = new ResizeObserver(() => this.size(host));
       ro.observe(host);
@@ -635,20 +658,24 @@ export class WeatherFx {
    *  where one can be seen. Quicker flashes than a lone strike, overlapping. */
   private barrage(len: number): void {
     const zones: BoltZone[] = ['left', 'mid', 'right'];
-    let t = 0, order: number[] = [];
+    // ONE strike of every barrage is right next to us (Robb): somewhere in its middle, always a bolt we see, with the
+    // loudest thunder there is (thunder.ts, `near`)
+    const nearAt = len * rand(0.3, 0.7);
+    let t = 0, order: number[] = [], nearDone = false;
     while (t < len) {
       // every third of the sky gets its turn before any comes round again
       if (!order.length) order = [0, 1, 2].sort(() => Math.random() - 0.5);
       const third = order.pop()!;
-      const zone = Math.random() < 0.55 ? zones[third] : null;
+      const near = !nearDone && t >= nearAt; if (near) nearDone = true;
+      const zone = near || Math.random() < 0.55 ? zones[third] : null;
       const x = rand(third * 33 + 3, third * 33 + 31);
-      const id = window.setTimeout(() => { if (this.kind() === 'storm') this.lightning({ x, zone, dur: rand(380, 640) }); }, t);
+      const id = window.setTimeout(() => { if (this.kind() === 'storm') this.lightning({ x, zone, dur: near ? rand(700, 900) : rand(380, 640), near }); }, t);
       this.destroyCbs.push(() => clearTimeout(id));
       t += rand(210, 520);
     }
   }
 
-  private lightning(at?: { x: number; zone: BoltZone | null; dur: number }): void {
+  private lightning(at?: { x: number; zone: BoltZone | null; dur: number; near?: boolean }): void {
     const withBolt = at ? at.zone !== null : Math.random() < BOLT_SHARE;
     // a bolt either runs ACROSS the clouds or comes down to the land / sea,
     // somewhere along the skyline (not only over the bay)
@@ -668,6 +695,7 @@ export class WeatherFx {
       { opacity: 0, offset: 0 }, { opacity: power, offset: 0.06 }, { opacity: power * 0.3, offset: 0.2 },
       { opacity: power * (again ? 0.75 : 0.3), offset: 0.34 }, { opacity: power * 0.18, offset: 0.55 }, { opacity: 0, offset: 1 },
     ];
+    thunder(withBolt, this.strike().x, at?.near);                       // distant thunder, a second or two later
     this.flashing.set(true);
     clearTimeout(this.flashOff);
     this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);

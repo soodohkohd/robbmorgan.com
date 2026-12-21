@@ -134,7 +134,7 @@
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
     @if (spritesOn()) {
-      <app-sky-sprites [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 9 : 2.2" />
+      <app-sky-sprites [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 3.6 : 1.2" [overcast]="weather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
@@ -147,7 +147,7 @@
       <app-night-sky aria-hidden="true" />
     }
     @if (cloudsOn()) {
-      <app-sky-clouds [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 9 : 2.2" />
+      <app-sky-clouds [time]="activeTime()" [hidden]="!sceneSettled()" [speed]="weather() === 'wind' ? 3.6 : 1.2" />
     }
     <!-- The open ocean, flowing right -> left toward the shore: the scene's
          own water in a small WebGL layer (ocean-flow/). Above the clean
@@ -205,7 +205,7 @@
     <!-- A STILL copy of 3b's strip beside the window post, under the moving
          one: when the crown swings away from the post the gap shows fronds,
          not a sliver of bare sky. -->
-    <div class="palm-breeze-layer palm-breeze-3b palm-still" aria-hidden="true"><i class="branch"></i></div>
+    <div class="palm-breeze-layer palm-breeze-3b palm-still" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" aria-hidden="true"><i class="branch"></i></div>
     <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
       @for (b of palmBranches['3b']; track $index) {
         <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"

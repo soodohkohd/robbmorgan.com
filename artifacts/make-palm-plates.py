@@ -288,7 +288,18 @@ def palm3b_textures():
         u = (1448 - xs) / 30
         src = 1448 - 30 * u + 14 * u * u
         a[:, 0:1449 - box[0]] = sample_cols(a, src - box[0])
-        im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
+        # ALPHA for the part that lies under the post (x < 1432): the fronds
+        # matte, stretched the same way, so that strip is FRONDS ONLY. As a
+        # solid strip it carried the sky between the fronds with it, and in a
+        # gust, swung out from behind the post, that showed as a pale wedge
+        # with a hard slanted edge beside the post (Robb, Dec 21). 
+        F = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', 'sky-plane', f'fronds-{t}.png')).convert('RGBA').crop(box))[..., 3:4].astype(np.float64)
+        F[:, 0:1449 - box[0]] = sample_cols(F, src - box[0])
+        # (the WHOLE texture carries the matte, not just the strip: with the strip keyed here and the rest cut by
+        #  the CSS frond mask, the mask's own straight cut at the post travelled with each branch and showed as
+        #  cut-and-paste edges in the fronds. One continuous matte, no cut anywhere; the CSS no longer masks 3b by fronds.)
+        alpha = F
+        im = Image.fromarray(np.dstack([a, alpha]).clip(0, 255).astype(np.uint8), 'RGBA').resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
         p = os.path.join(ROOT, 'code', 'public', f'palm3b-{t}.webp')
         im.save(p, 'webp', quality=90, method=6)
         print('palm3b', t, os.path.getsize(p))
