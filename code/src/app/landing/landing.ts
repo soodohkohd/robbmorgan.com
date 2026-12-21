@@ -22,6 +22,7 @@ import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
 import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { OceanFlow } from './ocean-flow/ocean-flow';
+import { BeachWave, WAVE_CANVAS } from './beach-wave/beach-wave';
 import { SkyClouds } from './sky-clouds/sky-clouds';
 import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
 import { SkyPlane } from './sky-plane/sky-plane';
@@ -243,7 +244,7 @@ const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries([
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -358,6 +359,13 @@ export class Landing {
    *  that's still a blend of old+new and show a seam. So we hide them the
    *  moment a swap starts (instantly, before the transition) and reveal
    *  them only once the new scene stands alone. */
+  /** What the palm / patch layers are TEXTURED with: the scene image that is actually up (the active crossfade slot),
+   *  not the one just asked for. So their pictures change at the very moment the scene's crossfade starts, with the
+   *  new image already loaded, and cross-fade with it (styles.scss, "LANDING — one continuous motion"): the palms
+   *  keep swaying straight through a change of time of day instead of vanishing and coming back. */
+  textureSrc = computed(() => { const s = this.activeSlot() === 'a' ? this.slotASrc() : this.slotBSrc(); return s.startsWith('/desk-scene-') ? s : this.sceneSrc(); });
+  /** ... and the time of day of that image, for the layers' other pictures (palm plate, palm 3's textures, frond masks). */
+  shownTime = computed(() => /desk-scene-(\w+)\.webp/.exec(this.textureSrc())?.[1] ?? this.activeTime());
   sceneSettled = signal(true);
   private settleTimer?: number;
   /** Scene-image crossfade duration (must track .scene-image's transition
@@ -368,6 +376,9 @@ export class Landing {
    *  so gate it on its own load too — otherwise a swap can reveal the
    *  previous time-of-day's surf for a beat before the new one arrives. */
   waveReady = signal(false);
+  /** The surf is played by <app-beach-wave> on one clock for every time of day (it keeps its place through a scene
+   *  swap). False where the browser cannot do that, or a surf file could not be read: then the CSS image is used. */
+  waveCanvas = signal(WAVE_CANVAS);
 
   /* ---------- Crossfade scene swap ----------
      Two stacked <img> elements. When sceneSrc() changes, the new
@@ -436,6 +447,12 @@ export class Landing {
     effect(() => {
       const newSrc = this.sceneSrc();
       untracked(() => {
+        // (the new time's other palm pictures are fetched now, so they are loaded when the crossfade starts)
+        if (typeof Image !== 'undefined') {
+          const tm = this.activeTime();
+          for (const u of [`/palm-plate-${tm}.webp`, `/palm3a-${tm}.webp`, `/palm3b-${tm}.webp`, `/sky-plane/fronds-${tm}.png`,
+            `/ocean/water-${tm}.webp`, `/ocean/mask-${tm}.png`, `/ocean/calm-${tm}.webp`]) new Image().src = u;
+        }
         const active = this.activeSlot();
         const activeSrc = active === 'a' ? this.slotASrc() : this.slotBSrc();
         if (newSrc === activeSrc) return;
@@ -468,6 +485,7 @@ export class Landing {
     if (typeof Image !== 'undefined') {
       effect(() => {
         const src = this.waveSrc();
+        if (this.waveCanvas()) { this.waveReady.set(true); return; }   // (the canvas surf loads its own files)
         this.waveReady.set(false);
         const img = new Image();
         img.onload = () => {

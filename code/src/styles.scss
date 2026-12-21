@@ -2166,10 +2166,9 @@ app-landing .monitor-patch {
   pointer-events: none;
   transition: opacity 350ms var(--ease-soft);
 }
-app-landing .scene.scene-swapping .monitor-patch,
-app-landing .scene.scene-swapping .mullion-patch {
-  opacity: 0;
-  transition: none;
+@supports (-moz-appearance: none) {
+  app-landing .scene.scene-swapping .monitor-patch,
+  app-landing .scene.scene-swapping .mullion-patch { opacity: 0; transition: none; }
 }
 
 /* ============================================================
@@ -2399,7 +2398,7 @@ app-landing .palm-plate {
   pointer-events: none;
   transition: opacity 350ms var(--ease-soft);
 }
-app-landing .scene.scene-swapping .palm-plate { opacity: 0; transition: none; }
+@supports (-moz-appearance: none) { app-landing .scene.scene-swapping .palm-plate { opacity: 0; transition: none; } }
 @media (prefers-reduced-motion: reduce) { app-landing .palm-plate { display: none; } }
 
 /* ============================================================
@@ -2529,3 +2528,32 @@ app-landing .scene.clouds .palm-still .branch {
    leaf"). This small half-crown is hidden to the hub by the post, so its
    branches barely lean or flutter apart; it still rides the trunk's sway. */
 app-landing .scene.windy .palm-breeze-3b, app-landing .scene.stormy .palm-breeze-3b { --blow: 0.8deg; --flut: 0.7deg; --bamp: 0.9; }
+
+/* ============================================================
+   LANDING — one continuous motion through a change of time of day
+   (Robb, Dec 21: the trees, shore and ocean must keep moving as
+   he goes through the times of day, like the plane and the birds.)
+   The palm layers used to be hidden for the length of the scene's
+   crossfade (the still palms of the picture showed, then the
+   swaying ones came back). Now they stay, still swaying, and their
+   pictures cross-fade over the same 700 ms as the scene images
+   (landing.ts textureSrc / shownTime switch them at the moment the
+   crossfade starts). Chromium and WebKit animate background-image;
+   Firefox does not, and keeps the old hide (landing.scss).
+   ============================================================ */
+app-landing .scene .palm-breeze-layer .branch,
+app-landing .scene .palm-trunk,
+app-landing .scene .palm-plate,
+app-landing .scene .monitor-patch,
+app-landing .scene .mullion-patch,
+app-landing .scene .top-edge-patch {
+  transition: background-image 700ms var(--ease-soft);
+}
+/* The scene's own crossfade must be a TRUE dissolve for the palm layers to match it. Two stacked images each fading
+   (one out, one in) dip toward the page's dark background half-way; the palm pictures, cross-fading properly, then
+   stood out as a lighter block. So the LOWER slot never fades: it is simply there (at once when it becomes active,
+   and for 700 ms more when it stops being active), and only the UPPER slot fades over it, in or out. */
+app-landing .scene .scene-image:not([aria-hidden]) { transition: opacity 0s linear 700ms; }
+app-landing .scene .scene-image:not([aria-hidden]).is-active { transition: none; }
+/* ... and the surf: drawn by <app-beach-wave> on its own clock, it is never hidden for a swap (it cross-fades itself) */
+app-landing .scene .beach-wave.live { opacity: 1 !important; }

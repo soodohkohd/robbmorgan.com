@@ -389,8 +389,11 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       position: absolute; inset: 0; overflow: hidden;
       background: linear-gradient(to bottom, rgba(var(--mist), 0) 12.5%, rgba(var(--mist), 0.74) 16%, rgba(var(--mist), 0.66) 22%,
         rgba(var(--mist), 0.4) 28%, rgba(var(--mist), 0.12) 34%, rgba(var(--mist), 0) 37%);
-      -webkit-mask-image: var(--lglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
-      mask-image: var(--lglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+      /* (the OPEN glass only, --bglass: through the wet mask, which takes in the sheer curtain at 80%, the far shore's
+         haze was laid across the curtain too. At night, dark haze on the lamp-lit fabric: a dark band across the
+         curtain, Robb's red box, Dec 21. The haze is out over the bay, not on the curtain.) */
+      -webkit-mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+      mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
       -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
       -webkit-mask-composite: source-in; mask-composite: intersect;
@@ -680,7 +683,7 @@ export class WeatherFx {
     // a bolt either runs ACROSS the clouds or comes down to the land / sea,
     // somewhere along the skyline (not only over the bay)
     const zone: BoltZone = at?.zone ?? (['left', 'left', 'mid', 'mid', 'right'] as const)[Math.floor(rand(0, 5))];
-    const crawl = withBolt && Math.random() < 0.55 ? crawlPaths(zone) : null;
+    const crawl = withBolt && !at?.near && Math.random() < 0.55 ? crawlPaths(zone) : null;   // (the near strike of a barrage always comes to ground)
     const bolt = crawl ?? (withBolt ? boltPaths(zone) : null);
     this.strike.set(bolt
       ? { x: bolt.x / W * 100, y: crawl ? crawl.y / H * 100 : 6, bolt: bolt.paths }
@@ -695,7 +698,9 @@ export class WeatherFx {
       { opacity: 0, offset: 0 }, { opacity: power, offset: 0.06 }, { opacity: power * 0.3, offset: 0.2 },
       { opacity: power * (again ? 0.75 : 0.3), offset: 0.34 }, { opacity: power * 0.18, offset: 0.55 }, { opacity: 0, offset: 1 },
     ];
-    thunder(withBolt, this.strike().x, at?.near);                       // distant thunder, a second or two later
+    // THUNDER (Robb's rule): a bolt seen coming down to the ground or the sea: at once, and loud. Lightning seen running
+    // through the clouds never reaches the ground: no thunder at all. A flash with no bolt seen: distant, ~2 s later.
+    if (!crawl) thunder(withBolt, this.strike().x, at?.near);                       // distant thunder, a second or two later
     this.flashing.set(true);
     clearTimeout(this.flashOff);
     this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);

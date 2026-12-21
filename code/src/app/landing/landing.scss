@@ -240,11 +240,15 @@
    layers' own opacity transition (above) so they fade back in once the new
    scene has settled. The wave additionally waits for its own WebP to load
    (it streams from blob and lags the desk PNG). */
-.scene.scene-swapping .palm-breeze-layer,
+/* (Dec 21: only the wave now, and the palms in Firefox alone. Elsewhere the palm layers cross-fade their
+   pictures with the scene and keep swaying through the swap: styles.scss, "one continuous motion") */
 .scene.scene-swapping .beach-wave,
 .scene.wave-loading .beach-wave {
   opacity: 0;
   transition: none;
+}
+@supports (-moz-appearance: none) {
+  .scene.scene-swapping .palm-breeze-layer { opacity: 0; transition: none; }
 }
 
 /* Respect reduced-motion: hide the moving wave so the scene is static. */

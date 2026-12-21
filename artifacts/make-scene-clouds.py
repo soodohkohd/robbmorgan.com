@@ -139,6 +139,25 @@ def cloudless(t, out=None):
         m = m.copy(); m[:, near] *= fk[:, near]
         k = (m * (1 - F))[..., None]
         full[:200] = full[:200] * (1 - k) + base * k
+        if t == 'night':
+            # NO BRIGHTNESS BEHIND THE CURTAIN at night (Robb, Dec 21): in the picture the night sky glows blue through
+            # the sheer curtain, down to the ridge behind it. In the copy that glow is taken out: every bluish pixel of
+            # the curtain (the sky seen between the threads; the threads themselves are warm) is turned to the
+            # curtain's own dim warm tone and darkened, the bluer the more. The open sky right of the curtain (the sky
+            # mask) and everything not blue is left as it is.
+            reg = full[:230, :330].copy()
+            kb = np.clip((reg[..., 2] - reg[..., 0] + 6) / 30.0, 0, 1)
+            sm_ = np.zeros((230, 330)); sm_[:200] = m[:200, :330]; sm_[200:] = m[199, :330]
+            # (only LEFT of the curtain's leaning edge: a line fitted through where the sky mask begins on each row and
+            #  carried on below it. Without this the strip of open sky under the mask, beside the curtain, was darkened
+            #  too: a dark block above the hills.)
+            rows = [y for y in range(10, 150) if (m[y, :330] > 0.5).any()]
+            ex = np.polyfit(rows, [int(np.argmax(m[y, :330] > 0.5)) for y in rows], 1)
+            edge = np.polyval(ex, np.arange(230))[:, None]
+            kb = kb * np.clip((edge - 3 - np.arange(330)[None, :]) / 4.0, 0, 1)
+            kb = gf(kb * np.clip(1 - gf(sm_, 2.5, 2.5) * 4, 0, 1), 1.0, 1.0)[..., None]
+            lum_ = (reg @ np.array([0.3, 0.59, 0.11]))[..., None]
+            full[:230, :330] = (reg * (1 - kb) + lum_ * np.array([1.12, 1.0, 0.84]) * kb) * (1 - 0.52 * kb)   # (0.52: the sheer part ends as dark as it is BELOW the ridge. At 0.66 it was darker than that, a dark band down the curtain in a night storm)
         img = Image.fromarray(np.clip(full, 0, 255).round().astype(np.uint8))
         img.save(out) if (out or '').endswith('.png') else img.save(out or os.path.join(PUB, f'desk-scene-{t}.webp'), 'webp', quality=85, method=6)
         if not out:

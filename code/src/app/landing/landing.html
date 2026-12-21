@@ -27,8 +27,8 @@
     [class.debug]="debug()"
     [class.capturing]="captureState() === 'capturing'"
     [class.scene-swapping]="!sceneSettled()"
-    [style.--p3b]="'url(/palm3b-' + activeTime() + '.webp)'"
-    [style.--p3a]="'url(/palm3a-' + activeTime() + '.webp)'"
+    [style.--p3b]="'url(/palm3b-' + shownTime() + '.webp)'"
+    [style.--p3a]="'url(/palm3a-' + shownTime() + '.webp)'"
     [class.windy]="weather() === 'wind' || weather() === 'storm'"
     [class.stormy]="weather() === 'storm'"
     [attr.data-time]="activeTime()"
@@ -129,7 +129,7 @@
     <!-- Clean plate: the scene with the swaying crowns painted OUT
          (artifacts/make-palm-plates.py), under the breeze layers, so the
          static palms never show beside a swaying copy. -->
-    <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + activeTime() + '.webp)'" aria-hidden="true"></div>
+    <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + shownTime() + '.webp)'" aria-hidden="true"></div>
     <!-- The painted clouds, drifting left -> right (sky-clouds/). Above the
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
@@ -153,7 +153,8 @@
          own water in a small WebGL layer (ocean-flow/). Above the clean
          plate, UNDER the trunks, palms, post patch, dove and weather. -->
     @if (!debug()) {
-      <app-ocean-flow [time]="activeTime()" [hidden]="!sceneSettled()" />
+      <!-- (shownTime: its water changes at the moment the scene's crossfade starts, not when the time is picked) -->
+      <app-ocean-flow [time]="shownTime()" [storm]="weather() === 'storm' ? 1 : weather() === 'wind' ? 0.55 : 0" />
     }
     <!-- The three tall TRUNKS, each a stack of segments that bends with the
          sway (landing.ts PALM_TRUNKS): nearly still at the ground, leaning
@@ -164,7 +165,7 @@
       @for (sg of t.segs; track $index) {
         <i [class]="'palm-breeze-layer palm-trunk trunk-' + t.key"
            [style.left]="sg.box[0]" [style.top]="sg.box[1]" [style.width]="sg.box[2]" [style.height]="sg.box[3]"
-           [style.background-image]="'url(' + sceneSrc() + ')'" [style.background-position]="sg.bg" [style.mask-position]="sg.bg" [style.-webkit-mask-position]="sg.bg"
+           [style.background-image]="'url(' + textureSrc() + ')'" [style.background-position]="sg.bg" [style.mask-position]="sg.bg" [style.-webkit-mask-position]="sg.bg"
            [style.clip-path]="sg.clip" [style.transform-origin]="sg.origin"
            [style.--sway]="sg.sway" [style.--tx]="sg.tx"
            [style.animation-duration]="t.dur" [style.animation-delay]="t.delay" aria-hidden="true"></i>
@@ -186,41 +187,41 @@
          branches with the same timing, so they stay in lock-step. -->
     <div class="palm-breeze-layer palm-breeze-1" [style.--tx]="crownTx['1']" [style.transform-origin]="crownOrigin['1']" aria-hidden="true">
       @for (b of palmBranches['1']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
     <div class="palm-breeze-layer palm-breeze-2" [style.--tx]="crownTx['2']" [style.transform-origin]="crownOrigin['2']" aria-hidden="true">
       @for (b of palmBranches['2']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
-    <div class="palm-breeze-layer palm-breeze-3a" [style.--tx]="crownTx['3a']" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.transform-origin]="crownOrigin['3a']" aria-hidden="true">
+    <div class="palm-breeze-layer palm-breeze-3a" [style.--tx]="crownTx['3a']" [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.transform-origin]="crownOrigin['3a']" aria-hidden="true">
       @for (b of palmBranches['3a']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
     <!-- A STILL copy of 3b's strip beside the window post, under the moving
          one: when the crown swings away from the post the gap shows fronds,
          not a sliver of bare sky. -->
-    <div class="palm-breeze-layer palm-breeze-3b palm-still" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" aria-hidden="true"><i class="branch"></i></div>
-    <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
+    <div class="palm-breeze-layer palm-breeze-3b palm-still" [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" aria-hidden="true"><i class="branch"></i></div>
+    <div class="palm-breeze-layer palm-breeze-3b" [style.--tx]="crownTx['3b']" [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.transform-origin]="crownOrigin['3b']" aria-hidden="true">
       @for (b of palmBranches['3b']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
     <div class="palm-breeze-layer palm-breeze-4" [style.--tx]="crownTx['4']" [style.transform-origin]="crownOrigin['4']" aria-hidden="true">
       @for (b of palmBranches['4']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
     <div class="palm-breeze-layer palm-breeze-5" [style.--tx]="crownTx['5']" [style.transform-origin]="crownOrigin['5']" aria-hidden="true">
       @for (b of palmBranches['5']; track $index) {
-        <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.clip"
+        <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
            [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
       }
     </div>
@@ -234,9 +235,9 @@
          (so it hides behind real fronds only and shows in sky gaps), its clip
          hides it behind the window frames and monitor, and a second blurred
          copy is seen faintly through the sheer curtain on the far left. -->
-    <app-sky-plane route="east" [time]="activeTime()" />
+    <app-sky-plane route="east" [time]="activeTime()" [storm]="weather() === 'storm'" />
     <!-- A second, further-off jet: right -> left, higher, smaller, fainter. -->
-    <app-sky-plane route="west" [time]="activeTime()" />
+    <app-sky-plane route="west" [time]="activeTime()" [storm]="weather() === 'storm'" />
     <!-- Fronds-only copies of the 4 tall crowns, painted back OVER the planes:
          same box + sway as the .palm-breeze-* layer below (classes shared, so
          the animations run in lock-step), masked to real fronds by
@@ -248,9 +249,9 @@
          from artifacts/make-palm-lights.py. -->
     @for (c of ['1', '2', '3a', '3b']; track c) {
       <div [class]="'palm-breeze-layer palm-frond-cover palm-breeze-' + c"
-           [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+           [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
         @for (b of palmBranches[c]; track $index) {
-          <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.soft"
+          <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
              [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
         }
         @if (activeTime() === 'night' && sceneSettled()) { <app-palm-lights [groups]="palmLightGroups[c]" /> }
@@ -259,12 +260,12 @@
     <!-- Static strips of the scene over the mullion and the top edge, ABOVE
          the swaying crowns AND their frond covers, so nothing that sways can
          ever slide over the window frame. -->
-    <div class="top-edge-patch" [class.is-evening]="activeTime() === 'evening'" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <div class="top-edge-patch" [class.is-evening]="activeTime() === 'evening'" [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
     <!-- ... and over the MONITOR's top-right corner, which sits inside palm
          1's crown box: the monitor is in front of the palms. -->
-    <div class="monitor-patch" [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+    <div class="monitor-patch" [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
     <div class="mullion-patch"
-         [style.background-image]="'url(' + sceneSrc() + ')'" aria-hidden="true"></div>
+         [style.background-image]="'url(' + textureSrc() + ')'" aria-hidden="true"></div>
 
 
     <!-- Beach surf: a pre-rendered LOOPING WARP — the surf/foam dragged up
@@ -275,8 +276,11 @@
          them. All motion is in the WebP — no live animation needed.
          Generated by artifacts/make-beach-wave.py, served from Azure Blob
          (see waveSrc) because each WebP is ~1 MB. -->
-    <div class="beach-wave"
-         [style.background-image]="'url(' + waveSrc() + ')'" aria-hidden="true"></div>
+    <div class="beach-wave" [class.live]="waveCanvas()"
+         [style.background-image]="waveCanvas() ? null : 'url(' + waveSrc() + ')'" aria-hidden="true">
+      <!-- (Dec 21: played on one clock for every time of day, so a scene swap never restarts the waves) -->
+      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [rough]="weather() === 'storm' ? 1 : weather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
+    </div>
 
     <!-- seasonal fireworks (New Year's Eve, July 4th): night only. Mounted
          AFTER the beach wave: that layer is an opaque copy of the surf band,
@@ -423,9 +427,9 @@
     @if (greenPalms()) {
       @for (c of ['1', '2', '3a', '3b']; track c) {
         <div [class]="'palm-breeze-layer palm-frond-cover palm-green palm-breeze-' + c"
-             [style.--frond-mask]="'url(/sky-plane/fronds-' + activeTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+             [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
           @for (b of palmBranches[c]; track $index) {
-            <i class="branch" [style.background-image]="'url(' + sceneSrc() + ')'" [style.--wedge]="b.soft"
+            <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
                [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
           }
         </div>

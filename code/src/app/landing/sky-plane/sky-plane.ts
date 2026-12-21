@@ -120,7 +120,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
          curtain's soft edge, so the jet comes into focus as it clears it. -->
     @for (layer of layers; track layer) {
       <div class="sky-plane-area" [class]="'sky-plane-area is-' + layer"
-           [attr.data-time]="time()" aria-hidden="true">
+           [attr.data-time]="time()" [attr.data-storm]="storm() ? '1' : null" aria-hidden="true">
         @if (flying()) {
           <div class="flight" [class.rtl]="cfg.dir === 'rtl'"
                [style.animation-delay.ms]="-elapsed()"
@@ -250,15 +250,13 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       overflow: visible;
     }
     .body { fill: var(--plane); }
-    .nav { opacity: 0; }
-    .sky-plane-area[data-time='night'] .nav-red {
-      fill: #ff4a3a;
-      animation: sky-plane-blink 1.4s steps(1) infinite;
-    }
-    .sky-plane-area[data-time='night'] .nav-white {
-      fill: #fff;
-      animation: sky-plane-blink 1.4s steps(1) 0.7s infinite;
-    }
+    /* The nav lights are ALWAYS on the plane and always blinking (Robb, Dec 21); by day they are simply lost in the
+       daylight. They are seen at night, and under a storm's dark sky at any hour (a little weaker by day). */
+    .nav { display: none; }
+    .nav-red { fill: #ff4a3a; animation: sky-plane-blink 1.4s steps(1) infinite; }
+    .nav-white { fill: #fff; animation: sky-plane-blink 1.4s steps(1) 0.7s infinite; }
+    .sky-plane-area[data-time='night'] .nav, .sky-plane-area[data-storm='1'] .nav { display: inline; }
+    .sky-plane-area[data-storm='1']:is([data-time='morning'], [data-time='afternoon']) .nav { fill-opacity: 0.75; }
     @keyframes sky-plane-blink {
       0%  { opacity: 1; }
       12% { opacity: 0; }
@@ -271,6 +269,8 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 export class SkyPlane {
   /** 'morning' | 'afternoon' | 'evening' | 'night' — picks the look. */
   readonly time = input.required<string>();
+  /** A storm: the sky is dark enough for the nav lights to be seen, whatever the hour. */
+  readonly storm = input(false);
   /** Which route this instance flies: 'east' (L->R) or 'west' (R->L). */
   readonly route = input<string>('east');
   readonly layers = ['curtain', 'clear'] as const;

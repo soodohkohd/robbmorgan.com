@@ -238,6 +238,7 @@ export class SkySprites {
   private sprites: HTMLImageElement[] = [];
   private lit: HTMLImageElement[] = [];
   private off: HTMLCanvasElement | null = null;
+  private loadedFor = '';
   private bank: HTMLCanvasElement | null = null;
   private ridge: HTMLCanvasElement | null = null;
   private tmp: HTMLCanvasElement | null = null;
@@ -268,6 +269,7 @@ export class SkySprites {
     Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]).then(([b, ...s]) => {
       if (id !== this.load) return;
       this.base = b; this.sprites = (s as HTMLImageElement[]).slice(0, n); this.lit = (s as HTMLImageElement[]).slice(n);
+      this.loadedFor = time;
       this.draw(); this.ready.set(true); this.start();
     }, () => { /* no assets: the still sky shows */ });
   }
@@ -275,11 +277,17 @@ export class SkySprites {
   private draw(): void {
     const sky = SKIES[this.time()], c = this.cv().nativeElement, base = this.base;
     if (!sky || (!base && !sky.moon)) return;
+    // (only with THIS time's pictures in hand. Between a change of time and their arrival the old time's were drawn
+    //  with the new time's layout: a missing picture threw half-way through a clipped layer, the clip was never
+    //  undone, and from then on only the left 545 px of the sky were ever redrawn: the night sky and its moon stayed
+    //  in the middle and right windows after switching to day. Found Dec 21.)
+    if (this.loadedFor !== this.time()) return;
     const SPRITES = SETS[sky.sprite ?? 'cloud'].slice(0, sky.use ?? 99), ALL = SPRITES.map((_, n) => n);
     const k = Math.min(devicePixelRatio || 1, 2) * c.clientWidth / W;
     const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext('2d')!;
+    (g as CanvasRenderingContext2D & { reset?: () => void }).reset?.();   // (and no state can leak from one frame to the next)
     const now = performance.now(), sec = driftAt ? Math.min(2, (now - driftAt) / 1000) : 0, dt = sec * this.speed();
     driftAt = now;
     const d = (drift[this.time()] ??= sky.decks.map(dk => dk.start ?? 0));
