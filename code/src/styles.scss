@@ -2477,13 +2477,15 @@ app-landing .scene.clouds div.palm-breeze-2:not(.palm-frond-cover) .branch { dis
    that lies under the window post, where the fronds-only mask is empty. */
 /* (the solid strip starts AT the post, 83% of the box = scene x ~1383: from 74% it reached 6-7 px out to the left of the
    post, a patch of still, cloudless sky that cut a notch into any cloud passing behind it. Robb's red circle, Dec 21) */
+/* (Dec 21: palm3a-<time>.webp now carries the fronds matte as its alpha, like palm3b: the layer needs only its wedge.
+   The solid strip that used to be added under the post is gone: it swung out with the palm.) */
+app-landing .scene div.palm-breeze-3a:not(.palm-frond-cover) .branch,
 app-landing .scene.clouds div.palm-breeze-3a:not(.palm-frond-cover) .branch {
-  -webkit-mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, transparent 83%, #000 86%);
-  mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, transparent 83%, #000 86%);
-  -webkit-mask-size: 100% 100%, 100cqw auto, 100% 100%; mask-size: 100% 100%, 100cqw auto, 100% 100%;
-  -webkit-mask-position: 0 0, -79.2cqw -5.86cqw, 0 0; mask-position: 0 0, -79.2cqw -5.86cqw, 0 0;
+  -webkit-mask-image: var(--wedge); mask-image: var(--wedge);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-position: 0 0; mask-position: 0 0;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
+  -webkit-mask-composite: source-over; mask-composite: add;
 }
 app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch {
   -webkit-mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, #000 31%, transparent 37%);

@@ -179,6 +179,10 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       <!-- the far shore lost in rain: mist over the ridge, the town and the
            curve of the beach in the left window, thickest furthest away -->
       <div class="shore-mist" aria-hidden="true"><i class="m1"></i><i class="m2"></i></div>
+      <!-- ... and BEHIND THE SHEER CURTAIN the ridge's outline is lost altogether (Robb, Dec 21: not that defined): a band of
+           the storm sky's own grey over where the hill meets the sky there, melting away above and below. The curtain
+           only (the wet mask minus the open glass). Not at night. -->
+      <div class="curtain-haze" aria-hidden="true"></div>
       <div class="desat-all" aria-hidden="true"></div>
       <div class="hue" aria-hidden="true"></div>
       <!-- and the ROOM: with that sky outside, less light comes in, so the
@@ -394,13 +398,33 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       /* (the OPEN glass only, --bglass: through the wet mask, which takes in the sheer curtain at 80%, the far shore's
          haze was laid across the curtain too. At night, dark haze on the lamp-lit fabric: a dark band across the
          curtain, Robb's red box, Dec 21. The haze is out over the bay, not on the curtain.) */
-      -webkit-mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
-      mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+      -webkit-mask-image: var(--lglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+      mask-image: var(--lglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
       -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
       -webkit-mask-composite: source-in; mask-composite: intersect;
       animation: storm-in 1.2s ease both;
     }
+    /* (by DAY and in the EVENING the haze lies over the sheer curtain too, --lglass: without it the ridge behind the
+       fabric stood out sharp in a storm, Robb, Dec 21. At NIGHT it keeps to the open glass, --bglass: dark haze on the
+       lamp-lit fabric was a dark band across the curtain.) */
+    :host([data-time='night']) .shore-mist {
+      -webkit-mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+      mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
+    }
+    .curtain-haze {
+      --ch: 132, 138, 148;
+      position: absolute; inset: 0;
+      background: linear-gradient(to bottom, rgba(var(--ch), 0) 8%, rgba(var(--ch), 0.72) 13%, rgba(var(--ch), 0.72) 19%, rgba(var(--ch), 0.4) 25%, rgba(var(--ch), 0) 33%);
+      -webkit-mask-image: var(--lglass), var(--bglass); mask-image: var(--lglass), var(--bglass);
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: storm-in 1.2s ease both;
+    }
+    :host([data-time='morning']) .curtain-haze { --ch: 156, 160, 166; }
+    :host([data-time='evening']) .curtain-haze { --ch: 96, 90, 86; }
+    :host([data-time='night']) .curtain-haze { display: none; }
+    :host(.storm-leaving) .curtain-haze { animation: storm-out 1.2s ease both; }
     :host([data-time='morning']) .shore-mist { --mist: 176, 180, 186; }
     :host([data-time='evening']) .shore-mist { --mist: 74, 74, 82; }
     :host([data-time='night']) .shore-mist { --mist: 24, 30, 42; }

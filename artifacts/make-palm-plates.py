@@ -270,7 +270,13 @@ def palm3a_textures():
         u = (xs - 1365) / 30
         src = 1365 + 30 * u - 15 * u * u
         a[:, 1365 - box[0]:1395 - box[0]] = sample_cols(a, src - box[0])
-        im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
+        # ALPHA = the fronds matte, stretched the same way (as palm3b): the texture is FRONDS ONLY. As a solid picture
+        # the part of it that lies under the post carried sky, and since this layer SWAYS, that strip of plain sky kept
+        # swinging out to the left of the post: a pale patch beside it, in front of any cloud there (Robb, Dec 21, three
+        # times). With no sky in the texture there is nothing to swing out.
+        F = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', 'sky-plane', f'fronds-{t}.png')).convert('RGBA').crop(box))[..., 3:4].astype(np.float64)
+        F[:, 1365 - box[0]:1395 - box[0]] = sample_cols(F, src - box[0])
+        im = Image.fromarray(np.dstack([a, F]).clip(0, 255).astype(np.uint8), 'RGBA').resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
         p = os.path.join(ROOT, 'code', 'public', f'palm3a-{t}.webp')
         im.save(p, 'webp', quality=90, method=6)
         print('palm3a', t, os.path.getsize(p))
