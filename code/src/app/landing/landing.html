@@ -134,7 +134,7 @@
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
     @if (skyMounted()) {
-      <app-sky-sprites [time]="shownTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 3.6 : 1.2" [overcast]="shownWeather() === 'rain'" />
+      <app-sky-sprites [time]="shownTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 4 : 1" [overcast]="shownWeather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so

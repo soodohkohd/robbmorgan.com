@@ -36,6 +36,11 @@ export function armThunder(): void {
   // (in the CAPTURE phase, and on every kind of gesture: a control that stops its own click from bubbling, the scene
   //  picker for one, would otherwise never wake the sound; Safari only counts click / touchend / keydown as a gesture)
   for (const ev of ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown']) addEventListener(ev, wake, { capture: true, passive: true });
+  // ... and TRY AT ONCE, with no gesture (Robb: the sound should start with the scene). Browsers decide: where the
+  // visitor has allowed sound for the site, or has played media on it often enough (Chrome), it starts right away;
+  // where they refuse, the context waits, suspended, and the first click / tap / key starts it. Nothing a page can
+  // do overrides that refusal.
+  try { wake(); } catch { /* refused: the first gesture will do it */ }
 }
 
 /**

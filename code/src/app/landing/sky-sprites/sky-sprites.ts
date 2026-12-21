@@ -11,6 +11,8 @@ const SETS: Record<string, [number, number][]> = {
   // Each scene's OWN clouds, the photo's pixels untouched (artifacts/make-scene-clouds.py):
   // morning: the one long soft bank in the left window
   'cloud-m': [[194, 42]],
+  // morning's moving clouds: 0-7 wisps, 8-10 small puffs, 11 the long soft bank (artifacts/make-morning-clouds.py)
+  'cloud-w': [[190, 85], [210, 95], [240, 105], [270, 115], [300, 120], [340, 130], [370, 125], [410, 150], [140, 40], [86, 27], [148, 45], [194, 42], [100, 55], [125, 65], [150, 70], [175, 80]],   // (12-15: feathery tufts, the other kind of wispy)
   // mid-day: the pair, the bank's two halves, the small one, the WHOLE bank, the left window's cumulus
   // (6, 7: the DISTANT clouds, left and right, cut from the picture of the scene Robb made with them in it and told me
   //  to use: artifacts/make-distant-cloud-cutouts.py. Everything built in code read as a cartoon; no stock photo is used)
@@ -48,6 +50,21 @@ interface Deck { gap: number; y: [number, number]; scale: [number, number]; alph
   /** A filler layer: drawn in one piece (no inner rolling), cheaply. */
   plain?: boolean;
   /** Which way the slow re-shaping travels through this layer's clouds: 1 forward (default), -1 backward. */
+  /** Each cloud's own speed: the deck's, give or take this fraction. */
+  vary?: number;
+  /** How far a cloud may sit from its even place in the row, as a fraction of `gap` (default 0.7; smaller = more evenly spread). */
+  jit?: number;
+  /** Its re-shaping never bends it: it only gets a little thicker and thinner along its length. */
+  straight?: boolean;
+  /** Over its crossing the cloud's size and proportions change by up to this fraction (each cloud its own way) ... */
+  reshape?: number;
+  /** ... and it turns into another shape of its deck on the way. */
+  into?: boolean;
+  /** A wisp is drawn out as it crosses: up to this many times longer, and correspondingly thinner. */
+  thin?: number;
+  /** Each cloud's own length and thickness: [min, max] multipliers on its width and on its height (drawn separately). */
+  len?: [number, number];
+  tall?: [number, number];
   dir?: number;
   /** Draw the cloud mirrored. */
   flip?: boolean;
@@ -56,28 +73,32 @@ interface Deck { gap: number; y: [number, number]; scale: [number, number]; alph
   /** Fade this deck's clouds out toward the mountain ridge of the left window, over this many px above it. */
   ridgeFade?: number; }
 /** Per time of day: the decks, and how much the sprites are softened (px blur). */
-const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; sprite?: string; use?: number; lit?: string; moon?: [number, number, number]; mask?: string; stars?: number; fade?: [number, number]; morph?: boolean; age?: [number, number]; warp?: number }> = {
-  // Morning (Robb, Dec 21): very few clouds, as in the picture, made from
-  // the picture's own one (cloud-m: the long soft bank low in the left
-  // window, drawn at different sizes, heights and mirrored), and they FADE
-  // OUT mid-way across the sky: the right of the morning sky is marine
-  // layer, no cloud shapes in it (`fade`: full to the first x, gone by the
-  // second). Before: the mid-day clouds softened and stretched.
+const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; sprite?: string; use?: number; lit?: string; moon?: [number, number, number]; mask?: string; stars?: number; fade?: [number, number]; morph?: boolean; age?: [number, number]; warp?: number; moving?: boolean }> = {
+  // MORNING, CLEAR (Robb's brief, Dec 21, second go at moving clouds, one scene at a time; set 'cloud-w',
+  // artifacts/make-morning-clouds.py):
+  //  - HIGH (from the top of the monitor up): thin WISPS. 2 px/s. They slowly fade away as they cross.
+  //  - LOW (over the horizon): small soft PUFFS, the picture's own clouds. 0.5 px/s. They re-shape a little
+  //    (`warp`) and then fade away.
+  //  - wind: twice as fast (the `speed` input). TEST_SPEED multiplies everything while Robb reviews it.
+  // `speed` on a deck is px/s here (the input is 1 clear / 2 wind).
   morning: {
-    // As a cloud crosses (`age`: from the first x to the second) it PALES and SOFTENS: its own
-    // darker blue-grey shading, right against the blue sky it was cut from, stands out more and
-    // more against the washed-out white further right (Robb's arrows), so it is carried toward
-    // the haze's white and blurred a little more, then fades. And it RE-SHAPES, subtly (`warp`,
-    // px): drawn in narrow upright strips that each ride slowly up and down and swell on their
-    // own rhythm, so the outline and the inside shift as it goes.
-    soft: 0.3, stretch: 1.1, sprite: 'cloud-m', fade: [600, 1060], age: [330, 900], warp: 2.6,
+    soft: 0, stretch: 1, sprite: 'cloud-w', moving: true,
     decks: [
-      // LAYERED even with so few (Robb): three distances, each at its own speed, so every cloud
-      // or group moves faster or slower than the others: the big low bank far off and slowest,
-      // a middle one, and small pale ones high up and quickest.
-      { gap: 1000, y: [70, 88], scale: [1.0, 1.4], alpha: [0.9, 1], speed: 0.45, seed: 29 },
-      { gap: 1100, y: [46, 66], scale: [0.75, 1.0], alpha: [0.85, 1], speed: 0.8, seed: 11 },
-      { gap: 1300, y: [18, 40], scale: [0.55, 0.8], alpha: [0.7, 0.9], speed: 1.25, seed: 47 },
+      // UPPER LEVEL (Robb's boxes: from the top of the scene down to just above the monitor's top, y ~0-138): the wisps.
+      // Short ones and somewhat long ones, nearly straight; each on its own speed; they re-shape slightly and fade
+      // out between the monitor's right side and the first palm.
+      // (ONE row of them, spread out, Robb: at least ~260 px from one to the next: several in the sky at once is fine (Robb), as long as they are spread out, each at its own height in the level.
+      //  Two rows at once put wisps on top of each other.)
+      // (VARIED, Robb: short to LONG, 0.6-2.1 x the picture's length; thin to thick, 0.6-1.35 x; anywhere in the level,
+      //  top to just above the monitor; two rows, so they are never all at one height or one size)
+      { gap: 560, y: [-40, 30], scale: [0.8, 1.1], alpha: [0.85, 1], speed: 2, seed: 29, ids: [0, 1, 2, 3, 4, 5, 6, 7], fade: [860, 1230], warp: 3, vary: 0.1, jit: 0.6, straight: true, reshape: 0.35, into: true, thin: 1.9, len: [0.6, 2.1], tall: [0.6, 1.35] },
+      { gap: 760, y: [10, 64], scale: [0.7, 1.0], alpha: [0.8, 1], speed: 2, seed: 43, ids: [0, 1, 2, 3, 4, 5, 6, 7], fade: [840, 1210], warp: 3, vary: 0.12, jit: 0.7, straight: true, reshape: 0.35, into: true, thin: 1.9, len: [0.6, 2.1], tall: [0.6, 1.35] },
+      // ... and the small feathery TUFTS, a row of their own: SMALL separate clouds, each on its own speed and
+      // re-shaping on its own (Robb: never one big tuft crossing as a single thing: that looked fake).
+      { gap: 360, y: [-8, 74], scale: [0.8, 1.2], alpha: [0.85, 1], speed: 2, seed: 37, ids: [12, 13, 14, 15], fade: [860, 1230], warp: 3, vary: 0.14, jit: 0.5, reshape: 0.35, into: true },
+      // LOWER LEVEL (y ~145-240, down behind the hills and the monitor): the DEFINED, puffy clouds, the picture's own,
+      // bigger than first set and with their own shading; they re-shape slightly and fade out in the same place.
+      { gap: 380, y: [112, 140], scale: [0.85, 1.05], alpha: [1, 1], speed: 0.5, seed: 11, ids: [8, 9, 10], fade: [860, 1230], warp: 3, jit: 0.4, vary: 0.2, reshape: 0.3 },   // (at their own size: enlarged, they went soft; a gentler re-shaping keeps their edges)   // (tops at y 112-138: any lower and the hills and the monitor hide them)
     ],
   },
   // Mid-day (Robb's brief, Dec 21): the photo's OWN clouds (cloud-a), in THREE layers.
@@ -130,6 +151,8 @@ const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; spri
   // clouds barely lighter than the dark (cloud-d), and within `moon`'s radius
   // (x, y, radius, scene px) the same clouds are drawn moonlit (cloud-n),
   // strongest right beside the moon and falling away from it.
+  // NIGHT HAS NO CLOUDS (Robb, Dec 21: final). The decks below are never drawn (MOVING_CLOUDS is off and night is not
+  // a `moving` sky); only the stars and the moon show. Do not turn clouds on for night.
   night: {
     // (fewer and fainter than first shown: Robb, "too much"; and a low deck, so there is movement under the moon too)
     soft: 0.3, stretch: 1.15, sprite: 'cloud-d', lit: 'cloud-n', morph: true, moon: [1574.5, 126, 230], mask: 'evening', stars: 260,
@@ -173,6 +196,11 @@ const lineY = (x: number): number => {
 /** The drifting clouds, in every scene: OFF (Robb, Dec 21: remove them all, 'horrific at the moment'). The decks stay
  *  defined above; only the clouds that stand still (abs: 0: mid-day's two distant ones) are drawn. true brings them back. */
 const MOVING_CLOUDS = false;
+/** While Robb reviews a scene's clouds they travel this many times too fast, to see the whole run quickly. 1 = real speed. */
+const TEST_SPEED = 1;
+/** Different on every page load: the moving skies' clouds (which shape, size, height, speed, where) are drawn from it,
+ *  so no two visits open on the same sky. */
+const VISIT = Math.floor(Math.random() * 9000);
 
 /** How far each deck has drifted (scene px), module scope: the sky keeps its place across page trips. */
 const drift: Record<string, number[]> = {};
@@ -310,7 +338,8 @@ export class SkySprites {
     (g as CanvasRenderingContext2D & { reset?: () => void }).reset?.();   // (and no state can leak from one frame to the next)
     const now = performance.now(), sec = driftAt ? Math.min(2, (now - driftAt) / 1000) : 0, dt = sec * this.speed();
     driftAt = now;
-    const d = (drift[this.time()] ??= sky.decks.map(dk => dk.start ?? 0));
+    // (a moving sky starts somewhere different on every visit: each deck a random way along its endless row. Robb)
+    const d = (drift[this.time()] ??= sky.decks.map(dk => (dk.start ?? 0) + (sky.moving ? Math.random() * 60000 : 0)));
     const ts = now / 1000;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.globalAlpha = 1; g.filter = 'none'; g.imageSmoothingQuality = 'high';
@@ -341,8 +370,8 @@ export class SkySprites {
     g.filter = `blur(${(sky.soft * k).toFixed(2)}px)`;
     // far decks first, so the nearer clouds pass in front of them
     let cover = 0;
-    const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || e.deck.abs === 0) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
-      if (move) d[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed;
+    const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || sky.moving || e.deck.abs === 0) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
+      if (move) d[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed * (sky.moving ? TEST_SPEED : 1);
       const dsoft = sky.soft + (deck.soft ?? 0);
       g.filter = `blur(${(dsoft * k).toFixed(2)}px)`;
       if (deck.clipX != null) { g.save(); g.beginPath(); g.rect(0, 0, deck.clipX, H); g.clip(); }
@@ -354,10 +383,12 @@ export class SkySprites {
         if (bc.width !== w || bc.height !== h) { bc.width = w; bc.height = h; }
         g = bc.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.clearRect(0, 0, W, H);
       }
-      const span = 1060;                                           // widest a cloud can be drawn
+      const span = 1500;                                           // widest a cloud can be drawn
       const one = deck.at != null;
-      for (let n = one ? 0 : Math.floor((d[i] - W - span) / deck.gap); n <= (one ? 0 : Math.floor((d[i] + span) / deck.gap)); n++) {
-        const r = (j: number) => rnd(n, deck.seed + j);
+      // (`vary`: every cloud of the deck has its own speed, so the range of clouds that can be in view is a little wider)
+      const vy = deck.vary ?? 0;
+      for (let n = one ? 0 : Math.floor((d[i] - (W + span) / (1 - vy)) / deck.gap); n <= (one ? 0 : Math.floor((d[i] + span / (1 - vy)) / deck.gap)); n++) {
+        const r = (j: number) => rnd(n, deck.seed + (sky.moving ? VISIT : 0) + j);
         if (r(7) < 0.18 && deck.clipX == null && !one) continue;                                // now and then no cloud at all: a longer clear stretch
         const ids = deck.ids ?? ALL, id = ids[Math.floor(r(1) * ids.length)], sc = deck.scale[0] + r(2) * (deck.scale[1] - deck.scale[0]);
         // Clouds CHANGE as they go (Robb): each one slowly turns into another
@@ -370,9 +401,16 @@ export class SkySprites {
         // (held near one shape or the other most of the time: half-way between two shapes a cloud is a double image, a smear)
         const m0 = 0.5 - 0.5 * Math.cos(ts * w2 + ph), m1 = m0 * m0 * (3 - 2 * m0), mix = m1 * m1 * (3 - 2 * m1);
         const id2 = ids[(ids.indexOf(id) + 1 + Math.floor(r(11) * (ids.length - 1))) % ids.length];
-        let sw = SPRITES[id][0] * sc * sky.stretch * (0.9 + r(5) * 0.3) * (1 + 0.13 * Math.sin(ts * w2 / 1.3 + ph * 2));
-        let sh = SPRITES[id][1] * sc * (0.85 + r(6) * 0.3) * (1 + 0.16 * Math.sin(ts * w2 / 0.9 + ph * 3));
-        let x = d[i] - (n * deck.gap + r(0) * deck.gap * 0.7) - sw / 2, y = deck.y[0] + r(3) * (deck.y[1] - deck.y[0]) + 3 * Math.sin(ts * w2 / 1.7 + ph);
+        const lenK = deck.len ? deck.len[0] + r(18) * (deck.len[1] - deck.len[0]) : 1, tallK = deck.tall ? deck.tall[0] + r(19) * (deck.tall[1] - deck.tall[0]) : 1;
+        let sw = SPRITES[id][0] * sc * lenK * sky.stretch * (0.9 + r(5) * 0.3) * (1 + 0.13 * Math.sin(ts * w2 / 1.3 + ph * 2));
+        let sh = SPRITES[id][1] * sc * tallK * (0.85 + r(6) * 0.3) * (1 + 0.16 * Math.sin(ts * w2 / 0.9 + ph * 3));
+        // EACH CLOUD ON ITS OWN (Robb): its own speed, the deck's give or take `vary` (2 px/s +-0.2 for the wisps), so
+        // clouds at any height drift apart and catch one another up instead of travelling as a fixed row
+        // (measured from where the cloud COMES IN: its own speed then moves it at most a tenth of the way it has
+        //  travelled from its even place in the row. Applied to the whole drift since the page opened, the row's
+        //  spacing was lost after a while and the wisps bunched together: Robb's picture of three in a clump.)
+        const fs = 1 + vy * (2 * r(15) - 1);
+        let x = (d[i] - (n * deck.gap + r(0) * deck.gap * (deck.jit ?? 0.7))) * fs - sw / 2, y = deck.y[0] + r(3) * (deck.y[1] - deck.y[0]) + 3 * Math.sin(ts * w2 / 1.7 + ph);
         if (deck.base != null) { sw = SPRITES[id][0] * sc * (one ? 1 : 0.9 + r(5) * 0.3); sh = SPRITES[id][1] * sc; x = one ? deck.at! - sw / 2 + 5 * Math.sin(ts / 75) : d[i] - (n * deck.gap + r(0) * deck.gap * 0.7) - sw / 2; y = deck.base - sh; }
         let lean = 0;
         if (deck.spread) {
@@ -381,6 +419,27 @@ export class SkySprites {
           // lower and lower as it goes (to 40% of its height), leaning further forward, sinking with the ridge
           // (the cloud as a whole only leans forward and sinks a little; what gets smaller and fades is each PART, by where IT is: see put)
           y = deck.base! - sh + 16 * pr; lean = 0.34 * pr;
+        }
+        // A REAL CHANGE OF SHAPE over the crossing (Robb: start and finish must differ; a small wobble is not morphing).
+        // `turn`: how far along its way the cloud is, 0 where it comes out from behind the curtain .. 1 where it fades.
+        let turn = 0;
+        if (deck.reshape) {
+          const u0 = Math.max(0, Math.min(1, (x + sw / 2 - 280) / 860)); turn = u0 * u0 * (3 - 2 * u0);
+          const cxm = x + sw / 2, cym = y + sh / 2;
+          if (deck.thin) {
+            // HOW a wisp changes on its way across is its own (Robb: variety). One of three, by its thickness and by chance:
+            //  - a THICK one is drawn out: it ends longer and thinner, as the wind pulls it apart;
+            //  - a THIN one stretches out and FILLS a little near the end, before it fades;
+            //  - some simply lengthen a little and keep their thickness.
+            const amt = 0.45 + 0.55 * r(16), kind = tallK > 1.05 ? 0 : tallK < 0.82 ? 1 : (r(17) < 0.5 ? 0 : r(17) < 0.8 ? 1 : 2);
+            if (kind === 0) { const pull = 1 + (deck.thin - 1) * amt * turn; sw *= pull; sh /= Math.sqrt(pull) * (1 + 0.25 * turn); }
+            else if (kind === 1) { sw *= 1 + (deck.thin - 1) * 0.8 * amt * turn; sh *= 1 + 0.55 * amt * turn * turn; }
+            else sw *= 1 + 0.35 * amt * turn;
+          } else {
+            // it grows or shrinks, and gets longer or flatter, by up to ~30%, its own way
+            sw *= 1 + deck.reshape * (2 * r(16) - 1) * turn; sh *= 1 + deck.reshape * (2 * r(17) - 1) * turn;
+          }
+          x = cxm - sw / 2; y = cym - sh / 2;
         }
         if (x > W + 10 || x + sw < -10) continue;
         const fd = deck.fade ?? sky.fade, gone = fd ? Math.max(0, Math.min(1, (x + sw / 2 - fd[0]) / (fd[1] - fd[0]))) : 0;
@@ -516,7 +575,8 @@ export class SkySprites {
             const big = A > 4, sp = big ? Math.max(2, Math.round(1.5 * k)) : Math.max(3, Math.round(5 * k)), n = Math.ceil(W2 / sp), f = im.naturalWidth / W2;
             const u = big ? sp / k : 1, f1 = big ? 0.034 : 0.35, f2 = big ? 0.021 : 0.22, f3 = big ? 0.027 : 0.26;
             for (let q = 0; q < n; q++) {
-              const dy = A * k * (0.6 * Math.sin(ts * 0.11 + (big ? -(deck.dir ?? 1) : 1) * q * u * f1 + ph) + 0.4 * Math.sin(ts * 0.07 - q * u * f2 + ph * 2));   // (big: both waves travel FORWARD through the cloud)
+              // (`straight`: NO bending, ever. Robb: no waving wisps. Such a cloud only swells and thins along its length.)
+              const dy = (deck.straight ? 0 : 1) * A * k * (0.6 * Math.sin(ts * 0.11 + (big ? -(deck.dir ?? 1) : 1) * q * u * f1 + ph) + 0.4 * Math.sin(ts * 0.07 - q * u * f2 + ph * 2));   // (big: both waves travel FORWARD through the cloud)
               const vs = big ? 1 - 0.03 * A * (0.5 + 0.5 * Math.sin(ts * 0.09 - q * u * f3 + ph * 3)) : 1 + 0.03 * A * Math.sin(ts * 0.09 + q * u * f3 + ph * 3), hh = h2 * k * vs, dw = Math.min(sp, W2 - q * sp);
               t.drawImage(im, q * sp * f, 0, dw * f, im.naturalHeight, q * sp, big ? 2 * A * k + Math.abs(dy) * 0 + (dy + A * k) * 0.5 + (h2 * k - hh) : A * k + dy + (h2 * k - hh) / 2, dw, hh);
             }
@@ -536,7 +596,10 @@ export class SkySprites {
             g.save(); g.translate(x2 + w2 * 0.62, y2 + h2); g.rotate(deck.tilt); g.drawImage(sprites[k2], -w2 * 0.62, -h2, w2, h2); g.restore();
           } else g.drawImage(sprites[k2], x2, y2, w2, h2);
         };
-        if (id2 === id || !sky.morph) put(id, a, deck.flip ?? (deck.base == null && r(8) < 0.5));   // (a designed bank is never mirrored: it was, and stood the wrong way round)                    // (real photo clouds do not cross-fade into one another: half-way it is a double exposure, the smear Robb circled. They change by swelling, flattening and thinning only)
+        // ... and for the soft, wispy kinds it turns into ANOTHER shape of its kind on the way (a slow dissolve from one
+        // to the other: fine for thin cloud, where two half-shapes just read as one changing wisp)
+        if (deck.reshape && deck.into && id2 !== id) { put(id, a * (1 - turn), r(8) < 0.5); put(id2, a * turn, r(12) < 0.5); }
+        else if (id2 === id || !sky.morph) put(id, a, deck.flip ?? (deck.base == null && r(8) < 0.5));   // (a designed bank is never mirrored: it was, and stood the wrong way round)                    // (real photo clouds do not cross-fade into one another: half-way it is a double exposure, the smear Robb circled. They change by swelling, flattening and thinning only)
         else { put(id, a * (1 - mix * (sky.stars ? 0.35 : 0.7)), r(8) < 0.5); put(id2, a * mix, r(12) < 0.5); }
       }
       if (softBank) {
