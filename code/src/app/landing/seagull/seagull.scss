@@ -24,8 +24,10 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  -webkit-mask: url(#gull-mask);
-  mask: url(#gull-mask);
+  /* A mask IMAGE (artifacts/make-gull-mask.py), not the inline SVG <mask> it used to be: Safari does not apply an SVG
+     mask element to HTML content, so there the dove was not cut at all and sat in front of the books and the mug. */
+  -webkit-mask: url(/seagull/mask.png) 0 0 / 100% 100% no-repeat;
+  mask: url(/seagull/mask.png) 0 0 / 100% 100% no-repeat;
   /* photographed in bright midday sun: a touch softer + warmer to sit in
      the scene's light and depth of field */
   filter: blur(0.35px) sepia(0.12) saturate(1.05) brightness(0.96);

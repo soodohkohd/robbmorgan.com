@@ -39,7 +39,7 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       @if (jump(); as j) {
         <div class="jumper-grade">
           <div class="jumper"
-               [style.left.cqw]="(j.x - 25) * px" [style.top.cqw]="(j.y - 25) * px"
+               [style.left.cqw]="(j.x - 25 - 529) * px" [style.top.cqw]="(j.y - 25 - 529) * px"
                [style.--dx]="DRIFT[0] * px + 'cqw'" [style.--dy]="DRIFT[1] * px + 'cqw'"
                (animationend)="$event.target === $event.currentTarget && jumpDone()">
             <!-- solid black behind the legs: no gap ever opens at the hips -->
@@ -251,7 +251,11 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
     .jumper-grade { position: absolute; inset: 0; pointer-events: none; z-index: 150; }
     .jumper {
       position: absolute;
-      width: calc(46 * 0.05988cqw); height: calc(46 * 0.05988cqw);
+      /* LAID OUT AT ITS FULL, FINAL SIZE (24 x 46 scene px) and scaled DOWN to start: it used to be 46 px scaled UP 24
+         times, and Safari draws an element once at its laid-out size and stretches that picture, so the spider filling
+         the screen was a 46-px picture blown up: a blur (Robb, Dec 22 2026). Same centre, same motion: every scale
+         in the keyframes is the old one divided by 24, and left / top are moved out by half the extra size (529). */
+      width: calc(1104 * 0.05988cqw); height: calc(1104 * 0.05988cqw);
       transform-origin: 50% 50%;
       animation: spider-jump 2.05s linear forwards;
     }
@@ -266,18 +270,18 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
        swelling (roughly exponentially) and drifting a little left and down;
        then it HOLDS at its closest for ~1.5 s, twitching, and is gone. */
     @keyframes spider-jump {
-      0%    { transform: translate(0, 0) scale(1) rotate(0deg); }
-      3%    { transform: translate(0, 0.1cqw) scale(0.8, 0.7) rotate(5deg); }
-      8.2%  { transform: translate(calc(var(--dx) * 0.12), calc(var(--dy) * 0.12)) scale(2.4) rotate(-2deg); }
-      12.7% { transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35)) scale(6) rotate(-5deg); }
-      16.4% { transform: translate(calc(var(--dx) * 0.68), calc(var(--dy) * 0.68)) scale(13) rotate(-8deg); }
-      20.5% { transform: translate(var(--dx), var(--dy)) scale(24) rotate(-10deg); opacity: 1; }
-      22%   { transform: translate(var(--dx), var(--dy)) scale(24.6) rotate(-9deg); }
-      40%   { transform: translate(var(--dx), calc(var(--dy) + 0.2cqw)) scale(24.2) rotate(-11deg); }
-      60%   { transform: translate(var(--dx), var(--dy)) scale(24.8) rotate(-9.5deg); }
-      80%   { transform: translate(var(--dx), calc(var(--dy) + 0.15cqw)) scale(24.4) rotate(-10.5deg); }
-      96%   { transform: translate(var(--dx), var(--dy)) scale(25) rotate(-10deg); opacity: 1; }
-      100%  { transform: translate(var(--dx), var(--dy)) scale(26) rotate(-10deg); opacity: 0; }
+      0%    { transform: translate(0, 0) scale(0.0417) rotate(0deg); }
+      3%    { transform: translate(0, 0.1cqw) scale(0.0333, 0.0292) rotate(5deg); }
+      8.2%  { transform: translate(calc(var(--dx) * 0.12), calc(var(--dy) * 0.12)) scale(0.1) rotate(-2deg); }
+      12.7% { transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35)) scale(0.25) rotate(-5deg); }
+      16.4% { transform: translate(calc(var(--dx) * 0.68), calc(var(--dy) * 0.68)) scale(0.5417) rotate(-8deg); }
+      20.5% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(-10deg); opacity: 1; }
+      22%   { transform: translate(var(--dx), var(--dy)) scale(1.025) rotate(-9deg); }
+      40%   { transform: translate(var(--dx), calc(var(--dy) + 0.2cqw)) scale(1.0083) rotate(-11deg); }
+      60%   { transform: translate(var(--dx), var(--dy)) scale(1.0333) rotate(-9.5deg); }
+      80%   { transform: translate(var(--dx), calc(var(--dy) + 0.15cqw)) scale(1.0167) rotate(-10.5deg); }
+      96%   { transform: translate(var(--dx), var(--dy)) scale(1.0417) rotate(-10deg); opacity: 1; }
+      100%  { transform: translate(var(--dx), var(--dy)) scale(1.0833) rotate(-10deg); opacity: 0; }
     }
     :host([data-time='evening']) .jumper-grade { filter: sepia(0.8) saturate(2.1) hue-rotate(-24deg) brightness(0.74) contrast(0.95); }
     :host([data-time='night']) .jumper-grade { filter: brightness(0.55) saturate(0.6); }

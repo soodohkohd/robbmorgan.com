@@ -236,7 +236,10 @@ function palmTrunk(key: string): { segs: TrunkSeg[]; top: string; pivot: [number
   let shift = 0, top = 0, pivot: [number, number] = [0, 0];
   // (shift:) how far the joint under this segment has moved (px per unit sway)
   for (let k = 0; k < TRUNK_SEGS; k++) {
-    const yb = yBot - k * h, yt = yb - h - 1.5;       // 1.5 px up under the next one: no seam
+    // (5 px up under the next one. It was 1.5: enough while the scene underneath still had its own trunks, but the
+    //  background has none now, and where two leaning pieces part by a fraction of a pixel a pale line of water showed
+    //  across the trunk at the joint. Robb's red circles, Dec 22 2026.)
+    const yb = yBot - k * h, yt = yb - h - 5;
     // it bends more the higher it goes: the turn grows with the SQUARE of the height
     const turn = sway * ((k + 1) / TRUNK_SEGS) ** 2;
     const xs = [cx(yb), cx(yt)];
@@ -1056,7 +1059,10 @@ export class Landing {
     const slotSrc = slot === 'a' ? this.slotASrc() : this.slotBSrc();
     if (slotSrc !== this.sceneSrc()) return;
     // (the veil lifts when the palms' texture is in hand too: the background has no palm crowns of its own)
-    void this.preload([slotSrc.replace('/desk-scene-', '/desk-palms-')]).then(() => this.sceneReady.set(true));
+    // (palm 3's own two textures as well: in Safari they arrived after the veil had lifted, and for a moment the palm by
+    //  the window post was a bare trunk with no crown)
+    const tm = /desk-scene-(\w+)\.webp/.exec(slotSrc)?.[1];
+    void this.preload([slotSrc.replace('/desk-scene-', '/desk-palms-'), ...(tm ? [`/palm3a-${tm}.webp`, `/palm3b-${tm}.webp`, `/sky-plane/fronds-${tm}.png`] : [])]).then(() => this.sceneReady.set(true));
     if (slot !== this.activeSlot()) {
       this.activeSlot.set(slot);
       // New scene just became active — the crossfade is now running. Reveal

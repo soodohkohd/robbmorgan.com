@@ -1,30 +1,5 @@
-<!-- Where the outside world shows through the right side of the window, in
-     scene px (scaled to the scene box): white = the gull may show. The
-     monitor, mullion, book stack, mug and desk are cut out (black). -->
-<svg width="0" height="0" aria-hidden="true" style="position:absolute">
-  <defs>
-    <mask id="gull-mask" maskContentUnits="objectBoundingBox">
-      <g transform="scale(0.000598802 0.001062699)">
-        <!-- middle window: the strip above the monitor and everything right
-             of it, and the right window; all down to the desk's back edge
-             (~507). The mullion between them LEANS (perspective): measured
-             row by row in three scenes, its left edge runs 1387.0 at the top
-             -> 1373.9 at the sill, its right edge 1429.0 -> 1416.0. The
-             openings stop half a px / a third of a px short of those edges
-             (they used to stop 2-5 px short: a strip of background showed
-             between the bird and the frame on both sides, Robb). -->
-        <rect x="570" y="0" width="515" height="122" fill="#fff" />
-        <polygon points="1083,0 1386.5,0 1373.4,507 1140,507 1083,502" fill="#fff" />  <!-- right up to the monitor edge (~1083); the desk edge there is ~503 -->
-        <polygon points="1429.3,0 1670,0 1670,507 1416.3,507" fill="#fff" />
-        <!-- book stack -->
-        <polygon points="1202,438 1461,462 1459,520 1127,520 1128,479 1134,471" fill="#000" />
-        <!-- coffee mug: rim ellipse + body -->
-        <ellipse cx="1568" cy="491" rx="70" ry="15" transform="rotate(4.2 1568 491)" fill="#000" /> <!-- the rim tilts: right side ~10 px lower -->
-        <polygon points="1498,486 1638,496 1638,520 1498,520" fill="#000" />
-      </g>
-    </mask>
-  </defs>
-</svg>
+<!-- (Where the dove may show is a mask IMAGE now, public/seagull/mask.png from artifacts/make-gull-mask.py: the
+     inline SVG mask that was here is not applied by Safari.) -->
 
 <!-- Every window pane: tap it (knock sound); two quick taps scare the gull.
      Under the hotspots in DOM order, so the desk objects still click through. -->

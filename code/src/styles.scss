@@ -2785,3 +2785,26 @@ app-landing .mask-warm {
 @supports (-moz-appearance: none) {
   app-landing .scene.scene-swapping .palm-breeze-layer { opacity: 1 !important; }
 }
+
+/* ============================================================
+   LANDING — nothing on the desk scene can be selected
+   (Robb, Dec 22 2026: a double-tap on the glass, which scares the dove
+   off, selected the dove's picture, and it flew away inside a pale blue
+   selection box.) No text or image selection, no image dragging, no tap
+   highlight or long-press menu on touch screens, anywhere in the scene.
+   Zero specificity (:where), so a rule that needs selection keeps it (the
+   debug coordinate read-out); typing fields stay usable (Safari will not
+   type into a field that cannot be selected).
+   ============================================================ */
+/* (the whole landing page, not only the scene box: Safari's Select All still picked up the hidden link list beside it) */
+:where(app-landing, app-landing *) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+app-landing :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}

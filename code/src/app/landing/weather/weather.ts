@@ -39,6 +39,8 @@ const PANES: [number, number, number, number][] = [
   [1420, 0, 1670, 507],    // right window
 ];
 const W = 1670, H = 941;
+/** How far down the window glass goes, scene px (the glass masks end at y 508): the rain's canvas and wet layer stop here. */
+const GLASS_H = 510;
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 /** STORM LIGHTNING, Robb's timetable (Dec 21 2026; ms; all module scope, so a round trip to another page keeps it):
@@ -258,13 +260,19 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
     :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='night']) .wx { --glass: url(/glass/wet-afternoon.png); }
     .wx > * { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
     canvas { width: 100%; height: 100%; }
+    /* THE RAIN'S TWO BIG LAYERS COVER THE GLASS ONLY, not the whole scene: the window ends at y 508 of 941, so the
+       drops' canvas and the wet-glass blur are the top 54.2% of the view (they were full height: nearly half of every
+       frame's drawing and blurring was spent on the desk, where the mask then threw it away). Fewer pixels to draw
+       and to blur on every frame, which matters most in Safari. */
+    .wx > canvas, .wx > .wet { bottom: auto; height: ${GLASS_H / H * 100}%; }
 
     /* --- rain: wet glass, grey sky --- */
     .wet {
       --tint: 92, 102, 112;
       /* low grey overcast: heaviest in the sky, lighter over the water */
-      background: linear-gradient(to bottom, rgba(var(--tint), 0.62) 0%, rgba(var(--tint), 0.5) 20%,
-        rgba(var(--tint), 0.32) 40%, rgba(var(--tint), 0.26) 100%);
+      /* (the stops are for the glass-high layer: the same colours at the same heights of the scene as before) */
+      background: linear-gradient(to bottom, rgba(var(--tint), 0.62) 0%, rgba(var(--tint), 0.5) 36.9%,
+        rgba(var(--tint), 0.32) 73.8%, rgba(var(--tint), 0.306) 100%);
       -webkit-backdrop-filter: blur(1.6px) saturate(0.35) brightness(0.78) contrast(0.85);
       backdrop-filter: blur(1.6px) saturate(0.35) brightness(0.78) contrast(0.85);
     }
@@ -869,7 +877,7 @@ export class WeatherFx {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const c = this.canvas().nativeElement;
     c.width = Math.max(1, Math.round(r.width * dpr));
-    c.height = Math.max(1, Math.round(r.height * dpr));
+    c.height = Math.max(1, Math.round(r.height * GLASS_H / H * dpr));
   }
 
   private clear(): void {
@@ -956,7 +964,7 @@ export class WeatherFx {
     const c = this.canvas().nativeElement;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+    ctx.setTransform(c.width / W, 0, 0, c.height / GLASS_H, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const k = night ? 0.55 : 1;
 

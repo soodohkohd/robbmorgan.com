@@ -234,44 +234,42 @@ function leaveRoom(): void {
   });
 }
 
+/** The part of the scene each canvas covers, scene px [x, y, w, h]: the show in the open left pane (its mask's
+ *  bounds: 230-718 x 0-501), the copy through the curtain (1-317 x 0-334), the reflection on the bay (385-516 x 215-334). */
+const MAIN = [220, 0, 510, 512] as const, THRU = [0, 0, 330, 346] as const, REFL = [372, 205, 156, 140] as const;
+const CQW = 100 / 1670;
+
 @Component({
   selector: 'app-fireworks',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (theme()) {
     <canvas #c aria-hidden="true"></canvas>
     <canvas #t class="through" aria-hidden="true"></canvas>
-    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-      <!-- seen through the sheer curtain: the weave bends the light (fine
-           sideways ripple along the folds), then the fabric softens it -->
-      <filter id="fw-weave" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.02 0.3" numOctaves="2" seed="11" result="w" />
-        <feDisplacementMap in="SourceGraphic" in2="w" scale="9" xChannelSelector="R" yChannelSelector="G" />
-        <feGaussianBlur stdDeviation="1.2" />
-      </filter>
-      <filter id="fw-ripple" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.015 0.22" numOctaves="2" seed="7" result="n">
-          <animate attributeName="baseFrequency" dur="6s" repeatCount="indefinite"
-                   values="0.015 0.22; 0.017 0.26; 0.014 0.2; 0.015 0.22" />
-        </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
     <canvas #r class="reflection" aria-hidden="true"></canvas>
   }`,
   styles: `
     :host { position: absolute; inset: 0; pointer-events: none; }
+    /* EACH CANVAS COVERS ONLY ITS OWN PART OF THE SCENE (boxes in scene px: MAIN, THRU, REFL below), not the whole
+       view. They used to be three full-scene canvases, two of them run through an SVG displacement filter every
+       frame: Safari works those filters out on the processor, over 6 million pixels each, and the whole desk dropped
+       to 4 frames a second while a show was on (Robb, Dec 22 2026). The masks are still whole-scene pictures: sized
+       to the scene (100cqw) and slid back by each box's corner. */
     canvas {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      -webkit-mask: url(/night/fireworks-mask.png) no-repeat 0 0 / 100% 100%;
-      mask: url(/night/fireworks-mask.png) no-repeat 0 0 / 100% 100%;
+      position: absolute;
+      left: ${MAIN[0] * CQW}cqw; top: ${MAIN[1] * CQW}cqw; width: ${MAIN[2] * CQW}cqw; height: ${MAIN[3] * CQW}cqw;
+      -webkit-mask: url(/night/fireworks-mask.png) no-repeat -${MAIN[0] * CQW}cqw -${MAIN[1] * CQW}cqw / 100cqw auto;
+      mask: url(/night/fireworks-mask.png) no-repeat -${MAIN[0] * CQW}cqw -${MAIN[1] * CQW}cqw / 100cqw auto;
     }
     /* the same show seen THROUGH the sheer curtain: a copy of the canvas,
        rippled by the weave, softened and dimmed, only where the curtain
        hangs over the window */
     canvas.through {
-      -webkit-mask: url(/night/fireworks-curtain-mask.png) no-repeat 0 0 / 100% 100%;
-      mask: url(/night/fireworks-curtain-mask.png) no-repeat 0 0 / 100% 100%;
-      filter: url(#fw-weave);
+      left: ${THRU[0] * CQW}cqw; top: ${THRU[1] * CQW}cqw; width: ${THRU[2] * CQW}cqw; height: ${THRU[3] * CQW}cqw;
+      -webkit-mask: url(/night/fireworks-curtain-mask.png) no-repeat -${THRU[0] * CQW}cqw -${THRU[1] * CQW}cqw / 100cqw auto;
+      mask: url(/night/fireworks-curtain-mask.png) no-repeat -${THRU[0] * CQW}cqw -${THRU[1] * CQW}cqw / 100cqw auto;
+      /* (the weave's ripple is drawn into the canvas, frame(): an SVG displacement filter here cost Safari a third of
+         its frames; only the fabric's softening is left to CSS, which every browser does on the graphics card) */
+      filter: blur(1.2px);
       /* additive, not screen: on the pale, lamp-lit fabric a screened copy
          all but vanished, and a shell bursting behind it must still read */
       opacity: 0.65;
@@ -280,9 +278,11 @@ function leaveRoom(): void {
     /* their REFLECTION on the bay: the stars mirrored about the far water
        line, squashed by the viewing angle, broken up by rippling water */
     canvas.reflection {
-      -webkit-mask: url(/night/fireworks-water-mask.png) no-repeat 0 0 / 100% 100%;
-      mask: url(/night/fireworks-water-mask.png) no-repeat 0 0 / 100% 100%;
-      filter: url(#fw-ripple) blur(0.6px);
+      left: ${REFL[0] * CQW}cqw; top: ${REFL[1] * CQW}cqw; width: ${REFL[2] * CQW}cqw; height: ${REFL[3] * CQW}cqw;
+      -webkit-mask: url(/night/fireworks-water-mask.png) no-repeat -${REFL[0] * CQW}cqw -${REFL[1] * CQW}cqw / 100cqw auto;
+      mask: url(/night/fireworks-water-mask.png) no-repeat -${REFL[0] * CQW}cqw -${REFL[1] * CQW}cqw / 100cqw auto;
+      /* (the water's ripple is in the drawing too, frame()) */
+      filter: blur(0.6px);
       opacity: 0.7;
       mix-blend-mode: screen;
     }
@@ -451,7 +451,7 @@ export class Fireworks {
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
     const ctx = el.getContext('2d');
     if (!ctx || !w) return;
-    const k = w / 1670;                                   // scene px -> canvas px
+    const k = w / MAIN[2];                                // scene px -> canvas px
 
     while (heard.length && heard[0].t <= t) {              // the ones heard from the other page
       const h = heard.shift()!;
@@ -459,7 +459,9 @@ export class Fireworks {
     }
     schedule(t, theme, (boost, fan) => this.launch(theme, boost, fan));
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(1, 0, 0, 1, -MAIN[0] * k, -MAIN[1] * k);     // (everything below is drawn in scene px x k)
     ctx.globalCompositeOperation = 'lighter';
 
     // sky glow from each burst (NOT reflected: drawn before the stars, and the
@@ -557,9 +559,22 @@ export class Fireworks {
     // the copy seen through the curtain
     const tc = this.through()?.nativeElement;
     if (tc) {
-      if (tc.width !== w || tc.height !== h) { tc.width = w; tc.height = h; }
+      const tw = Math.round(THRU[2] * k), th = Math.round(THRU[3] * k);
+      if (tc.width !== tw || tc.height !== th) { tc.width = tw; tc.height = th; }
       const t2 = tc.getContext('2d');
-      if (t2) { t2.clearRect(0, 0, w, h); t2.drawImage(el, 0, 0); }
+      if (t2) {
+        t2.clearRect(0, 0, tw, th);
+        // THE WEAVE bends the light: fine sideways ripples that change quickly down the fabric and slowly across it.
+        // The copy is laid in thin level bands, each slid sideways by a fixed amount for its height (two unrelated
+        // waves, +-4 scene px). It was an SVG turbulence + displacement filter; this is a few dozen copies of a strip.
+        const band = Math.max(2, Math.round(1.6 * k)), ox = (MAIN[0] - THRU[0]) * k, oy = (MAIN[1] - THRU[1]) * k;
+        for (let y = 0; y < th; y += band) {
+          const sy = y - oy;
+          if (sy + band <= 0 || sy >= h) continue;
+          const yy = y / k, off = (2.6 * Math.sin(yy * 0.83 + 1.3) + 1.6 * Math.sin(yy * 2.07 + 4.1)) * k;
+          t2.drawImage(el, 0, sy, w, band, ox + off, y, w, band);
+        }
+      }
     }
 
     // the reflection: each star mirrored about the far water line (squashed
@@ -569,10 +584,13 @@ export class Fireworks {
     // the broad glow lit a visible patch of water).
     const rc = this.reflection()?.nativeElement;
     if (rc) {
-      if (rc.width !== w || rc.height !== h) { rc.width = w; rc.height = h; }
+      const rw = Math.round(REFL[2] * k), rh = Math.round(REFL[3] * k);
+      if (rc.width !== rw || rc.height !== rh) { rc.width = rw; rc.height = rh; }
       const r2 = rc.getContext('2d');
       if (r2) {
-        r2.clearRect(0, 0, w, h);
+        r2.setTransform(1, 0, 0, 1, 0, 0);
+        r2.clearRect(0, 0, rw, rh);
+        r2.setTransform(1, 0, 0, 1, -REFL[0] * k, -REFL[1] * k);
         r2.globalCompositeOperation = 'lighter';
         // each burst also throws a brief, faint wash of its colour over the
         // bay (wide and flat, so a shell over the town still touches the
@@ -597,13 +615,16 @@ export class Fireworks {
           const a = (f < 0.35 ? f / 0.35 : 1) * Math.min(1, Math.hypot(s.x - s.ox, s.y - s.oy) / s.reach) ** 2;
           if (a <= 0.02) continue;
           const ry = WATER_Y + SQUASH * (WATER_Y - s.y);    // y' = WATER + SQUASH * (WATER - y)
+          // RIPPLING WATER: each reflection is nudged sideways and a little up and down by where it lies on the water
+          // and by the time, on two slow waves (it was an animated SVG displacement filter, costly in Safari)
+          const rx = s.x + 2.2 * Math.sin(ry * 0.9 + t * 0.0021 + s.x * 0.05) + 1.2 * Math.sin(ry * 2.1 - t * 0.0034), rj = 0.9 * Math.sin(s.x * 0.31 + t * 0.0027);
           if (ry < WATER_Y || ry > FLOOR_Y + 12) continue;
           const len = 3 + (ry - WATER_Y) * 0.14;            // scene px: 3 far out, ~18 near
           const sw = s.size * 1.3;
           r2.fillStyle = hexA(s.col, a * 0.34);             // the long faint smear
-          r2.fillRect((s.x - sw / 2) * k, (ry - len * 0.3) * k, sw * k, len * k);
+          r2.fillRect((rx - sw / 2) * k, (ry + rj - len * 0.3) * k, sw * k, len * k);
           r2.fillStyle = hexA(s.col, a * 0.8);              // its bright core
-          r2.fillRect((s.x - sw / 2) * k, (ry - len * 0.1) * k, sw * k, len * 0.38 * k);
+          r2.fillRect((rx - sw / 2) * k, (ry + rj - len * 0.1) * k, sw * k, len * 0.38 * k);
         }
       }
     }
