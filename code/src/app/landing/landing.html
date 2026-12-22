@@ -46,7 +46,7 @@
       [src]="slotASrc()"
       alt="A walnut writing desk in front of a wide window overlooking the Southern California coast."
       (load)="onSlotLoad('a')"
-      decoding="async"
+      decoding="sync"
     />
     <img
       class="scene-image"
@@ -54,7 +54,7 @@
       [src]="slotBSrc()"
       alt=""
       (load)="onSlotLoad('b')"
-      decoding="async"
+      decoding="sync"
       aria-hidden="true"
     />
 
@@ -126,20 +126,12 @@
         </mask>
       </defs>
     </svg>
-    <!-- Clean plate: the scene with the swaying crowns painted OUT
-         (artifacts/make-palm-plates.py), under the breeze layers, so the
-         static palms never show beside a swaying copy. -->
-    <!-- TWO of them, one per scene-image slot, each holding ITS slot's time of day and cross-fading by the same class
-         and the same timing as the two scene images under them: so through a change of scene the plate is always
-         the same blend as the picture round it. (One plate that swapped its own picture ran out of step with the
-         scene's dissolve, and its box showed as a rectangle on the water under the horizon; Robb, Dec 22.) -->
-    <div class="palm-plate slot-a" [class.is-active]="activeSlot() === 'a'" [style.background-image]="plateFor(slotASrc())" aria-hidden="true"></div>
-    <div class="palm-plate slot-b" [class.is-active]="activeSlot() === 'b'" [style.background-image]="plateFor(slotBSrc())" aria-hidden="true"></div>
+    <!-- (The palm clean plate is BAKED INTO the scene images now, artifacts/make-baked-scene.py: no layer for it.) -->
     <!-- The painted clouds, drifting left -> right (sky-clouds/). Above the
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
     @if (skyMounted()) {
-      <app-sky-sprites [time]="shownTime()" [next]="nextTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 4 : 1" [overcast]="shownWeather() === 'rain'" />
+      <app-sky-sprites [time]="shownTime()" [next]="nextTime()" [starMinutes]="pickerSelection()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 4 : 1" [overcast]="shownWeather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
@@ -491,6 +483,9 @@
          scene pictures that are actually showing). Two blend layers over the whole view, the
          view through the glass and the room each with its own colour; the monitor's screen is left out (it
          makes its own light). Above everything outside and the weather, under the lamps, lights and hotspots. -->
+    <!-- Keeps the four frond masks DECODED (styles.scss .mask-warm): they differ per time of day, and one that is
+         first painted at a change of scene is not there for a few frames, so the palm crowns it cuts blinked. -->
+    <i class="mask-warm" aria-hidden="true"></i>
     <div class="tod-grade tod-mul" aria-hidden="true"><i></i></div>
     <div class="tod-grade tod-dodge" aria-hidden="true"><i></i></div>
 

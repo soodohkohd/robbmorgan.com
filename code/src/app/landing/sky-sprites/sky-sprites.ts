@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
-import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
+import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
 
 const W = 1670, H = 200, CQW = 100 / 1670;
 /** The cloud sprites (code/public/sky/cloud-<n>.png, from artifacts/make-cloud-sprites.py): [w, h] scene px. */
@@ -164,7 +164,7 @@ const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; spri
   // a `moving` sky); only the stars and the moon show. Do not turn clouds on for night.
   night: {
     // (fewer and fainter than first shown: Robb, "too much"; and a low deck, so there is movement under the moon too)
-    soft: 0.3, stretch: 1.15, sprite: 'cloud-d', lit: 'cloud-n', morph: true, moon: [1574.5, 126, 230], mask: 'evening', stars: 260,
+    soft: 0.3, stretch: 1.15, sprite: 'cloud-d', lit: 'cloud-n', morph: true, moon: [1574.5, 126, 230], mask: 'evening', stars: 900,
     decks: [
       { gap: 620, y: [6, 50], scale: [1.1, 1.6], alpha: [0.95, 1], speed: 1.25, seed: 211 },
       { gap: 560, y: [56, 104], scale: [1.0, 1.45], alpha: [0.95, 1], speed: 0.9, seed: 223 },
@@ -529,6 +529,36 @@ const rnd = (k: number, s: number) => { const v = Math.sin(k * 127.1 + s * 311.7
  * sky/mask-<time>.png; mounted after the palm clean plate. Off under
  * reduced motion.
  */
+/** The night stars' travel (see draw()): the pattern's size (a little wider than the scene, so a star wraps out of
+ *  sight), the direction they move in (up and to the LEFT, ~30 deg above level) and how fast, px a second. */
+const STAR_W = W + 40, STAR_H = 184, STAR_DIR = [0.545, 0.839] as const;
+// (DIRECTION: the window looks WEST over the Pacific (the sun sets there in the evening scene), from 33 deg north. Stars
+//  in the west are SETTING: they slide down and to the right, at 90 - 33 = 57 deg from level. That is what a real sky
+//  does here; Robb asked for a suggestion after trying up-right and up-left. Real rate: 15 deg an hour, ~0.1 px/s.)
+/** Seconds to add to UTC seconds-of-day to get San Diego's (worked out once; the stars' live clock). */
+const SD_SHIFT = (() => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
+    const n = (t: string) => Number(parts.find(p => p.type === t)?.value ?? 0);
+    return (n('hour') % 24) * 3600 + n('minute') * 60 + n('second') - Math.floor(Date.now() / 1000) % 86400;
+  } catch { return -8 * 3600; }
+})();
+const STAR_SPEED = 0.1;   // the REAL rate: the sky turns 15 deg an hour; the scene is ~25 px a degree, so ~375 px an hour. (18, the big plane's speed, was used to judge the motion.)
+
+/** The sky masks as canvases whose ALPHA is the mask (the PNGs are greyscale: white = sky), made once each. */
+const MASKS = new Map<string, HTMLCanvasElement>();
+const maskName = (time: string) => SKIES[time]?.mask ?? time;
+function maskCanvas(name: string, img: HTMLImageElement): void {
+  if (MASKS.has(name)) return;
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
+  g.putImageData(d, 0, 0);
+  MASKS.set(name, c);
+}
+
 @Component({
   selector: 'app-sky-sprites',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -543,23 +573,16 @@ const rnd = (k: number, s: number) => { const v = Math.sin(k * 127.1 + s * 311.7
        dissolve, in step with the scene's own, never a cut (the canvas is opaque: redrawn at once it jumped ahead) */
     /* the live wisps (WebGL), over the 2D sky */
     .wg { position: absolute; inset: 0; }
-    .was { position: absolute; inset: 0; opacity: 0; -webkit-mask: var(--wm) 0 0 / 100% 100% no-repeat; mask: var(--wm) 0 0 / 100% 100% no-repeat; -webkit-mask-mode: luminance; mask-mode: luminance; }
+    .was { position: absolute; inset: 0; opacity: 0; }
     canvas { display: block; width: 100%; height: 100%; }
-    .sky {
+    /* THE SKY'S MASK IS DRAWN INTO THE CANVAS (draw(), destination-in), not set as a CSS mask. A CSS mask image that
+       changes with the time of day is decoded when it is first painted: in a real, GPU-drawn browser the sky canvas
+       was masked by a picture not yet there and vanished for a few frames at every change of scene, the photo's own
+       sky flashing through (Robb, many times; never seen in a software-drawn test browser). Only the thin live
+       wisps (WebGL) still take theirs from CSS. */
+    .wg {
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
       -webkit-mask-mode: luminance; mask-mode: luminance;
-    }
-    /* During a change of time of day the NEW sky is cut to the OLD sky's mask as well (--m2). The masks differ: mid-day's
-       runs down to the skyline, evening's and night's stop ~15 px above it. Without this the new sky stood at once, at
-       full strength, in the strip the old sky's fading snapshot does not cover: a bright band along the horizon in
-       both windows for as long as the change took (Robb's red box). Cut to both, that strip shows the scene picture's
-       own dissolve; the new mask alone takes over when the change is done. */
-    :host(.swap) .sky {
-      -webkit-mask-image: var(--m), var(--m2); mask-image: var(--m), var(--m2);
-      -webkit-mask-size: 100% 100%, 100% 100%; mask-size: 100% 100%, 100% 100%;
-      -webkit-mask-repeat: no-repeat, no-repeat; mask-repeat: no-repeat, no-repeat;
-      -webkit-mask-composite: source-in; mask-composite: intersect;
-      -webkit-mask-mode: luminance, luminance; mask-mode: luminance, luminance;
     }
     /* The far banks seen THROUGH the sheer curtain (Robb: they are behind the curtains too): the same
        clouds, softened by the fabric and at the strength the glass mask gives the view behind it (32%).
@@ -584,6 +607,8 @@ export class SkySprites {
   readonly time = input.required<string>();
   /** The time of day that is coming next (Landing names it before it changes the scene): got ready out of sight. */
   readonly next = input('');
+  /** The picker's time, minutes after midnight, or null = live: the night stars stand where that hour puts them. */
+  readonly starMinutes = input<number | null>(null);
   readonly hidden = input(false);
   /** Scene px / s: very slow on a clear or rainy day, quicker in wind. */
   readonly speed = input(2.2);
@@ -679,14 +704,29 @@ export class SkySprites {
     const c = this.cv().nativeElement, w = this.was().nativeElement;
     if (!c.width) return;
     w.width = c.width; w.height = c.height;
-    const wc = w.getContext('2d'); wc?.drawImage(c, 0, 0); if (this.gl) wc?.drawImage(this.wg().nativeElement, 0, 0, c.width, c.height);
-    w.style.setProperty('--wm', this.shownMask);
+    const wc = w.getContext('2d');
+    if (wc) {
+      // the wisps (cut to the mask here: their canvas takes it from CSS), then the sky itself, already cut, under them
+      wc.globalCompositeOperation = 'source-over'; wc.clearRect(0, 0, w.width, w.height);
+      const mk = MASKS.get(this.shownMask);
+      if (this.gl && mk) { wc.drawImage(this.wg().nativeElement, 0, 0, c.width, c.height); wc.globalCompositeOperation = 'destination-in'; wc.drawImage(mk, 0, 0, c.width, c.height); }
+      wc.globalCompositeOperation = 'destination-over'; wc.drawImage(c, 0, 0);
+      wc.globalCompositeOperation = 'source-over';
+    }
     this.unfollow?.(); this.unfollow = undefined;
     // (a change of time of day: the old sky goes exactly as the old scene picture goes, frame by frame: scene-fade.ts)
     if (scene) {
       const host = this.hostEl.nativeElement;
-      host.style.setProperty('--m2', this.shownMask); host.classList.add('swap');
-      this.unfollow = followScene(w, this.time(), () => host.classList.remove('swap'));
+      void host;
+      // (while the old sky goes, the new one is cut to the old sky's mask too: see draw())
+      this.swapMask = this.shownMask;
+      // (the live clouds' own canvas comes in WITH the scene: at full strength from the start it stood, uncovered, in
+      //  the strip under the old sky's snapshot wherever the new mask reaches lower: a white band along the skyline)
+      const wg = this.wg().nativeElement, to = this.time();
+      wg.style.opacity = '0';
+      const offWg = onSceneMix(() => { wg.style.opacity = String(sceneShare(to)); });
+      const stop = followScene(w, to, () => { this.swapMask = ''; offWg(); wg.style.opacity = ''; });
+      this.unfollow = () => { stop(); offWg(); wg.style.opacity = ''; this.swapMask = ''; };
       return;
     }
     w.style.transition = 'none'; w.style.opacity = '1'; void w.offsetWidth;
@@ -694,7 +734,8 @@ export class SkySprites {
   }
   private unfollow?: () => void;
   private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
-  private shownMask = '';
+  private shownMask = '';   // the NAME of the mask the sky on screen is cut to
+  private swapMask = '';
   private wasOvercast = false;
   private base: HTMLImageElement | null = null;
   private sprites: HTMLImageElement[] = [];
@@ -705,7 +746,7 @@ export class SkySprites {
   private ridge: HTMLCanvasElement | null = null;
   private tmp: HTMLCanvasElement | null = null;
   private cover = 0;
-  glassUrl(): string { return `url(/glass/mask-${this.time()}.png)`; }
+  glassUrl(): string { return 'url(/glass/mask-afternoon.png)'; }   // (one file: the four are identical)
   maskUrl(): string { return `url(/sky/mask-${SKIES[this.time()]?.mask ?? this.time()}.png)`; }
   private raf = 0;
   private load = 0;
@@ -729,7 +770,7 @@ export class SkySprites {
   private loadSky(time: string): Promise<HTMLImageElement[]> {
     const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
     const sk = SKIES[time], set = sk.sprite ?? 'cloud';
-    return Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]);
+    return Promise.all([img(`/sky/mask-${maskName(time)}.png`).then(m => { maskCanvas(maskName(time), m); }, () => undefined).then(() => img(`/sky/base-${time}.png`)), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]);
   }
   private held: { time: string; pics: HTMLImageElement[] } | null = null;
   /** The time of day that is COMING: its sky is got ready out of sight, and Landing is told (scene-fade.ts). */
@@ -759,7 +800,7 @@ export class SkySprites {
       // (a change of time of day: the old time's clouds go with the old sky, quickly, over the scene's 700 ms; the NEW
       //  time's clouds are not there yet. They grow in afterwards, from 0.5 s on, over 1.3 s: see `pres` in draw.)
       if (this.loadedFor && this.loadedFor !== time) this.arrivedAt = performance.now();
-      this.loadedFor = time; this.shownMask = this.maskUrl();
+      this.loadedFor = time; this.shownMask = maskName(time);
       this.draw(); this.ready.set(true); this.start();
     }
   }
@@ -789,22 +830,63 @@ export class SkySprites {
     const oc = this.overcast();
     if (oc !== this.wasOvercast) { this.wasOvercast = oc; if (this.loadedFor) this.dissolve(1200, 'ease'); }   // (rain's sky comes and goes over the weather's 1.2 s)
     if (sky.stars && !oc) {
-      // STARS, drawn UNDER the clouds (Robb: realism): the whole sky has them
-      // now that it is clear, a passing cloud hides the ones behind it, and
-      // they come back out as it moves on. More of the faint ones than the
-      // bright; thinned out toward the moon (its glow drowns them) and toward
-      // the horizon (haze); each twinkles on its own slow rhythm.
+      // STARS, drawn UNDER the clouds (a passing cloud hides the ones behind it). Robb, Dec 22 2026: more realistic.
+      // What a real sky over a lit coast under a full moon looks like, and the evenly sized white dots did not:
+      //  - BRIGHTNESS falls off steeply: a handful of bright stars, a few dozen middling ones, and a great many at the
+      //    edge of sight (most of the count is those). Size goes with brightness; the faint ones are sub-pixel points.
+      //  - the bright ones have a small soft GLOW round a tight core, not a hard disc;
+      //  - they are not spread evenly: the sky has richer and emptier patches;
+      //  - MOONLIGHT washes them out, gradually, over a wide area round the moon; HAZE dims and warms them toward
+      //    the horizon, where only the brighter ones get through;
+      //  - COLOUR is mostly white to faintly blue, a few warm ones;
+      //  - they TWINKLE quickly and slightly, not on a slow pulse: hardly at all overhead, clearly low down, and the
+      //    bright ones most (two unrelated rhythms each, so none looks like a blinking light).
       const [mx, my] = sky.moon ?? [-999, -999];
+      const ss = (a: number, b: number, v: number) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+      // THE SKY TURNS (Robb, Dec 22 2026): through the night the stars travel up and to the LEFT (bottom right to
+      // top left, about 30 deg above level), very slowly. Each star keeps its own place in the pattern; the whole pattern
+      // slides and wraps: one that leaves at the top or the left comes back in at the skyline or the right. Everything
+      // that depends on WHERE a star is (haze, the moon's glow, brightness with height) is worked out from where it is
+      // now and changes smoothly, so a small faint star low down grows brighter as it climbs and new faint ones come
+      // in behind it; nothing pops on or off. STAR_SPEED is px a second along that line: 18 for now, the big plane's
+      // speed, so the motion can be judged; to be slowed to the real rate once he has agreed it.
+      // THE STARS FOLLOW THE SCENE'S CLOCK (Robb): where they stand is a function of the time of night. Live, that is
+      // San Diego's clock, running; with the picker's slider moved it is the slider's time, so dragging it through
+      // the night turns the sky with it (an hour of clock = 360 px along their line). Counted from noon, so the
+      // pattern's wrap falls in daylight.
+      const pick = this.starMinutes();
+      const clock = pick != null ? pick * 60 : (Date.now() / 1000 + SD_SHIFT) % 86400;
+      const travel = ((clock + 43200) % 86400) * STAR_SPEED;
+      // THE PATTERN (Robb's reference photo, Dec 22 2026: a clear dark sky over hills): stars spread EVENLY over the
+      // whole sky, a great many small ones, a fair number of middling ones, a few bright; all the way down, only
+      // dimmed by the haze in the last stretch above the skyline. No left / right bias, no patches, no brightening
+      // with height (all tried earlier the same day). Round the moon its glow still takes the small ones: only a few
+      // brighter stars show there (his rule).
       for (let n = 0; n < sky.stars; n++) {
         const r = (j: number) => rnd(n, 900 + j);
-        const x = r(0) * W, y = Math.pow(r(1), 1.25) * 176;
-        const near = Math.hypot(x - mx, y - my);
-        if (near < 60 + r(2) * 150 || r(3) < (y - 120) / 90) continue;
-        const mag = Math.pow(r(4), 2.6);                          // few bright, many faint
-        const tw = 0.78 + 0.22 * Math.sin(ts * (0.5 + r(5) * 1.4) + r(6) * 6.283);
-        g.globalAlpha = Math.min(1, (0.28 + 0.72 * mag) * tw);
-        g.fillStyle = r(7) < 0.2 ? '#ffe9cf' : r(7) < 0.5 ? '#cfe0ff' : '#f2f6ff';
-        const rad = 0.42 + 0.75 * mag;
+        const x0 = r(0) * STAR_W, y0 = r(1) * STAR_H;
+        const x = (((x0 + travel * STAR_DIR[0]) % STAR_W) + STAR_W) % STAR_W - 20;
+        const y = (((y0 + travel * STAR_DIR[1]) % STAR_H) + STAR_H) % STAR_H;
+        let mag = Math.pow(r(4), 3.4);                                                    // many faint, some middling, few bright
+        // (Robb: HALF as many bright ones, nothing else changed. Every second star that would be bright is a small
+        //  one instead, so the total stays the same.)
+        if (mag > 0.45 && r(13) < 0.5) mag *= 0.25;
+        const low = ss(118, STAR_H, y);
+        const dMoon = Math.hypot(x - mx, y - my);
+        const wash = ss(70, 330, dMoon);                                                  // the moon's glow: 0 beside it .. 1 well away
+        const holds = ss(0.45, 0.6, mag) * ss(40, 70, dMoon);                             // a brighter star holds its own in the glow
+        const b = (0.36 + 0.64 * mag) * Math.max(wash, 0.85 * holds) * (1 - 0.85 * low) * (1 - ss(STAR_H - 12, STAR_H, y));
+        if (b < 0.02) continue;
+        const amp = (0.05 + 0.25 * low) * (0.45 + 0.55 * Math.sqrt(mag));
+        const tw = 1 + amp * (0.6 * Math.sin(ts * (2.2 + r(5) * 5) + r(6) * 6.283) + 0.4 * Math.sin(ts * (5.5 + r(2) * 7) + r(3) * 6.283));
+        const c = r(7), warm = c < 0.1 + 0.2 * low;
+        g.fillStyle = warm ? (c < 0.05 ? '#ffd2a6' : '#ffeedd') : c < 0.72 ? '#f3f6ff' : '#cddcff';
+        const rad = 0.4 + 0.55 * Math.pow(mag, 1.4), al = Math.min(1, b * tw);
+        if (mag > 0.6) {                                                                  // the glow of a bright one
+          g.globalAlpha = al * 0.07; g.beginPath(); g.arc(x, y, rad * 3, 0, 6.283); g.fill();
+          g.globalAlpha = al * 0.16; g.beginPath(); g.arc(x, y, rad * 1.8, 0, 6.283); g.fill();
+        }
+        g.globalAlpha = al;
         g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill();
       }
       g.globalAlpha = 1;
@@ -1165,6 +1247,15 @@ export class SkySprites {
       o.fillStyle = gr; o.fillRect(0, 0, W, H);
       g.filter = 'none'; g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
       g.drawImage(off, 0, 0);
+    }
+    // the sky's mask, drawn in (see the note on .wg in the styles); during a change of scene the old sky's too
+    const mk = MASKS.get(maskName(this.time()));
+    if (mk) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in';
+      g.drawImage(mk, 0, 0, c.width, c.height);
+      const m2 = this.swapMask ? MASKS.get(this.swapMask) : null;
+      if (m2 && m2 !== mk) g.drawImage(m2, 0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'source-over';
     }
   }
 

@@ -2755,3 +2755,33 @@ app-landing .scene .palm-plate.slot-a { opacity: 0; transition: opacity 0s linea
 app-landing .scene .palm-plate.slot-a.is-active { opacity: 1; transition: none; }
 app-landing .scene .palm-plate.slot-b { opacity: 0; transition: opacity 700ms var(--ease-soft); }
 app-landing .scene .palm-plate.slot-b.is-active { opacity: 1; }
+
+/* The frond masks of all four times of day, in use at all times by one all-but-invisible element at the size the palm
+   layers use them, so the browser keeps them decoded (see landing.html .mask-warm). */
+app-landing .mask-warm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 28%;
+  pointer-events: none;
+  opacity: 0.004;
+  background: #000;
+  -webkit-mask-image: url(/sky-plane/fronds-morning.png), url(/sky-plane/fronds-afternoon.png), url(/sky-plane/fronds-evening.png), url(/sky-plane/fronds-night.png);
+  mask-image: url(/sky-plane/fronds-morning.png), url(/sky-plane/fronds-afternoon.png), url(/sky-plane/fronds-evening.png), url(/sky-plane/fronds-night.png);
+  -webkit-mask-size: 100cqw auto;
+  mask-size: 100cqw auto;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* The background has NO palm crowns or tall trunks of its own any more (baked out, artifacts/make-baked-scene.py):
+   the palm layers must always be there. Under reduced motion they stand still instead of being hidden, and Firefox
+   no longer hides them for a change of scene. */
+@media (prefers-reduced-motion: reduce) {
+  app-landing .scene .palm-breeze-layer { display: block !important; animation: none !important; }
+  app-landing .scene .palm-breeze-layer .branch { animation: none !important; }
+}
+@supports (-moz-appearance: none) {
+  app-landing .scene.scene-swapping .palm-breeze-layer { opacity: 1 !important; }
+}

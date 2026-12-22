@@ -23,7 +23,7 @@ import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { OceanFlow } from './ocean-flow/ocean-flow';
 import { prepareSurf } from './beach-wave/beach-wave';
-import { layersReady, onSceneMix, sceneDissolving, sceneShare, startSceneDissolve } from './scene-fade';
+import { SCENE_FADE_MS, layersReady, onSceneMix, sceneDissolving, sceneProgress, sceneShare, startSceneDissolve } from './scene-fade';
 import { BeachWave, WAVE_CANVAS } from './beach-wave/beach-wave';
 import { SkyClouds } from './sky-clouds/sky-clouds';
 import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
@@ -292,7 +292,7 @@ const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries([
 /** Every picture the desk needs to show `time` (besides the scene image itself). */
 function sceneAssets(time: string): string[] {
   const skyMask = time === 'night' ? 'evening' : time === 'afternoon' ? 'afternoon-low' : time;
-  return [`/palm-plate-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
+  return [`/desk-palms-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
     `/ocean/water-${time}.webp`, `/ocean/mask-${time}.png`, `/ocean/calm-${time}.webp`, '/ocean/front.png',
     `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, `/glass/mask-${time}.png`,
     ...({ morning: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(n => 'cloud-w-' + n), afternoon: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 'cloud-a-' + n), evening: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap(n => ['cloud-we-' + n, 'cloud-wy-' + n]),
@@ -507,7 +507,7 @@ export class Landing {
   private applyMix(): void {
     const root = this.hostEl.nativeElement as HTMLElement;
     const imgs = [...root.querySelectorAll<HTMLElement>('img.scene-image')];
-    const pairs: [HTMLElement | null, HTMLElement | null][] = [[imgs[0] ?? null, imgs[1] ?? null], [root.querySelector<HTMLElement>('.palm-plate.slot-a'), root.querySelector<HTMLElement>('.palm-plate.slot-b')]];
+    const pairs: [HTMLElement | null, HTMLElement | null][] = [[imgs[0] ?? null, imgs[1] ?? null]];
     const on = sceneDissolving();
     // (the upper slot, b: how much of it shows. It holds the NEW picture if b is the active slot, else the old one.)
     const upper = this.activeSlot() === 'b' ? sceneShare(this.shownTime()) : 1 - sceneShare(this.shownTime());
@@ -517,6 +517,18 @@ export class Landing {
         if (on) el.style.transition = 'none'; else { el.style.removeProperty('transition'); el.style.removeProperty('opacity'); }
       }
       if (on) { lo.style.opacity = '1'; up.style.opacity = String(upper); }
+    }
+    // The palm layers and the static patches (monitor corner, window post, top edge) are copies of the scene that
+    // change picture with a CSS `transition: background-image` (styles.scss "one continuous motion"). Left to
+    // themselves those run on the compositor's clock from the moment the picture is swapped, not on this one, so the
+    // patches and the palms were a different blend than the scene round them: rectangles and halos that came and
+    // went. They are transitions all the same, so each is PAUSED and stepped by hand to this clock's time.
+    for (const an of root.getAnimations({ subtree: true })) {
+      if ((an as CSSTransition).transitionProperty !== 'background-image') continue;
+      try {
+        if (on) { if (an.playState !== 'paused') an.pause(); an.currentTime = sceneProgress() * SCENE_FADE_MS; }
+        else an.finish();
+      } catch { /* gone already */ }
     }
     this.paintGrade();
   }
@@ -551,11 +563,13 @@ export class Landing {
    *  not the one just asked for. So their pictures change at the very moment the scene's crossfade starts, with the
    *  new image already loaded, and cross-fade with it (styles.scss, "LANDING — one continuous motion"): the palms
    *  keep swaying straight through a change of time of day instead of vanishing and coming back. */
-  textureSrc = computed(() => { const s = this.activeSlot() === 'a' ? this.slotASrc() : this.slotBSrc(); return s.startsWith('/desk-scene-') ? s : this.sceneSrc(); });
+  /** The scene picture that is up (the active slot's). */
+  private shownSrc = computed(() => { const s = this.activeSlot() === 'a' ? this.slotASrc() : this.slotBSrc(); return s.startsWith('/desk-scene-') ? s : this.sceneSrc(); });
+  /** (desk-palms-<time>.webp: the scene WITH its palms. The background itself, desk-scene-<time>.webp, has the palm
+   *  crowns and tall trunks painted out, baked in by artifacts/make-baked-scene.py; they are drawn by these layers.) */
+  textureSrc = computed(() => this.shownSrc().replace('/desk-scene-', '/desk-palms-'));
   /** ... and the time of day of that image, for the layers' other pictures (palm plate, palm 3's textures, frond masks). */
-  shownTime = computed(() => /desk-scene-(\w+)\.webp/.exec(this.textureSrc())?.[1] ?? this.activeTime());
-  /** The palm clean plate that goes with a scene-image slot's picture (none for the blank seed). */
-  plateFor(src: string): string { const t = /desk-scene-(\w+)\.webp/.exec(src)?.[1]; return t ? `url(/palm-plate-${t}.webp)` : 'none'; }
+  shownTime = computed(() => /desk-scene-(\w+)\.webp/.exec(this.shownSrc())?.[1] ?? this.activeTime());
   /** The time of day about to be shown: named to the layers that must get its pictures ready first (scene-fade.ts). */
   nextTime = signal('');
   sceneSettled = signal(true);
@@ -1040,7 +1054,8 @@ export class Landing {
   onSlotLoad(slot: 'a' | 'b'): void {
     const slotSrc = slot === 'a' ? this.slotASrc() : this.slotBSrc();
     if (slotSrc !== this.sceneSrc()) return;
-    this.sceneReady.set(true);
+    // (the veil lifts when the palms' texture is in hand too: the background has no palm crowns of its own)
+    void this.preload([slotSrc.replace('/desk-scene-', '/desk-palms-')]).then(() => this.sceneReady.set(true));
     if (slot !== this.activeSlot()) {
       this.activeSlot.set(slot);
       // New scene just became active — the crossfade is now running. Reveal

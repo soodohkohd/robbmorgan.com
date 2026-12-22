@@ -155,11 +155,14 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       position: absolute;
       inset: 0;
       pointer-events: none;
+      transition: opacity 1.2s ease;
       /* per-time look */
       --trail: 255, 255, 255;
       --trail-a: 0.75;
       --plane: #3b4250;
     }
+    /* a storm: no planes to be seen (Robb, Dec 22 2026; like the birds, the dove and the sailboat). The flights keep their timetable. */
+    .sky-plane-area[data-storm='1'] { opacity: 0; }
     /* evening: contrail lit by the low sun — warm gold, a touch softer */
     .sky-plane-area[data-time='evening'] { --trail: 255, 206, 138; --trail-a: 0.6; --plane: #2c2a33; }
     .sky-plane-area[data-time='night']   { --trail: 196, 206, 230; --trail-a: 0.09; --plane: transparent; }

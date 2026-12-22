@@ -328,7 +328,7 @@ export class OceanFlow {
     const gl = this.gl;
     if (!gl) return;
     {
-      const cv = this.cv().nativeElement, o = this.old().nativeElement, gap = this.gap().nativeElement;
+      const cv = this.cv().nativeElement, o = this.old().nativeElement;
       const swap = this.ready() && !this.waiting();
       if (swap) {
         // the old time's water as it is this instant, copied to the overlay and faded out over ~700 ms (the scene's own crossfade)
@@ -348,33 +348,14 @@ export class OceanFlow {
       gl.uniform1f(this.uWarm, WARM[time] ?? 0);
       this.draw();
       if (swap) {
-        // THE TWO TIMES' WATER DO NOT COVER THE SAME AREA: at night the moon's path on the sea is left out of the water
-        // (it has its own glitter). Where only ONE of the two has water, a plain cross-fade is out of step with the
-        // scene's own: leaving night, the day water stood in that cut-out at once, at full strength (a pale block:
-        // Robb's red box); entering night, the old water lingered in it. So, for the length of the fade:
-        //  - the fading OLD frame is masked by the NEW frame's alpha, and the live NEW water by the OLD frame's alpha:
-        //    both show only where both have water; in the cut-out the scene's own crossfade shows;
-        //  - and where the new water is NEW ground (leaving night), it comes in only AFTER the fade (see below).
-        const st = (el: HTMLElement) => el.style as CSSStyleDeclaration & { webkitMaskImage: string; webkitMaskSize: string };
-        const mask = (el: HTMLElement, m: string) => { const t = st(el); t.maskImage = m; t.webkitMaskImage = m; t.maskSize = '100% 100%'; t.webkitMaskSize = '100% 100%'; };
-        try {
-          gap.width = cv.width; gap.height = cv.height;
-          const gg = gap.getContext('2d')!; gg.globalCompositeOperation = 'source-over'; gg.drawImage(cv, 0, 0);
-          mask(o, `url(${gap.toDataURL()})`); mask(cv, `url(${o.toDataURL()})`);
-          gg.globalCompositeOperation = 'destination-out'; gg.drawImage(o, 0, 0);       // the new water, only where the old had none
-          gap.style.transition = 'none'; gap.style.opacity = '0';
-        } catch { mask(o, ''); mask(cv, ''); }
-        // (the old water goes exactly as the old scene picture goes, frame by frame: scene-fade.ts followScene)
+        // A plain cross-fade: the old water's last frame over the new, moving water, fading exactly as the old scene
+        // picture goes (scene-fade.ts followScene). The four times' water covers the SAME area (identical masks), so
+        // nothing else is needed. (Until Dec 22 2026 the two were cut to each other with CSS masks made on the spot from
+        // canvas.toDataURL(), for a night cut-out that no longer exists. A mask image set from script is decoded later:
+        // in a real, GPU-drawn browser the water layer was masked by a picture that was not there yet and vanished
+        // for a few frames, a block of still sea flashing in the right window, with a line down its edge. Robb.)
         this.unfollow?.();
-        clearTimeout(this.unmask);
-        this.unfollow = followScene(o, time, () => {
-        // SEAMLESS before fast (Robb): during the fade the cut-out shows nothing but the scene's own crossfade, exactly in
-        // step with the water round it (bringing the new water in there faster showed as a patch). Only when the fade
-        // is over does the new water ease in over that area, 450 ms, over a picture it all but matches; then the live
-        // water takes over from the still copy.
-          gap.style.transition = 'opacity 450ms ease'; gap.style.opacity = '1';
-          this.unmask = window.setTimeout(() => { mask(cv, ''); gap.style.transition = 'none'; gap.style.opacity = '0'; }, 480);
-        });
+        this.unfollow = followScene(o, time);
       }
       this.ready.set(true);
       this.waiting.set(false);

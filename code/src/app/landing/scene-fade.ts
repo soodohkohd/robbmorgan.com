@@ -60,7 +60,7 @@ export function layersReady(time: string, ms: number): Promise<void> {
 }
 
 /* ---------- step 2: the one dissolve ---------- */
-const state = { from: '', to: '', e: 1, running: false };
+const state = { from: '', to: '', e: 1, x: 1, running: false };
 const subs = new Set<() => void>();
 let raf = 0;
 const tell = () => { for (const f of [...subs]) f(); };
@@ -78,6 +78,8 @@ function easeSoft(x: number): number {
 
 /** Called every frame of a dissolve (and once at its start and end), before the frame is painted. */
 export function onSceneMix(f: () => void): () => void { subs.add(f); return () => subs.delete(f); }
+/** How far the dissolve's clock has run, 0..1, before easing (for CSS transitions that are stepped by hand). */
+export function sceneProgress(): number { return state.running ? state.x : 1; }
 /** Is a dissolve running? */
 export function sceneDissolving(): boolean { return state.running; }
 /** How much of the view is the picture of `time` right now, 0..1. (1 when no dissolve is running.) */
@@ -88,7 +90,7 @@ export function sceneShare(time: string): number {
 /** Start the dissolve from `from`'s picture to `to`'s. Everyone is told at once (share 0), then every frame. */
 export function startSceneDissolve(from: string, to: string, done?: () => void): void {
   cancelAnimationFrame(raf);
-  state.from = from; state.to = to; state.e = 0; state.running = true;
+  state.from = from; state.to = to; state.e = 0; state.x = 0; state.running = true;
   tell();
   // The clock counts FRAMES' time, at most 50 ms a frame: it starts with the first frame after the swap's work, and
   // a stall after that (a slow machine painting the new layers for the first time) does not skip the dissolve; it
@@ -97,8 +99,8 @@ export function startSceneDissolve(from: string, to: string, done?: () => void):
   const tick = (now: number) => {
     if (last) x += Math.min(50, now - last) / SCENE_FADE_MS;
     last = now;
-    if (x >= 1) { state.e = 1; state.running = false; tell(); done?.(); return; }
-    state.e = easeSoft(x);
+    if (x >= 1) { state.e = 1; state.x = 1; state.running = false; tell(); done?.(); return; }
+    state.e = easeSoft(x); state.x = x;
     tell();
     raf = requestAnimationFrame(tick);
   };

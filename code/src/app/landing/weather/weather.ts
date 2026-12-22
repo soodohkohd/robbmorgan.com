@@ -243,19 +243,19 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       -webkit-mask: var(--glass) 0 0 / 100% 100% no-repeat;
       mask: var(--glass) 0 0 / 100% 100% no-repeat;
     }
-    :host([data-time='morning']) .wx { --glass: url(/glass/mask-morning.png); }
-    :host([data-time='evening']) .wx { --glass: url(/glass/mask-evening.png); }
-    :host([data-time='night']) .wx { --glass: url(/glass/mask-night.png); }
+    :host([data-time='morning']) .wx { --glass: url(/glass/mask-afternoon.png); }
+    :host([data-time='evening']) .wx { --glass: url(/glass/mask-afternoon.png); }
+    :host([data-time='night']) .wx { --glass: url(/glass/mask-afternoon.png); }
     /* the fog layer: through the sheer curtain too */
     :host([data-part='outside']) .wx { --glass: url(/glass/fog-afternoon.png); }
-    :host([data-part='outside'][data-time='morning']) .wx { --glass: url(/glass/fog-morning.png); }
-    :host([data-part='outside'][data-time='evening']) .wx { --glass: url(/glass/fog-evening.png); }
-    :host([data-part='outside'][data-time='night']) .wx { --glass: url(/glass/fog-night.png); }
+    :host([data-part='outside'][data-time='morning']) .wx { --glass: url(/glass/fog-afternoon.png); }
+    :host([data-part='outside'][data-time='evening']) .wx { --glass: url(/glass/fog-afternoon.png); }
+    :host([data-part='outside'][data-time='night']) .wx { --glass: url(/glass/fog-afternoon.png); }
     /* rain / storm overcast: also greys the view through the whole curtain */
     :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])) .wx { --glass: url(/glass/wet-afternoon.png); }
-    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='morning']) .wx { --glass: url(/glass/wet-morning.png); }
-    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='evening']) .wx { --glass: url(/glass/wet-evening.png); }
-    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='night']) .wx { --glass: url(/glass/wet-night.png); }
+    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='morning']) .wx { --glass: url(/glass/wet-afternoon.png); }
+    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='evening']) .wx { --glass: url(/glass/wet-afternoon.png); }
+    :host([data-part='outside']:is([data-wx='rain'], [data-wx='storm'])[data-time='night']) .wx { --glass: url(/glass/wet-afternoon.png); }
     .wx > * { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
     canvas { width: 100%; height: 100%; }
 
@@ -578,9 +578,9 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
 
     /* --- storm: lightning --- */
     :host { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
-    :host([data-time='morning']) { --lglass: url(/glass/wet-morning.png); --bglass: url(/glass/mask-morning.png); }
-    :host([data-time='evening']) { --lglass: url(/glass/wet-evening.png); --bglass: url(/glass/mask-evening.png); }
-    :host([data-time='night']) { --lglass: url(/glass/wet-night.png); --bglass: url(/glass/mask-night.png); }
+    :host([data-time='morning']) { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
+    :host([data-time='evening']) { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
+    :host([data-time='night']) { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
     .flash, .bolt {
       position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
       -webkit-mask: var(--lglass) 0 0 / 100% 100% no-repeat;

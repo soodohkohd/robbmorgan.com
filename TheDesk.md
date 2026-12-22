@@ -269,6 +269,76 @@ sometimes goes black on return — was annoyingly intermittent and only
 happened on the return trip, never on the first load. Once I understood
 what was happening I felt foolish, but that's how it always goes.
 
+### A clock, not four buttons
+
+Four scenes meant four moments. At 4:59 in the afternoon the desk looked
+exactly as it did at noon, and one minute later it was sunset. I wanted the
+day to actually pass.
+
+So the time of day stopped being one of four names and became a point on a
+24-hour clock. The Time row in the scene picker is now a slider from 00:00 to
+24:00. Each photograph still owns its stretch of the day, and at the *middle*
+of its stretch it is shown exactly as it is. Slide away from the middle and
+the light across the whole view is turned toward the neighbouring scene: late
+afternoon warms and dims toward sunset, early evening is still a little
+bright. Cross a boundary and you land on a lighter or darker version of the
+next scene, not its plain photo, and the dissolve carries what is left.
+
+The amounts are measured, not guessed. For every pair of neighbours a script
+works out the average colour of the view through the glass and of the room,
+and each scene is turned half-way toward the other, so the two meet in the
+middle. The window and the room are graded separately, and the monitor's
+screen is left alone, because it makes its own light.
+
+The same thing happens with no slider touched: as the real day goes on, the
+desk slowly drifts from one scene's light toward the next.
+
+### Whose clock?
+
+The first version followed the visitor's own clock. Once the weather was San
+Diego's, that stopped making sense: a visitor in London at noon got a sunny
+mid-day desk under San Diego's 4 AM weather. I asked whether the clock on the
+monitor should stay local, and answered my own question:
+
+> Robb: "let's make it my time. it's my office. my desk!"
+
+So everything follows San Diego now: the scene, its light, the weather, and
+the little clock on the monitor's chin. The picker's header says so, with the
+current San Diego time and conditions.
+
+### One dissolve
+
+The slider made scene changes something you do on purpose, over and over, and
+that exposed every seam in them. The desk is a stack of layers, and several
+hold their own picture of the scene: the sky, the ocean on the right, the surf
+on the left, the palms. When the scene changed, each of those changed on its
+own schedule. For a fraction of a second the sky, the strip of low sky beneath
+it and the water were three different blends of old and new. I saw bands along
+the horizon, a block on the bay, a line down the right window. I reported
+them. Many times.
+
+Claude kept fixing what its test browser showed, and I kept seeing flashes
+anyway. Two things were hiding the problem. Its screenshots were too slow to
+catch the first fifth of a second, and its browser drew in software while mine
+drew with the graphics card, which decodes a mask image the first time it is
+painted. A layer whose mask changed with the time of day simply was not there
+for a few frames. A video on a slowed-down, graphics-card browser finally
+showed what I was seeing.
+
+The fix has two steps. First, *prepare*: when a new time is chosen, every
+layer loads and decodes the coming scene out of sight, and nothing on screen
+changes until all of them say they are ready. Then, *one dissolve*: a single
+clock drives the scene, the sky, the water, the surf, the palms and the hour's
+light, frame by frame, so every layer is the same blend in every frame. A slow
+machine gets a later dissolve, not a broken one. And no mask is allowed to
+change during a scene change at all.
+
+Somewhere in the middle of that I wrote down the rule the whole desk has to
+answer to:
+
+> Robb: "The scenes, imagery, animation, experience should ALWAYS look and
+> feel REAL!"
+
 ---
 
 ## The Rolling Waves
@@ -486,9 +556,8 @@ the two halves rock as one rigid crown across the seam. Getting the shared
 pivot expressed correctly in each fragment's own coordinate box took a few
 tries.
 
-Under `prefers-reduced-motion`, every moving copy is dropped entirely and
-the palms are simply the static scene. The motion is a grace note, not a
-requirement.
+Under `prefers-reduced-motion`, the palms simply stand still. (They used to
+be dropped entirely, back when the scene underneath still had its own palms.)
 
 ### Ghosts in the crowns
 
@@ -526,6 +595,21 @@ sways can ever drag the frame along with it now.
 
 In the middle of all that, one of the rewrites quietly dropped the
 Christmas lights wound up the trunks. I noticed. Loudly.
+
+### Baked in
+
+The clean plate turned out to be one layer too many. It was a still picture
+laid over a still picture, and every time the scene changed it had to change
+in perfect step with the photo beneath it. When it did not, its outline
+showed: a rectangle on the water, a thin line down its right edge.
+
+> Robb: "any masking that can be added to the background scene image, just
+> bake it in! animation should be on top of the background scene"
+
+So the plate went into the background itself. The served scene no longer has
+the tall palms' crowns or trunks in it at all; they are drawn, always, by the
+swaying layers, which take their texture from a second copy of the scene that
+still has its palms. One less layer, and nothing left to fall out of step.
 
 ---
 
@@ -1203,6 +1287,25 @@ dark sky, never on a cloud or a palm. Brightness falls off with height.
 Each star twinkles on its own slow, irregular cycle. Most visitors will
 never consciously notice them. They'll just feel the night is deeper.
 
+That held for months, and then the slider sent me back to the night scene
+again and again, and the stars were a field of evenly sized white dots. I gave
+Claude a photograph of a real clear sky over hills and asked for that.
+
+Now there are a great many small stars, a fair number of middling ones, and a
+few bright ones with a soft glow, spread evenly across the sky and dimming
+into the haze above the skyline. Around the moon its glow takes the small ones
+and only a few brighter stars show. They twinkle quickly and slightly, more
+near the horizon than overhead. Getting the count right took rounds of 'still
+too many' and 'now I don't see any by the moon.'
+
+And they move. I first asked for them to drift up and to the right, then up
+and to the left, then admitted I might have it all wrong and asked what a real
+sky would do. The window looks west over the Pacific, where the sun sets in
+the evening scene, and from San Diego's latitude the stars in the west are
+setting: sliding down and to the right at about 57 degrees. So that is what
+they do, at the real rate of 15 degrees an hour. You will not see them move.
+Look away for a few minutes and the sky has shifted.
+
 ### Moonlight on the water
 
 The night scene has a painted path of moonlight across the ocean. To make
@@ -1213,13 +1316,22 @@ never moves. It's the same kind of animated SVG filter I threw out for the
 palms, but this time it covers a thin strip of water instead of five
 crowns, and the strip is small enough to hold up.
 
+That shimmering copy is gone now. It needed its own cut-out in the night
+water, and the cut-out showed as a patch whenever the scene changed. The
+moon's path is simply part of the ocean, and flows with it.
+
 ### A rare shooting star
 
-Every 40 to 110 seconds, a thin streak crosses the clear sky. It lives in
-a layer masked to open sky only, generated from the same night image, so a
-meteor passes *behind* clouds, palms, window frames, and the curtain the
-way a real one would. It's rare on purpose. If you see one, you were
-patient.
+The first shooting star slid a streak of fixed length across the sky, always
+at nearly the same shallow angle, like a tracer round. A real meteor appears
+at a point, draws out, brightens, and is gone. So now the light starts at a
+point and the tail runs in after the head. Each one falls away from a
+different spot high above the window, so some come nearly straight down and
+some slant well to the left or right. Most are short, faint and over in a
+third of a second; about one in six is a bright one. They live in a layer
+masked to open sky only, so a meteor passes *behind* the palms, window frames,
+and the curtain the way a real one would. One comes every minute or four. If
+you see one, you were patient.
 
 ---
 
@@ -1291,6 +1403,45 @@ that row: solid fronds are opaque, the photo's soft halo is partly
 see-through, and sky is clear. Each cover layer shares its palm's sway, so
 they move together. Now the jet slips behind the actual leaves and shows
 through every gap.
+
+### The banner plane that did not make it
+
+I wanted an advertising plane towing a banner up the shore:
+`https://robbmorgan.com` in red letters. The first one was drawn, and too
+small to read as a plane. The second was a real photograph of a Piper Super
+Cub from a museum collection, cut out and towing a rippling cloth sign.
+
+> Robb: "get rid of that plane. it looks too cartoonish"
+
+It is gone. A real photo of a plane is not the same thing as a plane that
+looks real in this scene.
+
+### The sailboat
+
+The sailboat stayed. It is a public-domain photograph of a white sloop, cut
+out along a hand-traced outline, and it sets sail from behind the monitor as
+the page loads, then again every five to seven minutes.
+
+It was the whitest, sharpest thing in a soft picture, so it looked too big
+even though it was small. The fix was light, not size: the sun and the moon
+stand to the right in every scene, so the boat is lit from the right, shaded
+on the left, and hazed with the colour of the water around it. At sunset the
+sails go dusky and warm. At night it is a dark shape with a masthead light and
+a glow from the cabin.
+
+I drew its course in red on a screenshot: a band of water that fans out from
+the monitor's edge toward the lower right, so the boat sails from a small area
+into a larger one, toward you, growing slightly as it comes. Each crossing
+picks its own lane, some crossings come back the other way, and the hull lies
+along its lane while the mast stays upright. It rides the swell, pitches, and
+leans in the gusts; its sails fill and ease; on a windy day it sails half
+again as fast. In a storm it stays in port, along with the birds, the dove and
+the planes.
+
+Watching it pass behind the palm trunks and the window post showed that their
+cut-outs were two or three pixels too generous. The boat vanished early and
+reappeared late. Every edge it crosses is now cut to the trunk or the post
+itself.
 
 ---
 
@@ -1408,6 +1559,9 @@ conditions, pulled from Open-Meteo (free, no key), mapped from the weather
 code and wind speed to clear, rain, storm, fog, or wind, and cached for
 half an hour. The temporary buttons became a permanent row in the scene
 picker under the keyboard, so you can still see a storm on a sunny day.
+
+The same reasoning later took the clock. The scene, its light and the
+monitor's clock all follow San Diego time now. It's my desk.
 
 ---
 
@@ -1575,6 +1729,10 @@ come back, reload the page, and it's still a foggy Halloween night. Only
 "Back to live" in the panel returns the desk to the real date, time, and
 San Diego weather. Getting there took a few rounds of me reporting that
 the season didn't come back the way time and weather did.
+
+The Time row has since become a slider over the whole day, with a dot marking
+San Diego's time right now, and the panel's header shows the live San Diego
+time and weather. The story of that is back in the Time of Day chapter.
 
 ### Fireworks
 
