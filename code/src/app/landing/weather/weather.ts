@@ -661,11 +661,13 @@ export class WeatherFx {
     // the power dips (landing.ts decides when): the room's light goes with it. The same off / stutter / off / back
     // as the monitor's screen, not quite to black: the window still gives a little light.
     if (typeof window !== 'undefined') {
-      const dip = () => this.roomdark()?.nativeElement.animate([
-        { opacity: 0, offset: 0 }, { opacity: 0.74, offset: 0.02 }, { opacity: 0.74, offset: 0.17 }, { opacity: 0.2, offset: 0.2 },
-        { opacity: 0.7, offset: 0.26 }, { opacity: 0.7, offset: 0.44 }, { opacity: 0.1, offset: 0.48 }, { opacity: 0.4, offset: 0.57 },
-        { opacity: 0.04, offset: 0.66 }, { opacity: 0.16, offset: 0.74 }, { opacity: 0, offset: 0.84 }, { opacity: 0, offset: 1 },
-      ], { duration: 1000, delay: 70, easing: 'linear' });
+      // (how dark depends on the hour, Robb: by day the window lights the room, so losing the lamp costs little; at
+      //  night the lamp is all there is)
+      const dip = () => {
+        const k = ({ night: 1, evening: 0.8, afternoon: 0.45, morning: 0.4 } as Record<string, number>)[this.time()] ?? 0.6;
+        this.roomdark()?.nativeElement.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) =>
+          ({ opacity: o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70, easing: 'linear' });
+      };
       window.addEventListener('desk-power-flicker', dip);
       inject(DestroyRef).onDestroy(() => window.removeEventListener('desk-power-flicker', dip));
     }
@@ -838,9 +840,18 @@ export class WeatherFx {
       // THE PALMS AS SILHOUETTES (Robb): lightning behind the palms does not light them, it shows them black against
       // the lit sky. Landing keeps black copies of the frond covers above these layers (.palm-sil); they come up
       // with the flash, fully when the strike is on the palms' side of the sky, partly when it is far off to the left.
-      const behind = this.strike().x > 56 ? 0.95 : this.strike().x > 40 ? 0.7 : 0.4;
-      const sil = beats.map(b => ({ ...b, opacity: Math.min(1, Number(b['opacity']) / power * 1.4) * behind }));
-      document.querySelectorAll('app-landing .palm-sil').forEach(el => el.animate(sil, { duration: dur, easing: 'linear' }));
+      const behind = (this.strike().x > 56 ? 0.95 : this.strike().x > 40 ? 0.7 : 0.4) * (this.time() === 'evening' ? 0.8 : 1);
+      const sw = innerWidth || 1, sx = this.strike().x;
+      document.querySelectorAll('app-landing .palm-sil').forEach(el => {
+        // BY DAY (the copies are white then, .glow): no black; the palms GLOW a little from wherever the lightning
+        // is (Robb): most on the palm nearest the strike, falling off with distance across the view
+        let k = behind;
+        if (el.classList.contains('glow')) {
+          const r = el.getBoundingClientRect(), far = Math.abs((r.left + r.width / 2) / sw * 100 - sx);
+          k = 0.34 * Math.max(0.2, 1 - far / 55);
+        }
+        el.animate(beats.map(b => ({ ...b, opacity: Math.min(1, Number(b['opacity']) / power * 1.4) * k })), { duration: dur, easing: 'linear' });
+      });
       this.lit()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) / scene * land * (withBolt ? 1 : 0.8) })), { duration: dur, easing: 'linear' });
       if (withBolt) {
         this.boltEl()?.nativeElement.animate([

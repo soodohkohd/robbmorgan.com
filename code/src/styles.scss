@@ -2375,6 +2375,8 @@ app-landing .scene .palm-breeze-5 { -webkit-mask-position: -75.4cqw -21.41cqw; m
    tinted; on the dark post and monitor a colour blend shows nothing. */
 /* storm lightning: black copies of the fronds, shown only for the length of a flash (weather.ts animates opacity) */
 app-landing .scene .palm-sil { filter: brightness(0); opacity: 0; pointer-events: none; }
+/* by day: the same copies turned WHITE and screened on, a faint cool glow on the palms nearest the strike (weather.ts) */
+app-landing .scene .palm-sil.glow { filter: brightness(0) invert(1) sepia(0.25) hue-rotate(175deg); mix-blend-mode: screen; }
 app-landing .scene .palm-green { mix-blend-mode: color; opacity: 0.4; }   /* "a little more green" (Robb): 0.5 read as a sunny-day palm */
 /* (Mid-day storm green: over-saturating the frond covers was tried and
    REMOVED. It turned the brown skirt under each crown orange, and the

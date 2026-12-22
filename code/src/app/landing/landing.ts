@@ -453,7 +453,7 @@ export class Landing {
     this.ambient.powerDip();                                           // (the radio cuts out and in with it)
     // (the photo in the frame sits above the room layers, so it is darkened here, in step with them)
     document.querySelector('app-landing .frame-photo')?.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, i) =>
-      ({ filter: `brightness(${(1 - o * 0.9).toFixed(3)})`, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][i] })),
+      ({ filter: `brightness(${(1 - o * 0.9 * (({ night: 1, evening: 0.8, afternoon: 0.45, morning: 0.4 } as Record<string, number>)[this.shownTime()] ?? 0.6)).toFixed(3)})`, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][i] })),
       { duration: 1000, delay: 70, easing: 'linear' });
     window.dispatchEvent(new CustomEvent('desk-power-flicker'));   // (the room's light goes with it: weather.ts .roomdark)
     // the power dips: off, a stutter back on, off again, then it comes back up
@@ -1222,6 +1222,8 @@ The monitor should show a typing session now. Hot reload picks it up.
   greenPalms = computed(() => this.shownWeather() === 'storm' && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon') && this.sceneSettled());
   /** Storm: black copies of the frond covers above the storm layers, turned up by each lightning flash (silhouettes). */
   silPalms = computed(() => this.shownWeather() === 'storm' && this.sceneSettled());
+  /** By DAY the lightning does not black the palms out, it makes them GLOW a little (Robb): the same copies, white. */
+  palmGlow = computed(() => this.shownTime() === 'morning' || this.shownTime() === 'afternoon');
   private readonly injector = inject(Injector);
   /** The green copies are created long after the crowns, so their CSS
    *  animations would start from zero, out of step with the fronds under

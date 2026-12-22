@@ -445,7 +445,7 @@
       <!-- (the trunks too, Robb: each segment once more, cut to the trunk alone) -->
       @for (t of palmTrunks; track t.key) {
         @for (sg of t.segs; track $index) {
-          <i [class]="'palm-breeze-layer palm-trunk palm-sil trunk-' + t.key"
+          <i [class]="'palm-breeze-layer palm-trunk palm-sil trunk-' + t.key + (palmGlow() ? ' glow' : '')"
              [style.left]="sg.box[0]" [style.top]="sg.box[1]" [style.width]="sg.box[2]" [style.height]="sg.box[3]"
              [style.background-image]="'url(' + textureSrc() + ')'" [style.background-position]="sg.bg" [style.mask-position]="sg.bg" [style.-webkit-mask-position]="sg.bg"
              [style.clip-path]="sg.silClip" [style.transform-origin]="sg.origin"
@@ -454,7 +454,7 @@
         }
       }
       @for (c of ['1', '2', '3a', '3b']; track c) {
-        <div [class]="'palm-breeze-layer palm-frond-cover palm-sil palm-breeze-' + c"
+        <div [class]="'palm-breeze-layer palm-frond-cover palm-sil palm-breeze-' + c + (palmGlow() ? ' glow' : '')"
              [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
           @for (b of palmBranches[c]; track $index) {
             <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
