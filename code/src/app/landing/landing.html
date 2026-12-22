@@ -137,7 +137,7 @@
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
          the palm-breeze copies, birds, monitor etc. all paint over it. Only
          once the night scene has settled (not mid-crossfade). -->
-    @if (shownTime() === 'night' && sceneSettled() && shownWeather() !== 'storm') {   <!-- no stars, moon glitter or meteors under storm cloud -->
+    @if (shownTime() === 'night' && sceneSettled() && (shownWeather() === 'clear' || shownWeather() === 'wind')) {   <!-- NO stars or meteors in rain, storm or fog (Robb, Dec 22 2026): clear and windy nights only -->
       <!-- (while the sprite sky runs it draws its own stars, UNDER its clouds, so a passing cloud hides them) -->
       @if (!spritesOn()) { <app-night-stars aria-hidden="true" /> }
       <!-- moonlight glittering on the ocean + a rare shooting star -->

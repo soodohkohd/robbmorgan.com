@@ -354,11 +354,12 @@ export class Landing {
    *  weather needs for the current time is loaded and decoded: nothing is seen arriving piece by piece. */
   shownWeather = signal<Weather>(this.weatherPick() ?? this.sdWeather.current());
   readonly weatherOptions: readonly { label: string; value: Weather }[] = [
+    // (Robb's order, Dec 22 2026: calmest to roughest)
     { label: 'Clear', value: 'clear' },
-    { label: 'Rain',  value: 'rain' },
-    { label: 'Storm', value: 'storm' },
     { label: 'Fog',   value: 'fog' },
     { label: 'Wind',  value: 'wind' },
+    { label: 'Rain',  value: 'rain' },
+    { label: 'Storm', value: 'storm' },
   ];
 
   /* ---------- Seasonal effects ----------
