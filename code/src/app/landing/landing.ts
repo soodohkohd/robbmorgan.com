@@ -159,7 +159,7 @@ function palmBranches(key: string): PalmBranch[] {
    segment runs the crown's own `palm-sway` animation with its own --sway
    (turn) and --tx (shift): flat siblings, no nesting, compositor only.
    The clean plate has the trunks painted out (make-palm-plates.py). */
-interface TrunkSeg { box: string[]; bg: string; clip: string; origin: string; sway: string; tx: string; }
+interface TrunkSeg { box: string[]; bg: string; clip: string; silClip: string; origin: string; sway: string; tx: string; }
 
 /** Centerlines (scene px, top -> bottom; as in palm-trunk-lights.ts), each
  *  palm's crown sway (deg, as in landing.scss) and its calm period / offset. */
@@ -168,6 +168,8 @@ const PALM_TRUNKS: Record<string, { pts: [number, number][]; sway: number; dur: 
   '2': { pts: [[1276.5, 186], [1272, 220], [1265.5, 260], [1261, 300], [1257, 340], [1255, 360], [1254, 380], [1252, 410], [1251, 432]], sway: 2.0, dur: '7.2s', delay: '-2.6s' },
   '3': { pts: [[1374, 248], [1371, 260], [1367.5, 280], [1363, 300], [1359, 320], [1355.5, 340], [1351.5, 360], [1347, 380], [1343, 400], [1341, 412]], sway: 1.7, dur: '5.6s', delay: '-4.1s' },
 };
+const MONITOR_FLICKER_EVERY = 0;   // ms between monitor power flickers; 0 = every seen bolt (TEST). Planned: 300000 (5 min)
+const SIL_HALF = 4.6;
 const TRUNK_SEGS = 9, TRUNK_HALF = 10, CQW = 100 / 1670;
 
 function palmTrunk(key: string): { segs: TrunkSeg[]; top: string; pivot: [number, number] } {
@@ -202,6 +204,8 @@ function palmTrunk(key: string): { segs: TrunkSeg[]; top: string; pivot: [number
       box: [x0, yt, w, ht].map(v => (v * CQW).toFixed(3) + 'cqw'),
       bg: `${(-x0 * CQW).toFixed(3)}cqw ${(-yt * CQW).toFixed(3)}cqw`,
       clip: `polygon(${pc(cx(yt) - TRUNK_HALF, yt)}, ${pc(rx(yt), yt)}, ${pc(rx(yb), yb)}, ${pc(cx(yb) - TRUNK_HALF, yb)})`,
+      // (the trunk ALONE, +-SIL_HALF px: the lightning silhouette copy, which must not black out the strips of sky / sea beside it)
+      silClip: `polygon(${pc(cx(yt) - SIL_HALF, yt)}, ${pc(Math.min(cx(yt) + SIL_HALF, rx(yt)), yt)}, ${pc(Math.min(cx(yb) + SIL_HALF, rx(yb)), yb)}, ${pc(cx(yb) - SIL_HALF, yb)})`,
       origin: pc(cx(yb), yb),
       sway: turn.toFixed(3) + 'deg',
       tx: (shift * CQW).toFixed(4) + 'cqw',
@@ -439,7 +443,33 @@ export class Landing {
     this.destroyRef.onDestroy(() => this.radioHintTimers.forEach(clearTimeout));
   }
 
+  /** The monitor's power flickers when a lightning bolt is seen (weather.ts sends 'desk-lightning'). At most once
+   *  every MONITOR_FLICKER_EVERY ms. 0 = EVERY seen bolt: Robb's test setting; he will say when to make it ~5 min. */
+  private lastMonitorFlicker = 0;
+  private readonly monitorFlicker = () => {
+    const now = performance.now();
+    if (this.lastMonitorFlicker && now - this.lastMonitorFlicker < MONITOR_FLICKER_EVERY) return;
+    this.lastMonitorFlicker = now;
+    this.ambient.powerDip();                                           // (the radio cuts out and in with it)
+    // (the photo in the frame sits above the room layers, so it is darkened here, in step with them)
+    document.querySelector('app-landing .frame-photo')?.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, i) =>
+      ({ filter: `brightness(${(1 - o * 0.9).toFixed(3)})`, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][i] })),
+      { duration: 1000, delay: 70, easing: 'linear' });
+    window.dispatchEvent(new CustomEvent('desk-power-flicker'));   // (the room's light goes with it: weather.ts .roomdark)
+    // the power dips: off, a stutter back on, off again, then it comes back up
+    // (the monitor's screen and the radio's dial light, together: they are on the same power)
+    document.querySelectorAll('app-landing .monitor-blackout, app-landing .radio-blackout').forEach(el => el.animate([
+      { opacity: 0, offset: 0 }, { opacity: 0.97, offset: 0.02 }, { opacity: 0.97, offset: 0.17 }, { opacity: 0.25, offset: 0.2 },
+      { opacity: 0.93, offset: 0.26 }, { opacity: 0.93, offset: 0.44 }, { opacity: 0.12, offset: 0.48 }, { opacity: 0.5, offset: 0.57 },
+      { opacity: 0.05, offset: 0.66 }, { opacity: 0.2, offset: 0.74 }, { opacity: 0, offset: 0.84 }, { opacity: 0, offset: 1 },
+    ], { duration: 1000, delay: 70, easing: 'linear' }));
+  };
+
   constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('desk-lightning', this.monitorFlicker);
+      this.destroyRef.onDestroy(() => window.removeEventListener('desk-lightning', this.monitorFlicker));
+    }
     // Keep the picker's picks across a page reload (sessionStorage).
     effect(() => {
       const picks = { weather: weatherPickState() ?? undefined, time: timePickState() ?? undefined, season: seasonPick() ?? undefined };
@@ -1190,13 +1220,16 @@ The monitor should show a typing session now. Hot reload picks it up.
   /** Daytime storm: a colour-only copy of the frond covers goes ABOVE the
    *  storm layers, which otherwise leave the palms grey (landing.html). */
   greenPalms = computed(() => this.shownWeather() === 'storm' && (this.shownTime() === 'morning' || this.shownTime() === 'afternoon') && this.sceneSettled());
+  /** Storm: black copies of the frond covers above the storm layers, turned up by each lightning flash (silhouettes). */
+  silPalms = computed(() => this.shownWeather() === 'storm' && this.sceneSettled());
   private readonly injector = inject(Injector);
   /** The green copies are created long after the crowns, so their CSS
    *  animations would start from zero, out of step with the fronds under
    *  them (the same trap as the trunks after the night scene). Each one
    *  takes the start time of the matching animation on its cover. */
   private readonly syncGreenPalms = effect(() => {
-    if (!this.greenPalms()) return;
+    const green = this.greenPalms(), sil = this.silPalms();
+    if (!green && !sil) return;
     afterNextRender(() => {
       const pair = (ref: Element, el: Element) => {
         const from = ref.getAnimations() as CSSAnimation[];
@@ -1205,14 +1238,17 @@ The monitor should show a typing session now. Hot reload picks it up.
           if (m && m.startTime !== null) a.startTime = m.startTime;
         }
       };
-      for (const g of Array.from(document.querySelectorAll('app-landing .palm-green'))) {
+      for (const g of Array.from(document.querySelectorAll('app-landing .palm-green, app-landing .palm-sil'))) {
         const cls = Array.from(g.classList).find(c => c.startsWith('palm-breeze-') && c !== 'palm-breeze-layer');
-        const ref = document.querySelector(`app-landing .palm-frond-cover.${cls}:not(.palm-green)`);
+        const ref = document.querySelector(`app-landing .palm-frond-cover.${cls}:not(.palm-green):not(.palm-sil)`);
         if (!ref) continue;
         pair(ref, g);
         const rb = ref.querySelectorAll(':scope > .branch');
         g.querySelectorAll(':scope > .branch').forEach((b, i) => rb[i] && pair(rb[i], b));
       }
+      // (and the silhouette copies of the trunk segments, each with the segment it copies)
+      const trunks = document.querySelectorAll('app-landing .palm-trunk:not(.palm-sil)');
+      document.querySelectorAll('app-landing .palm-trunk.palm-sil').forEach((t, i) => trunks[i] && pair(trunks[i], t));
     }, { injector: this.injector });
   });
 

@@ -231,6 +231,22 @@ button {
    the <pre> grows beyond the container's height.
    ============================================================ */
 
+/* ============================================================
+   LANDING — monitor power flicker
+   A black cover on the monitor's screen (same box and cut as .monitor-code), opacity 0 until a lightning bolt is
+   seen in a storm; landing.ts (monitorFlicker) then runs it off / on / off / back over about a second.
+   ============================================================ */
+/* (the radio's lit dial strip, with the monitor: soft-edged, so no box shows; a little larger than .radio-face-glow) */
+app-landing .radio-blackout {
+  position: absolute; left: 15.5%; top: 42.0%; width: 9.4%; height: 3.8%;
+  background: radial-gradient(ellipse closest-side, rgba(7, 5, 3, 0.94) 0%, rgba(7, 5, 3, 0.9) 60%, rgba(7, 5, 3, 0) 100%);
+  transform: rotate(-1.6deg); opacity: 0; pointer-events: none;
+}
+app-landing .monitor-blackout {
+  position: absolute; left: 34.8%; top: 15.4%; width: 28.9%; height: 30.6%;
+  clip-path: polygon(0% 0.3%, 100% 0%, 100% 98.7%, 1.0% 100%);
+  background: #050608; opacity: 0; pointer-events: none;
+}
 .monitor-code {
   position: absolute;
   /* Match the web-apps hotspot bbox + clip-path (monitor screen). */
@@ -2357,6 +2373,8 @@ app-landing .scene .palm-breeze-5 { -webkit-mask-position: -75.4cqw -21.41cqw; m
    hue and saturation from the real fronds, brightness from the storm view
    under them. The covers are keyed to the fronds (soft alpha), so no sky is
    tinted; on the dark post and monitor a colour blend shows nothing. */
+/* storm lightning: black copies of the fronds, shown only for the length of a flash (weather.ts animates opacity) */
+app-landing .scene .palm-sil { filter: brightness(0); opacity: 0; pointer-events: none; }
 app-landing .scene .palm-green { mix-blend-mode: color; opacity: 0.4; }   /* "a little more green" (Robb): 0.5 read as a sunny-day palm */
 /* (Mid-day storm green: over-saturating the frond covers was tried and
    REMOVED. It turned the brown skirt under each crown orange, and the
@@ -2561,3 +2579,27 @@ app-landing .scene .scene-image:not([aria-hidden]) { transition: opacity 0s line
 app-landing .scene .scene-image:not([aria-hidden]).is-active { transition: none; }
 /* ... and the surf: drawn by <app-beach-wave> on its own clock, it is never hidden for a swap (it cross-fades itself) */
 app-landing .scene .beach-wave.live { opacity: 1 !important; }
+
+/* ============================================================
+   WEATHER — lightning in the room
+   Offloaded from code/src/app/landing/weather/weather.ts to keep that
+   component under its per-component style budget (it was 276 bytes over
+   the 16 kB error line). .roomdark: the room's light dipping when the
+   power flickers (iPhone cut out). .roomhi / .roomrim: the flare and the
+   rim of light on the things in front of the window during a seen bolt.
+   Selectors carry .room so they outrank the component's own .room rule.
+   ============================================================ */
+/* (the iPhone does NOT flicker, Robb: it runs on its own battery. Its screen is cut out of this layer: a third
+   mask, the phone's outline in % of the scene, excluded like the glass.) */
+app-weather .room.roomdark { background: rgb(5, 5, 8); opacity: 0; animation: none; display: block !important;
+  --phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='63.5,72.9 71.6,74.7 69.5,92.4 60,89.6' stroke='%23000' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask-image: linear-gradient(#000, #000), var(--lglass), var(--phone);
+  mask-image: linear-gradient(#000, #000), var(--lglass), var(--phone); }
+/* (contrast + brightness on what is behind it, not a flat wash: what already catches light in the room, the mug's
+   rim, the gilt on the books, the pen, the radio's dial and trim, the paper, flares; the dark wood stays dark) */
+app-weather .room.roomhi { opacity: 0; animation: none; display: block !important;
+  -webkit-backdrop-filter: contrast(1.55) brightness(1.5) saturate(0.75); backdrop-filter: contrast(1.55) brightness(1.5) saturate(0.75);
+  background: rgba(170, 195, 255, 0.05); }
+app-weather .roomrim { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: rgb(214, 228, 255); mix-blend-mode: screen;
+  -webkit-mask: url(/glass/rim.png) center / 100% 100% no-repeat; mask: url(/glass/rim.png) center / 100% 100% no-repeat; }
+

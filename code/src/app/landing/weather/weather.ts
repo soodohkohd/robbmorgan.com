@@ -41,20 +41,20 @@ const PANES: [number, number, number, number][] = [
 const W = 1670, H = 941;
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
-/** Storm lightning: first strike this long after the storm starts, then one
- *  every so often (ms). Module scope, so a round trip to another page keeps
- *  the wait. BOLT_SHARE of them show a bolt; the rest only light the clouds. */
-const STRIKE_FIRST: [number, number] = [4000, 10_000];
-const STRIKE_EVERY: [number, number] = [9000, 30_000];
-const BOLT_SHARE = 0.35;
-let nextStrikeAt = 0;
-/** About once a minute, at no fixed moment, the storm lets go: BARRAGE_LEN
- *  of strike after strike right across the skyline, left window to right
- *  (Robb). Module scope like the single strikes. */
-const BARRAGE_FIRST: [number, number] = [25_000, 55_000];
-const BARRAGE_EVERY: [number, number] = [45_000, 80_000];
-const BARRAGE_LEN: [number, number] = [3000, 5000];
-let nextBarrageAt = 0;
+/** STORM LIGHTNING, Robb's timetable (Dec 21 2026; ms; all module scope, so a round trip to another page keeps it):
+ *   - a BACKGROUND strike (no bolt: the clouds light up) every 8-12 s,
+ *   - a FOREGROUND strike (a bolt you see) every 11-14 s,
+ *   - a MULTI-STRIKE of 3-6 strikes, background and foreground mixed, every 23-41 s.
+ *  A multi-strike never overlaps a single strike: if one is flashing when it falls due, it waits until 3 s after that
+ *  strike ends. Single strikes that fall due during a multi-strike wait until it is over. */
+const BG_EVERY: [number, number] = [8000, 12_000];
+const FG_EVERY: [number, number] = [11_000, 14_000];
+const MULTI_EVERY: [number, number] = [23_000, 41_000];
+const MULTI_COUNT: [number, number] = [3, 6];
+const MULTI_GAP: [number, number] = [260, 620];          // between the strikes of one multi-strike
+const SINGLE_LEN = 900;                                   // a single strike is over within this (its flash runs 520-820 ms)
+const AFTER_SINGLE = 3000;                                // a multi-strike waits this long after a single one
+let nextBgAt = 0, nextFgAt = 0, nextMultiAt = 0, busyUntil = 0;
 /** Where a bolt can be seen: over the bay in the left window, in the strip
  *  of sky above the monitor (it comes down behind it), or over the open sea
  *  right of the palms. Never across the palms: the bolt is drawn in front. */
@@ -190,6 +190,9 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
            its sunset orange). Everything that is NOT glass. -->
       <div class="room room-desat" aria-hidden="true"></div>
       <div class="room room-dim" aria-hidden="true"></div>
+      <!-- THE ROOM'S LIGHT FLICKERS with the monitor and the radio when the power dips (Robb): the whole office, not
+           the view outside, goes dark and comes back. Unseen until landing.ts sends 'desk-power-flicker'. -->
+      <div class="room roomdark" #roomdark aria-hidden="true"></div>
       <div class="stormsky" aria-hidden="true"><i class="cl c1"></i><i class="cl c2"></i></div>
       <div class="flash glow" #glow [style.--fx]="strike().x + '%'" [style.--fy]="strike().y + '%'" aria-hidden="true"></div>
       <div class="flash dodge" #dodge [style.--fx]="strike().x + '%'" [style.--fy]="strike().y + '%'" aria-hidden="true"></div>
@@ -204,6 +207,13 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       @if (flashing()) {
         <div class="flash reveal" #reveal aria-hidden="true"></div>
         <div class="room roomlit" #roomlit aria-hidden="true"></div>
+        <!-- HIGHLIGHTS in the office from a bolt you can SEE (Robb; most from the close ones): a cool light dodged
+             over the room, so what already catches light there (edges, the desk top, the curtain, glass and metal)
+             flares for the flash while the dark stays dark. Strongest by the window, falling off down the desk. -->
+        <div class="room roomhi" #roomhi aria-hidden="true"></div>
+        <!-- ... and a RIM of light along the top of everything that stands in front of the window (Robb: the cup, the
+             books, the plant, the radio): glass/rim.png, from artifacts/make-room-rim.py. -->
+        <div class="roomrim" #roomrim aria-hidden="true"></div>
       }
       <svg class="bolt" #bolt viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
         @for (d of strike().bolt; track $index) {
@@ -427,7 +437,17 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
     :host(.storm-leaving) .curtain-haze { animation: storm-out 1.2s ease both; }
     :host([data-time='morning']) .shore-mist { --mist: 176, 180, 186; }
     :host([data-time='evening']) .shore-mist { --mist: 74, 74, 82; }
-    :host([data-time='night']) .shore-mist { --mist: 24, 30, 42; }
+    /* (night: the storm sky above measures about 7,8,9. At 24,30,42 the haze was two to three times brighter and
+       bluer than that sky: a lit patch over the ridge, Robb. It now takes the far shore into the sky's own dark.) */
+    :host([data-time='night']) .shore-mist {
+      --mist: 8, 9, 12;
+      /* (and it comes on and goes off far more gradually at night, and thinner: with the day's quick ramp the dark
+         haze had a top edge, and a lightning flash, which turns the view up three times over, showed it as a dark
+         rectangle across the town. Robb.) */
+      background: linear-gradient(to bottom, rgba(var(--mist), 0) 5%, rgba(var(--mist), 0.2) 11%, rgba(var(--mist), 0.46) 17%, rgba(var(--mist), 0.46) 22%,
+        rgba(var(--mist), 0.3) 28%, rgba(var(--mist), 0.12) 35%, rgba(var(--mist), 0) 42%);
+    }
+    :host([data-time='night']) .shore-mist i { opacity: 0.5; }
     .shore-mist i {
       position: absolute; border-radius: 50%; filter: blur(5px);
       background: radial-gradient(closest-side, rgba(var(--mist), 0.6), rgba(var(--mist), 0));
@@ -517,6 +537,7 @@ import { armThunder, setRain, setWind, thunder } from './thunder';
       -webkit-mask-composite: xor; mask-composite: exclude;
       animation: storm-in 1.2s ease both;
     }
+    /* (.roomdark, .roomhi, .roomrim: styles.scss "WEATHER — lightning in the room", moved for the style budget) */
     .room-dim { background: rgb(196, 200, 208); mix-blend-mode: multiply; }
     .room-desat { background: #7f7f7f; mix-blend-mode: saturation; opacity: 0.22; }
     :host([data-time='evening']) .room-dim { background: rgb(168, 184, 208); }
@@ -614,6 +635,9 @@ export class WeatherFx {
   private lit = viewChild<ElementRef<HTMLElement>>('lit');
   private reveal = viewChild<ElementRef<HTMLElement>>('reveal');
   private roomlit = viewChild<ElementRef<HTMLElement>>('roomlit');
+  private roomhi = viewChild<ElementRef<HTMLElement>>('roomhi');
+  private roomdark = viewChild<ElementRef<HTMLElement>>('roomdark');
+  private roomrim = viewChild<ElementRef<HTMLElement>>('roomrim');
   /** True while a strike is lighting the scene (mounts the reveal layers). */
   readonly flashing = signal(false);
   /** The storm's layers are in the page: while it storms, and 1.25 s longer, so they can fade out together. */
@@ -634,6 +658,17 @@ export class WeatherFx {
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     armThunder();
+    // the power dips (landing.ts decides when): the room's light goes with it. The same off / stutter / off / back
+    // as the monitor's screen, not quite to black: the window still gives a little light.
+    if (typeof window !== 'undefined') {
+      const dip = () => this.roomdark()?.nativeElement.animate([
+        { opacity: 0, offset: 0 }, { opacity: 0.74, offset: 0.02 }, { opacity: 0.74, offset: 0.17 }, { opacity: 0.2, offset: 0.2 },
+        { opacity: 0.7, offset: 0.26 }, { opacity: 0.7, offset: 0.44 }, { opacity: 0.1, offset: 0.48 }, { opacity: 0.4, offset: 0.57 },
+        { opacity: 0.04, offset: 0.66 }, { opacity: 0.16, offset: 0.74 }, { opacity: 0, offset: 0.84 }, { opacity: 0, offset: 1 },
+      ], { duration: 1000, delay: 70, easing: 'linear' });
+      window.addEventListener('desk-power-flicker', dip);
+      inject(DestroyRef).onDestroy(() => window.removeEventListener('desk-power-flicker', dip));
+    }
     effect(() => {
       const on = this.kind() === 'storm';
       clearTimeout(this.unmountTimer);
@@ -682,23 +717,36 @@ export class WeatherFx {
       if (this.kind() !== 'storm' || this.part() !== 'outside') return;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const now = Date.now();
-      if (nextStrikeAt < now) nextStrikeAt = now + rand(...STRIKE_FIRST);
-      if (nextBarrageAt < now) nextBarrageAt = now + rand(...BARRAGE_FIRST);
-      if (isDevMode() && location.search.includes('barrage')) nextBarrageAt = now + 3000;   // dev only: ?barrage
+      if (nextBgAt < now) nextBgAt = now + rand(3000, 6000);
+      if (nextFgAt < now) nextFgAt = now + rand(6000, 10_000);
+      if (nextMultiAt < now) nextMultiAt = now + rand(...MULTI_EVERY);
+      if (isDevMode() && location.search.includes('barrage')) nextMultiAt = now + 3000;   // dev only: ?barrage
       const arm = () => {
         this.strikeTimer = setTimeout(() => {
-          const t = Date.now();
-          if (t >= nextBarrageAt) {
-            const len = rand(...BARRAGE_LEN);
-            if (!document.hidden) this.barrage(len);
-            nextBarrageAt = t + rand(...BARRAGE_EVERY);
-            nextStrikeAt = t + len + rand(5000, 14_000);          // a breath of dark after it
-          } else {
-            if (!document.hidden) this.lightning();
-            nextStrikeAt = t + rand(...STRIKE_EVERY);
+          const t = Date.now(), shown = !document.hidden;
+          if (t >= nextMultiAt) {
+            if (t < busyUntil) nextMultiAt = busyUntil + AFTER_SINGLE;             // a single strike is on: 3 s after it
+            else {
+              const len = shown ? this.barrage() : 0;
+              busyUntil = t + len + SINGLE_LEN;
+              nextMultiAt = t + rand(...MULTI_EVERY);
+              // (no single strike until the multi-strike is over, and then not both at once)
+              if (nextBgAt < busyUntil + 1200) nextBgAt = busyUntil + rand(1200, 3000);
+              if (nextFgAt < busyUntil + 1200) nextFgAt = busyUntil + rand(3200, 5500);
+            }
+          } else if (t >= nextBgAt || t >= nextFgAt) {
+            const fg = t >= nextFgAt && (t < nextBgAt || nextFgAt <= nextBgAt);
+            if (t < busyUntil) { if (fg) nextFgAt = busyUntil + 400; else nextBgAt = busyUntil + 400; }   // one at a time
+            else {
+              if (shown) this.lightning(undefined, fg);
+              busyUntil = t + SINGLE_LEN;
+              if (fg) nextFgAt = t + rand(...FG_EVERY); else nextBgAt = t + rand(...BG_EVERY);
+              // (a multi-strike due within 3 s of this strike's end waits those 3 s)
+              if (nextMultiAt < busyUntil + AFTER_SINGLE) nextMultiAt = busyUntil + AFTER_SINGLE;
+            }
           }
           arm();
-        }, Math.max(0, Math.min(nextStrikeAt, nextBarrageAt) - Date.now()));
+        }, Math.max(0, Math.min(nextBgAt, nextFgAt, nextMultiAt) - Date.now()));
       };
       arm();
     });
@@ -713,27 +761,34 @@ export class WeatherFx {
    *  somewhere else along the skyline (the sky is walked in thirds so the
    *  whole width is lit, in no fixed order), nearly half of them with a bolt
    *  where one can be seen. Quicker flashes than a lone strike, overlapping. */
-  private barrage(len: number): void {
+  private barrage(): number {
     const zones: BoltZone[] = ['left', 'mid', 'right'];
-    // ONE strike of every barrage is right next to us (Robb): somewhere in its middle, always a bolt we see, with the
-    // loudest thunder there is (thunder.ts, `near`)
-    const nearAt = len * rand(0.3, 0.7);
-    let t = 0, order: number[] = [], nearDone = false;
-    while (t < len) {
+    const n = Math.round(rand(MULTI_COUNT[0] - 0.49, MULTI_COUNT[1] + 0.49));
+    // background and foreground MIXED (Robb): at least one of each, the rest by chance
+    const fg = Array.from({ length: n }, () => Math.random() < 0.55);
+    if (!fg.includes(true)) fg[Math.floor(rand(0, n))] = true;
+    if (!fg.includes(false)) fg[Math.floor(rand(0, n))] = false;
+    // ONE strike of every multi-strike is right next to us (Robb): a bolt we see, with the loudest thunder there is
+    // (thunder.ts, `near`): one of the foreground ones, not the first if there is a choice
+    const fgs = fg.map((v, k) => (v ? k : -1)).filter(k => k >= 0);
+    const nearK = fgs.length > 1 ? fgs[1 + Math.floor(rand(0, fgs.length - 1))] : fgs[0];
+    let t = 0, order: number[] = [];
+    for (let k = 0; k < n; k++) {
       // every third of the sky gets its turn before any comes round again
       if (!order.length) order = [0, 1, 2].sort(() => Math.random() - 0.5);
       const third = order.pop()!;
-      const near = !nearDone && t >= nearAt; if (near) nearDone = true;
-      const zone = near || Math.random() < 0.55 ? zones[third] : null;
+      const near = k === nearK;
+      const zone = fg[k] ? zones[third] : null;
       const x = rand(third * 33 + 3, third * 33 + 31);
       const id = window.setTimeout(() => { if (this.kind() === 'storm') this.lightning({ x, zone, dur: near ? rand(700, 900) : rand(380, 640), near }); }, t);
       this.destroyCbs.push(() => clearTimeout(id));
-      t += rand(210, 520);
+      if (k < n - 1) t += rand(...MULTI_GAP);
     }
+    return t;
   }
 
-  private lightning(at?: { x: number; zone: BoltZone | null; dur: number; near?: boolean }): void {
-    const withBolt = at ? at.zone !== null : Math.random() < BOLT_SHARE;
+  private lightning(at?: { x: number; zone: BoltZone | null; dur: number; near?: boolean }, foreground = false): void {
+    const withBolt = at ? at.zone !== null : foreground;       // (a single strike: foreground = a bolt you see)
     // a bolt either runs ACROSS the clouds or comes down to the land / sea,
     // somewhere along the skyline (not only over the bay)
     const zone: BoltZone = at?.zone ?? (['left', 'left', 'mid', 'mid', 'right'] as const)[Math.floor(rand(0, 5))];
@@ -755,6 +810,8 @@ export class WeatherFx {
     // THUNDER (Robb's rule): a bolt seen coming down to the ground or the sea: at once, and loud. Lightning seen running
     // through the clouds never reaches the ground: no thunder at all. A flash with no bolt seen: distant, ~2 s later.
     if (!crawl) thunder(withBolt, this.strike().x, at?.near);                       // distant thunder, a second or two later
+    // (told to the desk: a bolt that is SEEN can make the monitor's power flicker; landing.ts listens)
+    if (withBolt) window.dispatchEvent(new CustomEvent('desk-lightning', { detail: { near: !!at?.near } }));
     this.flashing.set(true);
     clearTimeout(this.flashOff);
     this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);
@@ -770,6 +827,20 @@ export class WeatherFx {
       const lift = beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * seen }));
       this.reveal()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
       this.roomlit()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
+      // (only a bolt that is SEEN throws highlights into the room; the close strike of a barrage throws the most.
+      //  A little less by day, when the room is already light.)
+      if (withBolt) {
+        const hi = (at?.near ? 1 : 0.8) * (this.time() === 'night' ? 1 : this.time() === 'evening' ? 0.85 : 0.6);
+        const hk = beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * hi }));
+        this.roomhi()?.nativeElement.animate(hk, { duration: dur, easing: 'linear' });
+        this.roomrim()?.nativeElement.animate(hk, { duration: dur, easing: 'linear' });
+      }
+      // THE PALMS AS SILHOUETTES (Robb): lightning behind the palms does not light them, it shows them black against
+      // the lit sky. Landing keeps black copies of the frond covers above these layers (.palm-sil); they come up
+      // with the flash, fully when the strike is on the palms' side of the sky, partly when it is far off to the left.
+      const behind = this.strike().x > 56 ? 0.95 : this.strike().x > 40 ? 0.7 : 0.4;
+      const sil = beats.map(b => ({ ...b, opacity: Math.min(1, Number(b['opacity']) / power * 1.4) * behind }));
+      document.querySelectorAll('app-landing .palm-sil').forEach(el => el.animate(sil, { duration: dur, easing: 'linear' }));
       this.lit()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) / scene * land * (withBolt ? 1 : 0.8) })), { duration: dur, easing: 'linear' });
       if (withBolt) {
         this.boltEl()?.nativeElement.animate([

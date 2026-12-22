@@ -417,6 +417,9 @@
            alt="" />
     </div>
 
+    <!-- The monitor's POWER FLICKERS when lightning is seen (Robb): a black cover over the screen, unseen until
+         landing.ts flickers it (monitorFlicker). Styles: "LANDING — monitor power flicker" in styles.scss. -->
+    <div class="monitor-blackout" aria-hidden="true"></div>
     <!-- Weather, part 1: fog / overcast out in the world, behind the gull. -->
     <app-weather part="outside" [kind]="shownWeather()" [time]="shownTime()" />
     <!-- Daytime storm: the storm layers above take nearly all the colour off
@@ -427,6 +430,31 @@
     @if (greenPalms()) {
       @for (c of ['1', '2', '3a', '3b']; track c) {
         <div [class]="'palm-breeze-layer palm-frond-cover palm-green palm-breeze-' + c"
+             [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+          @for (b of palmBranches[c]; track $index) {
+            <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
+               [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+          }
+        </div>
+      }
+    }
+    <!-- Storm, any time of day: the frond covers once more, BLACK and unseen, above the storm layers. A lightning
+         flash turns them up for its own length (weather.ts strike), so a strike behind the palms shows them as dark
+         SILHOUETTES against the lit sky instead of lighting them with it (Robb). Synced like the green copies. -->
+    @if (silPalms()) {
+      <!-- (the trunks too, Robb: each segment once more, cut to the trunk alone) -->
+      @for (t of palmTrunks; track t.key) {
+        @for (sg of t.segs; track $index) {
+          <i [class]="'palm-breeze-layer palm-trunk palm-sil trunk-' + t.key"
+             [style.left]="sg.box[0]" [style.top]="sg.box[1]" [style.width]="sg.box[2]" [style.height]="sg.box[3]"
+             [style.background-image]="'url(' + textureSrc() + ')'" [style.background-position]="sg.bg" [style.mask-position]="sg.bg" [style.-webkit-mask-position]="sg.bg"
+             [style.clip-path]="sg.silClip" [style.transform-origin]="sg.origin"
+             [style.--sway]="sg.sway" [style.--tx]="sg.tx"
+             [style.animation-duration]="t.dur" [style.animation-delay]="t.delay" aria-hidden="true"></i>
+        }
+      }
+      @for (c of ['1', '2', '3a', '3b']; track c) {
+        <div [class]="'palm-breeze-layer palm-frond-cover palm-sil palm-breeze-' + c"
              [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
           @for (b of palmBranches[c]; track $index) {
             <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
@@ -490,6 +518,8 @@
     <!-- Matching glow over the radio face/display strip — clipped
          to the captured parallelogram, pulses with the sound. -->
     <div class="radio-face-glow" [class.is-active]="audioPlaying()" [class.is-hint]="radioHint()" aria-hidden="true"></div>
+    <!-- (the radio's dial light flickers with the monitor when lightning is seen: a soft dark cover over the lit strip) -->
+    <div class="radio-blackout" aria-hidden="true"></div>
 
     <!-- Ambient coffee steam — eight soft puffs rise slowly and
          billow outward as they go. Negative animation-delays

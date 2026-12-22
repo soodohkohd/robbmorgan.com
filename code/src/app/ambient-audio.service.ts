@@ -216,6 +216,15 @@ export class AmbientAudioService {
     return this.tracks[this.order[this.playlistPos]];
   }
 
+  /** The power dips in a storm (the monitor, the radio's dial and the room light flicker: landing.ts): the radio cuts
+   *  out and in with them. Muting, not volume: iOS ignores an audio element's volume. Nothing if it is not playing. */
+  powerDip(): void {
+    const audio = this.audio;
+    if (!audio || !this.playing() || audio.muted) return;
+    const cut: [number, boolean][] = [[90, true], [270, false], [330, true], [550, false]];   // ms, muted: as the screen goes
+    for (const [t, m] of cut) setTimeout(() => { if (this.audio === audio) audio.muted = m; }, t);
+  }
+
   toggle(): void {
     this.ensure();
     if (!this.audio) return;
