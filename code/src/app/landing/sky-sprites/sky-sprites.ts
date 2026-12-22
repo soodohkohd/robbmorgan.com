@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, isDevMode, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
 
 const W = 1670, H = 200, CQW = 100 / 1670;
@@ -231,7 +231,7 @@ uniform vec2 res; uniform float t; uniform int count;
 uniform vec4 cl[14]; uniform vec4 cm[14];
 uniform vec3 top1, low1, top2, low2;
 uniform vec2 tow;
-uniform vec4 bk[40]; uniform int bcount; uniform float bstr, bt, bmode, bdrift;      // the evening: from tow.x to tow.y (scene px) a cloud turns to its second, yellow colouring
+uniform vec4 bk[64]; uniform int bcount; uniform float bstr, bt, bmode, bdrift, bfoot;      // the evening: from tow.x to tow.y (scene px) a cloud turns to its second, yellow colouring
 varying vec2 uv;
 float hash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
@@ -292,10 +292,12 @@ float topLine(float x) {
   y += 20.0 * clamp((x - 300.0) / 20.0, 0.0, 1.0);
   y += 5.0 * clamp((x - 320.0) / 35.0, 0.0, 1.0);
   y += 17.0 * clamp((x - 355.0) / 25.0, 0.0, 1.0);
-  y += 28.0 * clamp((x - 380.0) / 40.0, 0.0, 1.0);
-  y += 30.0 * clamp((x - 420.0) / 35.0, 0.0, 1.0);
-  y += 13.0 * clamp((x - 455.0) / 35.0, 0.0, 1.0);
-  y += 2.0 * clamp((x - 490.0) / 30.0, 0.0, 1.0);
+  // (from x 380 on the line comes down EVENLY to the frame, 97 -> 150. It used to drop steeply to 155 by x 455: no
+  //  cloud could stand past there, and the bank looked walled off at that point. Robb's second red line, Dec 22 2026.)
+  y += 15.0 * clamp((x - 380.0) / 40.0, 0.0, 1.0);
+  y += 14.0 * clamp((x - 420.0) / 35.0, 0.0, 1.0);
+  y += 14.0 * clamp((x - 455.0) / 35.0, 0.0, 1.0);
+  y += 10.0 * clamp((x - 490.0) / 30.0, 0.0, 1.0);
   return y;
 }
 // BANK 2 (dev: ?bank2): the cloud as a SURFACE, not a flat shape. Its height above the sky at a point: a dome, a few
@@ -337,7 +339,7 @@ void main() {
   vec3 acc = vec3(0.0); float A = 0.0;
   // THE MID-DAY BANK (see BANK): clouds GENERATED here, every frame (Robb: no static picture; create them). bk: centre
   // x, y, radius, its own place in the noise.
-  for (int i = 0; i < 40; i++) {
+  for (int i = 0; i < 64; i++) {
     if (i >= bcount) break;
     vec4 k = bk[i];
     float R = k.z; vec2 l = px - k.xy, p = l / R;
@@ -434,6 +436,15 @@ void main() {
   // here, once, for the whole bank: capped inside the loop, the overlapping clouds added back up to solid white.
   { float ry = ridgeY(px.x);
     float thin = 1.0 - 0.36 * smoothstep(ry - 6.0, ry - 1.0, px.y + 2.0 * (n3(vec3(px / 16.0, bt)) - 0.5));   // (5 px, Robb)   // (no line, Robb: it comes on gradually and unevenly, the cloud's lumps thinning into it)   // (a narrow band, Robb: a quarter of the first try)
+    // THE CLOUD'S FOOT THINS INTO THE HAZE (Robb, Dec 22 2026: where it meets the mountains it should be more
+    // see-through, or not so white, but never a defined line). Over the last ~45 px above the ridge the bank grows
+    // gradually thinner and takes on the pale blue of the air over the hills; the ramp starts slowly (squared) and
+    // its height wanders by a dozen px along the range on two sizes of noise, so no level can be picked out.
+    // bfoot: 1 = on, 0 = as before (dev: ?foot=0), until he has approved it.
+    float gf = smoothstep(ry - 46.0, ry - 2.0, px.y + 12.0 * (n3(vec3(px / 42.0, bt * 0.7)) - 0.5) + 5.0 * (n3(vec3(px / 14.0, bt)) - 0.5));
+    gf = gf * gf * bfoot;
+    acc = mix(acc, A * vec3(0.78, 0.85, 0.93), 0.55 * gf);
+    thin *= 1.0 - 0.5 * gf;
     acc *= thin; A *= thin; }
   // REMNANTS OF THE BANK right of the monitor (Robb's red box): very little, low on the water's horizon. What is left
   // of the cloud after it has passed behind the frame and the monitor comes out thin, drifts on, spreads out, breaks
@@ -494,10 +505,13 @@ const WISP_VERT = `attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.
 //  speed: px/s forward (clear; wind is 2.5 x: 2 and 5 px/s, Robb's numbers); morph: how fast the billows change;
 //  lanes: off = how far above the ridge its clouds ride (in radii), gap = px between them, k = how much of the room
 //  under Robb's line its clouds take (the back lane reaches the line, the front ones are smaller).
-const BANK = { speed: 0.3125, wind: 4, morph: 0.0075, windMorph: 4, alpha: 0.92,
+// (speed 1 since Dec 22 2026, was 0.3125: at that rate a head took minutes to move its own width while its billows
+//  changed many times over, so the clouds read as CHANGING IN PLACE. Robb: the change must come WITH movement forward.
+//  Wind keeps its old pace: 0.3125 x 4 = 1 x 1.25.)
+const BANK = { speed: 1, wind: 1.25, morph: 0.0075, windMorph: 4, alpha: 0.92,
   lanes: [{ off: 0.62, gap: 105, speed: 0.7, k: 1 }, { off: 0.42, gap: 88, speed: 1, k: 0.72 }, { off: 0.3, gap: 70, speed: 1.3, k: 0.48 }] };
 /** The general top of the bank (Robb's red line), scene px: x, y pairs. The same line as topLine() in the shader. */
-const BANK_TOP = [[195, 2], [225, 18], [250, 28], [275, 42], [300, 55], [320, 75], [355, 80], [380, 97], [420, 125], [455, 155], [490, 168], [520, 170]];
+const BANK_TOP = [[195, 2], [225, 18], [250, 28], [275, 42], [300, 55], [320, 75], [355, 80], [380, 97], [420, 112], [455, 126], [490, 140], [520, 150]];
 /** The real mountain ridge of the mid-day picture, scene px (the same line as ridgeY() in the shader). */
 const RIDGE_PTS = [[298, 163], [304, 162], [310, 162], [316, 162], [322, 164], [328, 165], [334, 166], [340, 166], [346, 165], [352, 165], [358, 165], [364, 167], [370, 169], [376, 171], [382, 172], [388, 173], [394, 174], [400, 174], [406, 174], [412, 175], [418, 177], [424, 179], [430, 181], [436, 182], [442, 183], [448, 185], [454, 185], [460, 186], [466, 187], [472, 188], [478, 190], [484, 190], [490, 191], [496, 191], [502, 191], [508, 191], [514, 191]];
 const ridgeAt = (x: number): number => { let y = RIDGE_PTS[0][1] - Math.max(0, RIDGE_PTS[0][0] - x) * 0.15; for (let q = 0; q < RIDGE_PTS.length - 1; q++) y += (RIDGE_PTS[q + 1][1] - RIDGE_PTS[q][1]) * Math.max(0, Math.min(1, (x - RIDGE_PTS[q][0]) / (RIDGE_PTS[q + 1][0] - RIDGE_PTS[q][0]))); return y; };
@@ -507,8 +521,22 @@ const drift1 = (x: number, seed: number): number => { const i = Math.floor(x), f
 /** How far the bank has travelled (px), module scope: it keeps its place across page trips. */
 /** A different bank on EVERY page load (Robb: nothing pre-canned): the clouds' sizes, places, shapes and the moment
  *  in their morphing all start from this random number. Without it every load replayed the same clouds. */
-const BANK_VISIT = Math.floor(Math.random() * 90000);
-let bankDrift = Math.random() * 4000;
+/** Dev only: `?bank=<px>` starts the bank that far along, with the same clouds every load (to step it through time). */
+const DEV_BANK = typeof location !== 'undefined' && isDevMode() ? new URLSearchParams(location.search).get('bank') : null;
+const BANK_VISIT = DEV_BANK != null ? 4242 : Math.floor(Math.random() * 90000);
+let bankDrift = DEV_BANK != null ? Number(DEV_BANK) || 0 : Math.random() * 4000;
+/** A CLOUD GETS SMALLER AS IT ROLLS DOWN THE MOUNTAIN (Robb, Dec 22 2026: not flatter, smaller; and the big one behind
+ *  it a little smaller too, still as big as the one that was in front). Its size is its size at the curtain times
+ *  bankShrink(x): how much room there is between the ridge and his line at x, against the room at x 300, never under
+ *  0.42. And it SLOWS as it shrinks (bankX: its even travel mapped to where it is, dx = shrink), so the clouds close
+ *  up in step with their size and the bank stays whole, without holding every cloud at one size to cover the gaps
+ *  (which is what made two big heads stand in the same two places with a dip between them). */
+const BANK_X0 = 300;
+// (an EVEN shrink, 1 at x 300 to 0.45 at the frame, x 520. Tied to the room under the line it fell to its floor by x 455:
+//  the clouds were crushed and all but stopped there, a wall they never got past. Robb.)
+const bankShrink = (x: number): number => x <= BANK_X0 ? 1 : Math.max(0.45, 1 - 0.55 * (x - BANK_X0) / 220);
+const BANK_MAP: number[] = (() => { const m = [BANK_X0]; for (let i = 1; i <= 500; i++) m.push(m[i - 1] + 2 * bankShrink(m[i - 1])); return m; })();
+const bankX = (s: number): number => { if (s <= BANK_X0) return s; const u = Math.min(499.999, (s - BANK_X0) / 2), i = Math.floor(u); return BANK_MAP[i] + (BANK_MAP[i + 1] - BANK_MAP[i]) * (u - i); };
 let bankMorph = 0;
 
 /** How far each deck has drifted (scene px), module scope: the sky keeps its place across page trips. */
@@ -568,6 +596,10 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
     :host { position: absolute; left: 0; top: 0; width: 100%; height: ${H * CQW}cqw; pointer-events: none; opacity: 0; }
     /* (in and out on the weather's own 1.2 s: it used to be cut off at once when a storm or fog came in) */
     :host { transition: opacity 1.2s ease; }
+    /* (its own stacking context: the live clouds' canvas has a z-index, to sit above the fading snapshot. Without this
+       that z-index lifted the clouds out of the sky and ABOVE everything after it in the scene, the hour's light
+       included: at 16:30 the sky was warm and the cloud bank still plain white. Robb's screenshot.) */
+    :host { isolation: isolate; }
     :host(.on) { opacity: 1; }
     /* the sky as it WAS, faded out over the sky as it is now: a change of time of day or of rain's cloudless sky is a
        dissolve, in step with the scene's own, never a cut (the canvas is opaque: redrawn at once it jumped ahead) */
@@ -581,6 +613,9 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
        sky flashing through (Robb, many times; never seen in a software-drawn test browser). Only the thin live
        wisps (WebGL) still take theirs from CSS. */
     .wg {
+      /* (ABOVE the old sky's fading snapshot: under it, the live clouds were dimmed by the snapshot everywhere except in
+         the strip at the skyline that the snapshot does not reach, and stood out there as a white band during a change) */
+      z-index: 1;
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
       -webkit-mask-mode: luminance; mask-mode: luminance;
     }
@@ -641,9 +676,10 @@ export class SkySprites {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['res', 't', 'count', 'cl', 'cm', 'top1', 'low1', 'top2', 'low2', 'tow', 'bk', 'bcount', 'bstr', 'bt', 'bmode', 'bdrift']) this.glU[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['res', 't', 'count', 'cl', 'cm', 'top1', 'low1', 'top2', 'low2', 'tow', 'bk', 'bcount', 'bstr', 'bt', 'bmode', 'bdrift', 'bfoot']) this.glU[n] = gl.getUniformLocation(prog, n);
     gl.uniform2f(this.glU['res'], W, H); gl.viewport(0, 0, W, H);
     gl.uniform1f(this.glU['bstr'], BANK.alpha);
+    gl.uniform1f(this.glU['bfoot'], isDevMode() && /[?&]foot=0/.test(location.search) ? 0 : 1);
     gl.uniform1f(this.glU['bmode'], 1);   // the lit-surface bank (was dev-only behind ?bank2; the default since Robb signed it off)
     this.gl = gl;
     this.bankReady = true;
@@ -658,7 +694,7 @@ export class SkySprites {
     gl.uniform1f(this.glU['t'], ts % 100000); gl.uniform1i(this.glU['count'], list.length);
     gl.uniform4fv(this.glU['cl'], cl); gl.uniform4fv(this.glU['cm'], cm);
     // the mid-day bank: where each of its clouds is now
-    const bk = new Float32Array(160); let bn = 0;
+    const bk = new Float32Array(256); let bn = 0;
     if (sky.bank && this.bankReady && !this.overcast()) {
       const nowS = performance.now() / 1000, dtb = this.bankAt ? Math.min(2, nowS - this.bankAt) : 0; this.bankAt = nowS;
       bankDrift += dtb * BANK.speed * (this.speed() > 1 ? BANK.wind : 1);
@@ -668,16 +704,18 @@ export class SkySprites {
         const dl = bankDrift * ln.speed;
         // (every cloud from well behind the curtain to well behind the frame. This range used to stop at x 420: every
         //  cloud was dropped there, in plain view, all at once: the parts Robb saw suddenly vanish at the front.)
-        for (let n = Math.floor((dl - 640) / ln.gap); n <= Math.ceil((dl + 260) / ln.gap); n++) {
-          const sd = n * 7 + li * 1009 + BANK_VISIT, cx = 120 + dl - n * ln.gap - ln.gap * 0.45 * rnd(sd, 613);
-          if (cx < -120 || cx > 700) continue;                                      // (from behind the curtain to the frame)                                      // (only where they can be seen: curtain's edge to the frame)
+        for (let n = Math.floor((dl - 1040) / ln.gap); n <= Math.ceil((dl + 260) / ln.gap); n++) {
+          const sd = n * 7 + li * 1009 + BANK_VISIT, sx = 120 + dl - n * ln.gap - ln.gap * 0.45 * rnd(sd, 613);
+          if (sx < -120 || sx > 1150) continue;
+          const cx = bankX(sx), xr = Math.min(cx, BANK_X0), sh = bankShrink(cx);
+          if (cx > 700) continue;                                      // (from behind the curtain to the frame)                                      // (only where they can be seen: curtain's edge to the frame)
           // its size now: its own, swelling and shrinking between 70% and 130% of it, a full swing in ~20-45 s
           // ITS SIZE IS SET BY WHERE IT IS: as tall as the room between the ridge and Robb's line there (so big at the
           // curtain, small by the window frame: it ends nothing like it began), times its lane's share, and swelling
           // and shrinking by 15% either way on its own slow rhythm. Its billows change many times over on the way.
           // (never smaller than its lane's spacing can cover, Robb: the leading edge must NEVER break up and leave open
           //  sky before the frame: the back lane's clouds always overlap, so the bank is whole until the frame hides it)
-          const R = Math.max(60 * ln.k, (ridge(cx) - bankTop(cx)) / (ln.off + 1.1) * ln.k * (0.55 + 0.8 * rnd(sd, 651)) * (0.85 + 0.3 * drift1(nowS / (10 + 13 * rnd(sd, 641)) + 40 * rnd(sd, 643), sd + 0.5)));
+          const R = sh * Math.max(60 * ln.k, (ridge(xr) - bankTop(xr)) / (ln.off + 1.1) * ln.k * (0.55 + 0.8 * rnd(sd, 651)) * (0.94 + 0.12 * drift1(nowS / (10 + 13 * rnd(sd, 641)) + 40 * rnd(sd, 643), sd + 0.5)));
           // (near the frame the room under the line is smaller than a cloud: there it sits LOWER, sunk behind the ridge,
           //  with only its crest over the mountain, so it stays a whole cloud right up to the frame)
           cand.push([li * 1e6 - n, cx, Math.max(ridge(cx) - ln.off * R, bankTop(cx) - 8 + R * 0.95) + 6 * (rnd(sd, 617) - 0.5), R, rnd(sd, 631) * 53]);
@@ -686,7 +724,12 @@ export class SkySprites {
       // (drawn in a FIXED order, back lane first, each lane from the frame back to the curtain: sorted by size, two
       //  clouds swapped places whenever one outgrew the other, and a chunk vanished in plain view)
       cand.sort((a, b) => a[0] - b[0]);
-      for (const c of cand.slice(0, 40)) { bk.set(c.slice(1), bn * 4); bn++; }
+      // EVERY cloud is drawn, always (room for 64; there are never more than ~45). The list used to be cut at 40, and
+      // since the clouds were made to close up toward the frame there were 44: the cut took the back lane's clouds
+      // nearest the curtain, and which ones changed as others came and went, so a whole cloud VANISHED in plain view
+      // and another APPEARED from nowhere (Robb). A cloud only ever comes in from behind the curtain, far left, and
+      // only ever leaves behind the window frame.
+      for (const c of cand.slice(0, 64)) { bk.set(c.slice(1), bn * 4); bn++; }
       // (the morphing runs at HALF rate in wind, Robb. Its clock is added up, not read off the time, so the change of
       //  rate never makes the shapes jump.)
       gl.uniform1f(this.glU['bdrift'], bankDrift % 100000);
@@ -706,11 +749,13 @@ export class SkySprites {
     w.width = c.width; w.height = c.height;
     const wc = w.getContext('2d');
     if (wc) {
-      // the wisps (cut to the mask here: their canvas takes it from CSS), then the sky itself, already cut, under them
       wc.globalCompositeOperation = 'source-over'; wc.clearRect(0, 0, w.width, w.height);
       const mk = MASKS.get(this.shownMask);
-      if (this.gl && mk) { wc.drawImage(this.wg().nativeElement, 0, 0, c.width, c.height); wc.globalCompositeOperation = 'destination-in'; wc.drawImage(mk, 0, 0, c.width, c.height); }
-      wc.globalCompositeOperation = 'destination-over'; wc.drawImage(c, 0, 0);
+      wc.drawImage(c, 0, 0);
+      if (this.gl) wc.drawImage(this.wg().nativeElement, 0, 0, c.width, c.height);
+      // (ALWAYS cut to the mask here, whatever state the canvas was in: this copy has no mask of its own)
+      if (mk) { wc.globalCompositeOperation = 'destination-in'; wc.drawImage(mk, 0, 0, c.width, c.height); }
+      else wc.clearRect(0, 0, w.width, w.height);
       wc.globalCompositeOperation = 'source-over';
     }
     this.unfollow?.(); this.unfollow = undefined;
@@ -826,9 +871,12 @@ export class SkySprites {
     const ts = now / 1000;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.globalAlpha = 1; g.filter = 'none'; g.imageSmoothingQuality = 'high';
-    if (base) g.drawImage(base, 0, 0, W, H); else g.clearRect(0, 0, W, H);
     const oc = this.overcast();
-    if (oc !== this.wasOvercast) { this.wasOvercast = oc; if (this.loadedFor) this.dissolve(1200, 'ease'); }   // (rain's sky comes and goes over the weather's 1.2 s)
+    // (rain's sky comes and goes over the weather's 1.2 s. The snapshot is taken HERE, before anything is drawn: the
+    //  canvas still holds the last finished frame, stars and all. Taken after the base was laid, as it used to be, it
+    //  caught a bare, uncut sky: a dark slab across the curtain, the frames and the monitor at every change to or from rain.)
+    if (oc !== this.wasOvercast) { this.wasOvercast = oc; if (this.loadedFor) this.dissolve(1200, 'ease'); }
+    if (base) g.drawImage(base, 0, 0, W, H); else g.clearRect(0, 0, W, H);
     if (sky.stars && !oc) {
       // STARS, drawn UNDER the clouds (a passing cloud hides the ones behind it). Robb, Dec 22 2026: more realistic.
       // What a real sky over a lit coast under a full moon looks like, and the evenly sized white dots did not:

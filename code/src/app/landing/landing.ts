@@ -294,15 +294,15 @@ function sceneAssets(time: string): string[] {
   const skyMask = time === 'night' ? 'evening' : time === 'afternoon' ? 'afternoon-low' : time;
   return [`/desk-palms-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
     `/ocean/water-${time}.webp`, `/ocean/mask-${time}.png`, `/ocean/calm-${time}.webp`, '/ocean/front.png',
-    `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, `/glass/mask-${time}.png`,
+    `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, '/glass/mask-afternoon.png',
     ...({ morning: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(n => 'cloud-w-' + n), afternoon: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 'cloud-a-' + n), evening: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap(n => ['cloud-we-' + n, 'cloud-wy-' + n]),
       night: [0, 1, 2, 3].flatMap(n => ['cloud-d-' + n, 'cloud-n-' + n]) }[time] ?? []).map(n => `/sky/${n}.png`),
     ...(time === 'night' ? ['/night/moon-path.png', '/night/sky-mask.png'] : [])];
 }
 /** ... and what `weather` adds at that time. */
 function weatherAssets(time: string, weather: string): string[] {
-  if (weather === 'rain' || weather === 'storm') return [`/glass/wet-${time}.png`, `/glass/mask-${time}.png`, ...(weather === 'storm' ? ['/glass/storm-clouds-1.webp', '/glass/storm-clouds-2.webp'] : [])];
-  if (weather === 'fog') return [`/glass/fog-${time}.png`, `/glass/curtain-fog-${time}.webp`];
+  if (weather === 'rain' || weather === 'storm') return ['/glass/wet-afternoon.png', '/glass/mask-afternoon.png', ...(weather === 'storm' ? ['/glass/storm-clouds-1.webp', '/glass/storm-clouds-2.webp'] : [])];
+  if (weather === 'fog') return ['/glass/fog-afternoon.png', `/glass/curtain-fog-${time}.webp`];   // (the wet / mask / fog glass masks are ONE file each: the per-time copies were identical and are gone)
   return [];
 }
 
