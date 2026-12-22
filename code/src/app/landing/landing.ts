@@ -168,7 +168,8 @@ const PALM_TRUNKS: Record<string, { pts: [number, number][]; sway: number; dur: 
   '2': { pts: [[1276.5, 186], [1272, 220], [1265.5, 260], [1261, 300], [1257, 340], [1255, 360], [1254, 380], [1252, 410], [1251, 432]], sway: 2.0, dur: '7.2s', delay: '-2.6s' },
   '3': { pts: [[1374, 248], [1371, 260], [1367.5, 280], [1363, 300], [1359, 320], [1355.5, 340], [1351.5, 360], [1347, 380], [1343, 400], [1341, 412]], sway: 1.7, dur: '5.6s', delay: '-4.1s' },
 };
-const MONITOR_FLICKER_EVERY = 0;   // ms between monitor power flickers; 0 = every seen bolt (TEST). Planned: 300000 (5 min)
+const POWER_FLICKER_EVERY = [180_000, 300_000];   // ms: the power flickers at random, every 3 to 5 minutes, on the next seen bolt once due
+let nextPowerFlickerAt = 0;                        // (module scope: leaving the desk and coming back does not reset the wait)
 const SIL_HALF = 4.6;
 const TRUNK_SEGS = 9, TRUNK_HALF = 10, CQW = 100 / 1670;
 
@@ -443,13 +444,13 @@ export class Landing {
     this.destroyRef.onDestroy(() => this.radioHintTimers.forEach(clearTimeout));
   }
 
-  /** The monitor's power flickers when a lightning bolt is seen (weather.ts sends 'desk-lightning'). At most once
-   *  every MONITOR_FLICKER_EVERY ms. 0 = EVERY seen bolt: Robb's test setting; he will say when to make it ~5 min. */
-  private lastMonitorFlicker = 0;
+  /** The power flickers (monitor, radio dial, room light, music, the photo) with a seen lightning bolt (weather.ts
+   *  sends 'desk-lightning'), at random: once every 3 to 5 minutes (Robb), on the first seen bolt after the wait is up. */
   private readonly monitorFlicker = () => {
-    const now = performance.now();
-    if (this.lastMonitorFlicker && now - this.lastMonitorFlicker < MONITOR_FLICKER_EVERY) return;
-    this.lastMonitorFlicker = now;
+    const now = Date.now(), wait = () => POWER_FLICKER_EVERY[0] + Math.random() * (POWER_FLICKER_EVERY[1] - POWER_FLICKER_EVERY[0]);
+    if (!nextPowerFlickerAt) { nextPowerFlickerAt = now + wait(); return; }
+    if (now < nextPowerFlickerAt) return;
+    nextPowerFlickerAt = now + wait();
     this.ambient.powerDip();                                           // (the radio cuts out and in with it)
     // (the photo in the frame sits above the room layers, so it is darkened here, in step with them)
     document.querySelector('app-landing .frame-photo')?.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, i) =>
