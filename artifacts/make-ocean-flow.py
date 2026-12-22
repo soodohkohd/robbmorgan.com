@@ -11,8 +11,8 @@ For every time of day:
   code/public/ocean/mask-<time>.png     where the layer shows (alpha): open
       water only, soft-edged; the three tall trunks are INCLUDED (they are
       their own swaying layers above, and the clean plate under them is a
-      still fill); at night the moon's glitter path is left out (it has its
-      own live layer, night-sky).
+      still fill). The same area at every time of day (the moon's path at
+      night included).
 
 The box (scene px) is printed and must match BOX in ocean-flow.ts.
 Rerun if a desk-scene image changes.   usage: make-ocean-flow.py [--preview DIR]
@@ -23,7 +23,6 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX = (1076, 244, 1670, 476)          # x0, y0, x1, y1 (scene px)
-MOON_AT = (1440, 188)                 # where night/moon-path.png sits (make-night-sky.py MOON_BOX)
 SHORE_RANGE = 170                     # px of shore distance stored in the mask's G channel (= SHORE_RANGE in ocean-flow.ts)
 CREST_SLOPE = 0.15                    # least slope of the wave fronts (px down per px right), as the photo's crests lie
 FOAM_ZONE = 110                       # px from the shore line: the photo's foam lines inside it come and go with the waves
@@ -217,7 +216,6 @@ def main():
     foam_w = np.clip(gblur(foam_w, 1.0), 0, 1)
     out_dir = os.path.join(ROOT, 'code', 'public', 'ocean')
     os.makedirs(out_dir, exist_ok=True)
-    moon = Image.open(os.path.join(ROOT, 'code', 'public', 'night', 'moon-path.png')).convert('RGBA')
     # ocean/front.png (whole scene, alpha): the front matte.
     # The two small palms' crown layers and the trunk segments are rough
     # cut-outs of the scene that carry a rim of STILL water round the palm;
@@ -256,11 +254,8 @@ def main():
         Image.fromarray(calm.clip(0, 255).astype(np.uint8)).save(os.path.join(out_dir, f'calm-{t}.webp'), 'webp', quality=92, method=6)
         if prev: Image.fromarray(calm.clip(0, 255).astype(np.uint8)).save(os.path.join(prev, f'calm-{t}.png'))
         al = show * 255
-        if t == 'night':
-            full = Image.new('L', (1670, 941), 0)
-            full.paste(moon.getchannel('A'), (MOON_AT[0], MOON_AT[1]))
-            keep = ~grow(np.asarray(full.crop(BOX)) > 8, 5)
-            al = al * gblur(keep.astype(np.float64), 1.6)
+        # (the night mask once left the moon's path out for a separate glitter layer; that layer is gone: the water flows there too,
+        #  and all four masks cover the same area, so a time swap has no patch where only one of them has water)
         al *= np.clip((np.arange(y0, y1) - HORIZON) / 10, 0, 1)[:, None]     # eases in below the horizon
         mp = os.path.join(out_dir, f'mask-{t}.png')
         # R = where the layer shows; G = how far the pixel is from the SHORE

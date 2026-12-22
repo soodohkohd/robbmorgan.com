@@ -5,12 +5,10 @@ import {
 /**
  * Night scene only (landing renders it with the night stars):
  *
- *  - MOONLIGHT ON THE OCEAN: the moonlit path already painted in the scene
- *    is made to glitter. A copy of just its bright pixels
- *    (night/moon-path.png, from artifacts/make-night-sky.py) sits exactly on
- *    the original, run through a slowly churning turbulence displacement and
- *    blended with `lighten`, so glints slide and flicker over the water while
- *    the path itself stays where the painter put it.
+ *  - The moon's path on the water is the photo's own, flowing with the rest of
+ *    the ocean (ocean-flow). The separate glitter copy that sat over it is gone
+ *    (Robb, Dec 22 2026): it needed a hole in the night water, which showed as a
+ *    patch when the time of day changed. Only its shade remains (.moon-shade).
  *
  *  - A RARE SHOOTING STAR: a thin streak that flashes across clear sky in
  *    under a second, every 40-110 s. Its layer is masked by
@@ -36,20 +34,9 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
   selector: 'app-night-sky',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
-      <filter id="moon-shimmer" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.16" numOctaves="2" seed="3" result="n">
-          <animate attributeName="baseFrequency" dur="9s" repeatCount="indefinite"
-                   values="0.012 0.16; 0.014 0.19; 0.011 0.15; 0.012 0.16" />
-        </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </svg>
-    <div class="moon-path" aria-hidden="true"></div>
     <!-- a cloud over the moon: its light on the water goes too. The same
          shape as the path, in the colour of the dark water, as strong as the
-         moon is covered (--moon-cover, 0..1, set by sky-sprites.ts). Over both
-         the painted path and its glittering copy. -->
+         moon is covered (--moon-cover, 0..1, set by sky-sprites.ts). -->
     <div class="moon-shade" aria-hidden="true"></div>
     <div class="meteors" aria-hidden="true">
       @for (m of meteors(); track m.id) {
@@ -68,17 +55,6 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       pointer-events: none;
     }
     /* moon-path.png covers scene px 1440-1670 x 188-420 */
-    .moon-path {
-      position: absolute;
-      left: calc(1440 * 0.05988cqw);
-      top: calc(188 * 0.05988cqw);
-      width: calc(230 * 0.05988cqw);
-      height: calc(232 * 0.05988cqw);
-      background: url(/night/moon-path.png) no-repeat 0 0 / 100% 100%;
-      filter: url(#moon-shimmer);
-      mix-blend-mode: lighten;
-      animation: moon-breathe 5.5s ease-in-out infinite alternate;
-    }
     .moon-shade {
       position: absolute;
       left: calc(1440 * 0.05988cqw);
@@ -96,10 +72,6 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       transform: scale(1.03);
       opacity: calc(var(--moon-cover, 0) * 0.86);
       transition: opacity 1.6s ease;
-    }
-    @keyframes moon-breathe {
-      from { opacity: 0.75; }
-      to   { opacity: 1; }
     }
     .meteors {
       position: absolute;
@@ -127,7 +99,6 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
       100% { transform: rotate(var(--ang)) translateX(calc(var(--dist) - var(--len))) scaleX(1); opacity: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .moon-path { animation: none; filter: none; }
       .meteors { display: none; }
     }
   `,
