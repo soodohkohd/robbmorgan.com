@@ -99,7 +99,7 @@ const WISP_DECKS: Deck[] = [
 ];
 
 /** Per time of day: the decks, and how much the sprites are softened (px blur). */
-const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; sprite?: string; use?: number; lit?: string; moon?: [number, number, number]; mask?: string; stars?: number; fade?: [number, number]; morph?: boolean; age?: [number, number]; warp?: number; moving?: boolean; toward?: [number, number]; tint?: [number[], number[], number[], number[]] }> = {
+const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; sprite?: string; use?: number; lit?: string; moon?: [number, number, number]; mask?: string; stars?: number; fade?: [number, number]; morph?: boolean; age?: [number, number]; warp?: number; moving?: boolean; bank?: boolean; toward?: [number, number]; tint?: [number[], number[], number[], number[]] }> = {
   // MORNING, CLEAR (Robb's brief, Dec 21, second go at moving clouds, one scene at a time; set 'cloud-w',
   // artifacts/make-morning-clouds.py):
   //  - HIGH (from the top of the monitor up): thin WISPS. 2 px/s. They slowly fade away as they cross.
@@ -118,7 +118,7 @@ const SKIES: Record<string, { decks: Deck[]; soft: number; stretch: number; spri
   //    is behind them wherever they are.
   afternoon: {
     // (CLOSE clouds are DEFINED, as in the original: no softening, no re-shaping. Only the distant ones are soft, puffy and shifting. Robb)
-    soft: 0, stretch: 1, sprite: 'cloud-a', mask: 'afternoon-low',   // (the mask carried down to the skyline, artifacts/make-low-sky-mask.py: the distant clouds stand ON the horizon)
+    soft: 0, stretch: 1, sprite: 'cloud-a', mask: 'afternoon-low', bank: true,   // (the mask carried down to the skyline, artifacts/make-low-sky-mask.py: the distant clouds stand ON the horizon)
     decks: [
       // DISTANT (Robb's reference, Dec 21): towering cumulus banks sitting LOW ON THE HORIZON, bright billowed
       // tops, the body greying into the haze; they barely move, even in wind (0.1 px/s, always). Before: the
@@ -229,7 +229,8 @@ precision highp float;
 uniform vec2 res; uniform float t; uniform int count;
 uniform vec4 cl[14]; uniform vec4 cm[14];
 uniform vec3 top1, low1, top2, low2;
-uniform vec2 tow;      // the evening: from tow.x to tow.y (scene px) a cloud turns to its second, yellow colouring
+uniform vec2 tow;
+uniform vec4 bk[40]; uniform int bcount; uniform float bstr, bt, bmode, bdrift;      // the evening: from tow.x to tow.y (scene px) a cloud turns to its second, yellow colouring
 varying vec2 uv;
 float hash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
@@ -237,9 +238,222 @@ float n3(vec3 x) {
   return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+float bil(vec3 v) { return 1.0 - abs(2.0 * n3(v) - 1.0); }
+// Robb's red line (Dec 21, third version): the GENERAL TOP of the mid-day bank, from the top of the scene behind the
+// curtain down to the window frame just above the ridge. (BANK_TOP in the script is the same line.)
+// ROUND LUMPS (Robb's cumulus photos: cauliflower, lumps on lumps): a cell pattern, one dome per cell with a sharp
+// crease where two meet. Every dome's centre circles slowly on its own, so lumps crowd, part and change places.
+vec2 h22(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+float lump(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p); float d = 1.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), o = h22(i + g);
+    o = 0.5 + 0.4 * sin(t * (0.6 + 0.8 * o.yx) + 6.2831 * o);
+    vec2 r = g + o - f; d = min(d, dot(r, r));
+  }
+  return clamp(1.0 - 1.15 * d, 0.0, 1.0);
+}
+// The mountain ridge as it really is in the mid-day picture (traced every 6 px, x 298-516; a straight slope behind
+// the curtain): the cloud's foot and its soft band follow this outline, not a straight line. (RIDGE_PTS in the script.)
+float ridgeY(float x) {
+  float y = 163.0 - max(0.0, 298.0 - x) * 0.15;
+  y += -1.0 * clamp((x - 298.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 316.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 322.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 328.0) / 6.0, 0.0, 1.0);
+  y += -1.0 * clamp((x - 340.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 358.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 364.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 370.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 376.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 382.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 388.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 406.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 412.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 418.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 424.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 430.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 436.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 442.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 454.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 460.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 466.0) / 6.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 472.0) / 6.0, 0.0, 1.0);
+  y += 1.0 * clamp((x - 484.0) / 6.0, 0.0, 1.0);
+  return y;
+}
+float topLine(float x) {
+  float y = 2.0 - max(0.0, 195.0 - x) * 0.3;
+  y += 16.0 * clamp((x - 195.0) / 30.0, 0.0, 1.0);
+  y += 10.0 * clamp((x - 225.0) / 25.0, 0.0, 1.0);
+  y += 14.0 * clamp((x - 250.0) / 25.0, 0.0, 1.0);
+  y += 13.0 * clamp((x - 275.0) / 25.0, 0.0, 1.0);
+  y += 20.0 * clamp((x - 300.0) / 20.0, 0.0, 1.0);
+  y += 5.0 * clamp((x - 320.0) / 35.0, 0.0, 1.0);
+  y += 17.0 * clamp((x - 355.0) / 25.0, 0.0, 1.0);
+  y += 28.0 * clamp((x - 380.0) / 40.0, 0.0, 1.0);
+  y += 30.0 * clamp((x - 420.0) / 35.0, 0.0, 1.0);
+  y += 13.0 * clamp((x - 455.0) / 35.0, 0.0, 1.0);
+  y += 2.0 * clamp((x - 490.0) / 30.0, 0.0, 1.0);
+  return y;
+}
+// BANK 2 (dev: ?bank2): the cloud as a SURFACE, not a flat shape. Its height above the sky at a point: a dome, a few
+// big round heads on it, medium knobs on those, small knobs on those (each a ball, so the creases between are steep).
+// Above 0 there is cloud. Lit in main() from the slope of this surface.
+float bankF(vec2 l, float R, vec4 k, float z) {
+  vec2 p = l / R; float zt = z * 5.0;
+  float q = length(vec2(p.x * 0.86, p.y + max(p.y, 0.0) * 1.6));
+  // (the balls are pulled out of round by a slow bend of the ground they sit on, and each is a soft mound, not a
+  //  perfect sphere: perfect spheres with sharp creases read as bubble wrap, not cloud)
+  vec2 w = l + (vec2(n3(vec3(l / (R * 0.4) + k.w, z)), n3(vec3(l / (R * 0.4) + k.w + 17.0, z))) - 0.5) * R * 0.2;
+  // MORE MOVEMENT ALONG THE TOP (Robb: it should fold in on itself): the lumps RISE through the cloud, the small
+  // ones quickest. At the top one pushes up over the edge and is taken back in as the next comes up under it.
+  // (Straight up only, and from a small clock: fanned sideways by the distance risen, the whole cloud was drawn out
+  //  into upright streaks.)
+  float rise = mod(zt, 400.0) * R * 0.3;
+  vec2 wb = w + vec2(0.0, rise * 0.45), wm = w + vec2(0.0, rise), ws = w + vec2(0.0, rise * 1.5);
+  float g0 = (1.0 - q) + 0.44 * pow(lump(mat2(0.28, -0.96, 0.96, 0.28) * wb / (R * 0.62) + k.w, zt * 0.7), 0.7) - 0.4;
+  float on = smoothstep(-0.14, 0.05, g0);                       // (knobs only where there is cloud to sit on: no free bubbles)
+  float s2 = pow(lump(mat2(0.8, -0.6, 0.6, 0.8) * wm / (R * 0.3) + k.w * 1.7, zt), 0.7);
+  float s3 = pow(lump(mat2(0.6, 0.8, -0.8, 0.6) * ws / (R * 0.14) + k.w, zt * 1.2), 0.7);
+  // ROLLING FORWARD AND DOWN as well (Robb): on the FRONT of each head (its right, lower side) the lumps travel
+  // forward and down the face instead of up, as a cloud spilling down the mountain does. Two sets of lumps, one
+  // rising, one rolling down the front, each moving evenly; the cloud changes from one to the other across the head.
+  float front = smoothstep(-0.15, 0.55, p.x * 0.9 + p.y * 0.5);
+  if (front > 0.0) {
+    vec2 fm = w - vec2(rise, rise * 0.75), fs = w - vec2(rise, rise * 0.75) * 1.5;
+    s2 = mix(s2, pow(lump(mat2(0.8, -0.6, 0.6, 0.8) * fm / (R * 0.3) + k.w * 1.7 + 23.0, zt), 0.7), front);
+    s3 = mix(s3, pow(lump(mat2(0.6, 0.8, -0.8, 0.6) * fs / (R * 0.14) + k.w + 41.0, zt * 1.2), 0.7), front);
+  }
+  float s4 = lump(mat2(0.96, 0.28, -0.28, 0.96) * ws / (R * 0.065) + k.w * 2.9, zt * 1.3);
+  // (and how far the knobs stand out varies too: here the outline is nearly smooth, there it is thrown up in turrets)
+  float kn = mix(0.45, 1.7, smoothstep(0.2, 0.8, n3(vec3(l / (R * 0.9) + k.w * 5.3, z * 2.0))));
+  return g0 + on * kn * (0.22 * s2 + 0.11 * s3 + 0.026 * s4) - 0.16 - 0.1 * (kn - 1.0);
+}
+float bankZ(float f) { return sqrt(max(f, 0.0) + 0.03); }       // (the surface turns away steeply at its edge, like a ball)
 void main() {
   vec2 px = uv * res;
   vec3 acc = vec3(0.0); float A = 0.0;
+  // THE MID-DAY BANK (see BANK): clouds GENERATED here, every frame (Robb: no static picture; create them). bk: centre
+  // x, y, radius, its own place in the noise.
+  for (int i = 0; i < 40; i++) {
+    if (i >= bcount) break;
+    vec4 k = bk[i];
+    float R = k.z; vec2 l = px - k.xy, p = l / R;
+    if (abs(p.x) > 2.1 || p.y < -1.6 || p.y > 0.95) continue;     // (a wide box: a tighter one cut billows off on a straight line)
+    float z = bt + k.w;
+    // a cumulus: a dome, flat underneath, whose surface is pushed out and in by BILLOWS (round lumps, creased between,
+    // three sizes: the cauliflower). The billows are 3D noise with time through it, so they swell, sink and change
+    // places all the time: the cloud's outline and its inside never hold still, and no two clouds are alike.
+    float zt = z * 5.0;
+    float b2 = lump(mat2(0.8, -0.6, 0.6, 0.8) * l / (R * 0.36) + k.w * 1.7, zt);
+    // (a lump only counts where there is cloud beside it to sit on: without that, single lumps stood free of the
+    //  edge as round bubbles in the sky)
+    float g0 = (1.0 - length(vec2(p.x * 0.86, p.y * 1.0 + max(p.y, 0.0) * 1.6))) + 0.4 * bil(vec3(l / (R * 0.6) + k.w, z)) - 0.06;
+    float g = g0 + 0.23 * b2 * smoothstep(0.1, 0.24, g0) - 0.03;
+    float b3 = lump(mat2(0.6, 0.8, -0.8, 0.6) * l / (R * 0.17) + k.w, zt * 1.2);
+    // DEFINITION (Robb: too blobby): two finer sizes of billow crimp the outline into small firm knobs, and the edge
+    // itself is crisp. The fine ones change no faster than the big ones, or the edge would flicker.
+    float f = g + 0.62 * (0.26 * b3 * smoothstep(0.27, 0.39, g) + 0.04 * bil(vec3(mat2(0.28, -0.96, 0.96, 0.28) * l / (R * 0.065) + k.w * 2.3, z * 1.2)) - 0.59);
+    // ... and a part that is on its way out FADES (Robb: transitions fade in / out): where the cloud is thin it is
+    // also fainter, so a billow that sinks away dims as it goes and a new one comes up out of nothing
+    float al = smoothstep(0.1, 0.15, f) * mix(0.55, 1.0, smoothstep(0.1, 0.28, f));
+    float f2 = 0.0;
+    if (bmode > 0.5) { f2 = bankF(l, R, k, z); // THE EDGE VARIES (Robb: no variation in the top edge line): how soft it is wanders along the cloud and over
+      // time, firm and clear on one head, melting away into the sky on the next
+      float sw = mix(0.06, 0.5, smoothstep(0.25, 0.75, n3(vec3(px / 34.0, bt * 3.0 + 5.0))));
+      al = smoothstep(0.0, sw, f2) * mix(0.4, 1.0, smoothstep(0.0, sw + 0.2, f2)); }   // (a SOFT edge, Robb: the crisp one read as a drawn line round the cloud)
+    // THE FOOT OF THE CLOUD, the band between it and the mountain (Robb's red outline): solid and SOFT, no billows,
+    // no sky showing through. Under each cloud a plain smooth skirt goes down to the ridge; the definition stays on
+    // the top, the inside and the front.
+    float ry = ridgeY(px.x);
+    float foot = smoothstep(ry - 40.0, ry - 14.0, px.y) * smoothstep(-1.0, -0.7, p.y);
+    float skirt = foot * smoothstep(0.0, 0.45, 1.0 - abs(p.x) * 0.8);
+    // (not quite solid, Robb: the sky far off is faintly seen through this low band, like haze over the hills)
+    al = max(al, skirt);
+    if (al <= 0.0) continue;
+    // DEFINITION INSIDE (Robb's reference photo of cumulus tops: every lump has a bright crown and a blue-grey shaded
+    // side, with deeper blue in the hollows between lumps; and the inner movement only shows if the inside has form).
+    // The billows are read as a relief, three sizes of lump, and lit from the upper left: a slope facing the light is
+    // white, a slope facing away goes blue-grey, a hollow goes deeper. They swell, sink and change places all the
+    // time, so the whole face of the cloud is seen to move, not only its edge.
+    // (the relief is SMOOTH round lumps, each size turned to its own angle: read from the creased billows themselves
+    //  it came out as square blue blocks on the noise's grid, and far too blue.)
+    // VARIED (Robb): three sizes of lump, and how much each counts changes from place to place: here a few big
+    // smooth heads, there a crowd of small knobs on a big one.
+    float mixv = smoothstep(0.3, 0.7, n3(vec3(l / (R * 0.8) + k.w * 3.1, z * 0.7)));
+    float wa = mix(0.62, 0.3, mixv), wb = mix(0.3, 0.4, mixv), wc = mix(0.08, 0.3, mixv);
+    vec2 l2 = l + vec2(-0.55, -0.83) * R * 0.05;
+    float h = wa * lump(mat2(0.28, -0.96, 0.96, 0.28) * l / (R * 0.7) + k.w, zt * 0.8) + wb * b2 + wc * b3;
+    float h2 = wa * lump(mat2(0.28, -0.96, 0.96, 0.28) * l2 / (R * 0.7) + k.w, zt * 0.8) + wb * lump(mat2(0.8, -0.6, 0.6, 0.8) * l2 / (R * 0.36) + k.w * 1.7, zt)
+      + wc * lump(mat2(0.6, 0.8, -0.8, 0.6) * l2 / (R * 0.17) + k.w, zt * 1.2);
+    float sh = clamp(0.8 + (h - h2) * 4.2 - 0.75 * (0.5 - h), 0.0, 1.0) * (1.0 - 0.1 * smoothstep(0.0, 0.7, p.y));
+    // EACH HEAD IS A VOLUME (Robb: it read as a mountain of snow, one even white slope): the side of a head away
+    // from the light is in soft shade, so a head stands off the one behind it and the bank reads as stacked clouds.
+    sh -= 0.2 * smoothstep(-0.2, 0.9, dot(p, vec2(0.62, 0.5)));
+    // LESS DEFINITION THE LOWER YOU GO (Robb): the lumps are modelled from about the middle of the bank up to its
+    // top; toward the bottom they smooth away into plain soft white. How far down they reach is itself uneven:
+    // it wanders from place to place and over time.
+    float up = (ry - px.y) / max(ry - topLine(px.x), 46.0);
+    float defn = smoothstep(0.12, 0.62, up + 0.34 * (n3(vec3(px / 60.0, bt * 0.5 + 7.0)) - 0.5));
+    sh = mix(0.92, sh, defn * mix(0.7, 1.0, n3(vec3(px / 90.0 + 31.0, bt * 0.4))));
+    // (Robb: not so blue, softer: the shade is a pale blue-grey, the hollows only a little deeper)
+    vec3 c = mix(vec3(0.80, 0.85, 0.94), mix(vec3(0.90, 0.93, 0.98), vec3(1.0), smoothstep(0.5, 0.84, sh)), smoothstep(0.05, 0.55, sh));
+    // (the flat, hazy colouring is ONLY the last 3 px over the ridge, Robb: over the whole 40 px foot it read as a
+    //  wide pale band under the cloud. Above that the foot is cloud like the rest, lumps and shading included.)
+    if (bmode > 0.5) {
+      // REAL LIGHT on the surface (Robb's cumulus photo: about half of it is shade, and the shade is the definition):
+      // which way the surface faces here, lit from the upper left and a little from the front. A face toward the
+      // light is warm white, a face turned away is soft grey with a little blue, a crease is darkest.
+      float e = max(1.0, R * 0.035), z0 = bankZ(f2);
+      vec3 nrm = normalize(vec3(-(bankZ(bankF(l + vec2(e, 0.0), R, k, z)) - z0), -(bankZ(bankF(l + vec2(0.0, e), R, k, z)) - z0), e / (R * 0.85)));
+      float d = clamp(dot(nrm, normalize(vec3(-0.56, -0.62, 0.5))), 0.0, 1.0);
+      // (no shaded rim at the edge, Robb: the top edge was too crisp. The surface turns away there, so it took the
+      //  shade colour and drew a thin blue line round the cloud; toward the edge it now goes to plain soft white.)
+      d = mix(0.92, d, smoothstep(0.02, 0.4, f2));
+      d = mix(0.8, d, 0.375 * (0.25 + 0.75 * defn));              // (Robb: three quarters, then half of that)
+      // (the shade is a BLUISH grey, Robb: the scene's own sky and hills are blue; a neutral grey sat apart from it)
+      // (Robb's swatch: the scene's own soft sky blue, deepest shade (166,201,232), half shade (214,226,238))
+      c = mix(vec3(0.65, 0.79, 0.91), mix(vec3(0.84, 0.89, 0.935), vec3(1.0, 0.998, 0.99), smoothstep(0.5, 0.9, d)), smoothstep(0.1, 0.55, d));
+    }
+    c = mix(c, vec3(0.94, 0.965, 1.0), foot * 0.85 * smoothstep(ry - 6.0, ry - 1.0, px.y + 2.0 * (n3(vec3(px / 16.0, bt)) - 0.5)));                      // (the foot: one even, soft white, a touch of haze)
+    // it meets the ridge of the hills softly, over a few px ...
+    al *= smoothstep(ry + 1.0, ry - 3.0, px.y);
+    // ... it does not go far past Robb's line: a billow may stand a little above it, then it melts away
+    // (NOT a cut along the line, Robb: that cropped the top to a straight edge. The clouds are SIZED to stay under
+    //  the line, so their own billows make the top; only something far past it, 30-60 px, is let go, and unevenly.)
+    al *= smoothstep(-62.0, -34.0, px.y - topLine(px.x) + 26.0 * (n3(vec3(px / 46.0, bt * 0.6)) - 0.5));
+    // ... and is gone once it is behind the window frame
+    // (NO fade toward the frame, Robb: a cloud goes on whole until the window frame and the monitor hide it; the
+    //  sky mask is what takes it away)
+    al *= bstr;
+    acc = acc * (1.0 - al) + c * al; A = A * (1.0 - al) + al;
+  }
+  // THE LOW BAND over the mountain tops is not solid (Robb: the far sky is faintly seen through it, like haze). Done
+  // here, once, for the whole bank: capped inside the loop, the overlapping clouds added back up to solid white.
+  { float ry = ridgeY(px.x);
+    float thin = 1.0 - 0.36 * smoothstep(ry - 6.0, ry - 1.0, px.y + 2.0 * (n3(vec3(px / 16.0, bt)) - 0.5));   // (5 px, Robb)   // (no line, Robb: it comes on gradually and unevenly, the cloud's lumps thinning into it)   // (a narrow band, Robb: a quarter of the first try)
+    acc *= thin; A *= thin; }
+  // REMNANTS OF THE BANK right of the monitor (Robb's red box): very little, low on the water's horizon. What is left
+  // of the cloud after it has passed behind the frame and the monitor comes out thin, drifts on, spreads out, breaks
+  // up and is gone before the second palm (trunk at x ~1275). Level shreds only: no curl, no wave.
+  if (bcount > 0 && px.x > 1075.0 && px.x < 1250.0 && px.y > 165.0) {
+    float hz = 191.5, u = clamp((px.x - 1083.0) / 150.0, 0.0, 1.0);
+    // Small ROUND puffs, the same lump pattern as the bank, white on top, the bank's soft blue underneath. (Built
+    // from the grid noise they came out pixelated and blocky, Robb: square steps along every edge. Round lumps with a
+    // soft edge have no steps.) LOW: by here the cloud lies along the top of the water, 8-15 px off the horizon.
+    vec2 p2 = vec2((px.x - bdrift) / 13.0, (hz - px.y) / 10.0);
+    float shape = 0.6 * lump(mat2(0.96, 0.28, -0.28, 0.96) * p2 * 0.55 + 3.0, bt * 9.0) + 0.4 * lump(mat2(0.8, -0.6, 0.6, 0.8) * p2 * 1.1 + 11.0, bt * 11.0);
+    float there = smoothstep(0.18 + 0.36 * u, 0.62 + 0.3 * u, n3(vec3((px.x - bdrift) / 64.0, 0.5, bt * 2.0)));   // one strip that parts further along
+    float hgt = (hz - px.y) / (15.0 - 7.0 * u);
+    float f = shape * 0.9 + there * 1.0 - hgt * 1.25 - 0.42;
+    float a = smoothstep(0.0, 0.2, f) * smoothstep(hz + 0.5, hz - 2.0, px.y) * (1.0 - smoothstep(0.4, 1.0, u)) * 0.9;
+    // (white all over, a little soft blue only along its foot on the water: tied to the edge, the blue drew an
+    //  outline round every puff, and a thin puff came out all blue, like an island)
+    // (Robb: not this white; a bluish hue all over, far-off cloud seen through the haze over the water)
+    vec3 c = mix(vec3(0.74, 0.83, 0.93), vec3(0.87, 0.92, 0.975), smoothstep(hz - 0.5, hz - 6.0, px.y));
+    acc = acc * (1.0 - a) + c * a; A = A * (1.0 - a) + a;
+  }
   for (int i = 0; i < 14; i++) {
     if (i >= count) break;
     vec4 a = cl[i], b = cm[i];
@@ -263,6 +477,38 @@ void main() {
   gl_FragColor = vec4(acc, A);
 }`;
 const WISP_VERT = `attribute vec2 p; varying vec2 uv; void main() { uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }`;
+
+/**
+ * THE MID-DAY BANK (Robb, Dec 21): the only cloud of the mid-day sky. The cloud of the left window (cloud-a-8, cut from
+ * the picture he supplied) no longer stands still: a CONTINUOUS STREAM of it comes out from behind the curtain, slides
+ * down the mountain along its own slope, and is gone once it is behind the window frame; the next is always already
+ * on its way, overlapping the one ahead, so the mountain is never bare. Each one morphs as it goes (the shader eats
+ * into its outline with a slow noise, see WISP_FRAG). Needs WebGL; without it the three standing clouds are drawn.
+ * (The first versions slid copies of a cloud PICTURE down the slope and ate at their outline: rejected, Dec 21: it
+ *  must not be a static image.)
+ */
+// MANY clouds, all GENERATED (the shader makes each one; nothing is a picture): three lanes of them along the ridge, the
+// big ones behind and slowest, the small ones in front and quickest, so they pass one another. Every cloud has its own
+// size, which grows and shrinks on its own irregular rhythm, and its billows change faster than it travels.
+//  speed: px/s forward (clear; wind is 2.5 x: 2 and 5 px/s, Robb's numbers); morph: how fast the billows change;
+//  lanes: off = how far above the ridge its clouds ride (in radii), gap = px between them, k = how much of the room
+//  under Robb's line its clouds take (the back lane reaches the line, the front ones are smaller).
+const BANK = { speed: 0.3125, wind: 4, morph: 0.0075, windMorph: 4, alpha: 0.92,
+  lanes: [{ off: 0.62, gap: 105, speed: 0.7, k: 1 }, { off: 0.42, gap: 88, speed: 1, k: 0.72 }, { off: 0.3, gap: 70, speed: 1.3, k: 0.48 }] };
+/** The general top of the bank (Robb's red line), scene px: x, y pairs. The same line as topLine() in the shader. */
+const BANK_TOP = [[195, 2], [225, 18], [250, 28], [275, 42], [300, 55], [320, 75], [355, 80], [380, 97], [420, 125], [455, 155], [490, 168], [520, 170]];
+/** The real mountain ridge of the mid-day picture, scene px (the same line as ridgeY() in the shader). */
+const RIDGE_PTS = [[298, 163], [304, 162], [310, 162], [316, 162], [322, 164], [328, 165], [334, 166], [340, 166], [346, 165], [352, 165], [358, 165], [364, 167], [370, 169], [376, 171], [382, 172], [388, 173], [394, 174], [400, 174], [406, 174], [412, 175], [418, 177], [424, 179], [430, 181], [436, 182], [442, 183], [448, 185], [454, 185], [460, 186], [466, 187], [472, 188], [478, 190], [484, 190], [490, 191], [496, 191], [502, 191], [508, 191], [514, 191]];
+const ridgeAt = (x: number): number => { let y = RIDGE_PTS[0][1] - Math.max(0, RIDGE_PTS[0][0] - x) * 0.15; for (let q = 0; q < RIDGE_PTS.length - 1; q++) y += (RIDGE_PTS[q + 1][1] - RIDGE_PTS[q][1]) * Math.max(0, Math.min(1, (x - RIDGE_PTS[q][0]) / (RIDGE_PTS[q + 1][0] - RIDGE_PTS[q][0]))); return y; };
+const bankTop = (x: number): number => { let y = BANK_TOP[0][1] - Math.max(0, BANK_TOP[0][0] - x) * 0.3; for (let q = 0; q < BANK_TOP.length - 1; q++) y += (BANK_TOP[q + 1][1] - BANK_TOP[q][1]) * Math.max(0, Math.min(1, (x - BANK_TOP[q][0]) / (BANK_TOP[q + 1][0] - BANK_TOP[q][0]))); return y; };
+/** Smooth, never-repeating 1D noise, 0..1 (for a cloud's growing and shrinking over time). */
+const drift1 = (x: number, seed: number): number => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return rnd(i, seed) * (1 - t) + rnd(i + 1, seed) * t; };
+/** How far the bank has travelled (px), module scope: it keeps its place across page trips. */
+/** A different bank on EVERY page load (Robb: nothing pre-canned): the clouds' sizes, places, shapes and the moment
+ *  in their morphing all start from this random number. Without it every load replayed the same clouds. */
+const BANK_VISIT = Math.floor(Math.random() * 90000);
+let bankDrift = Math.random() * 4000;
+let bankMorph = 0;
 
 /** How far each deck has drifted (scene px), module scope: the sky keeps its place across page trips. */
 const drift: Record<string, number[]> = {};
@@ -337,6 +583,10 @@ export class SkySprites {
   private glU: Record<string, WebGLUniformLocation | null> = {};
   /** This frame's live wisps: [cx, cy, half-length, half-thickness, strength, place in the pattern, threshold, colour mix]. */
   private wisps: number[][] = [];
+  private bankReady = false;
+  private bankAt = 0;
+  /** The live bank is being drawn this frame: the standing clouds of its sky are not. */
+  private bankOn = false;
   /** When the current time of day's sky took over (0 = it was there from the start), and how present its clouds are, 0..1. */
   private arrivedAt = 0;
   private pres = 1;
@@ -351,9 +601,12 @@ export class SkySprites {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['res', 't', 'count', 'cl', 'cm', 'top1', 'low1', 'top2', 'low2', 'tow']) this.glU[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['res', 't', 'count', 'cl', 'cm', 'top1', 'low1', 'top2', 'low2', 'tow', 'bk', 'bcount', 'bstr', 'bt', 'bmode', 'bdrift']) this.glU[n] = gl.getUniformLocation(prog, n);
     gl.uniform2f(this.glU['res'], W, H); gl.viewport(0, 0, W, H);
+    gl.uniform1f(this.glU['bstr'], BANK.alpha);
+    gl.uniform1f(this.glU['bmode'], 1);   // the lit-surface bank (was dev-only behind ?bank2; the default since Robb signed it off)
     this.gl = gl;
+    this.bankReady = true;
   }
   private drawWisps(sky: (typeof SKIES)[string], ts: number): void {
     const gl = this.gl; if (!gl) return;
@@ -364,8 +617,46 @@ export class SkySprites {
     gl.uniform2f(this.glU['tow'], sky.toward?.[0] ?? 0, sky.toward?.[1] ?? 0);
     gl.uniform1f(this.glU['t'], ts % 100000); gl.uniform1i(this.glU['count'], list.length);
     gl.uniform4fv(this.glU['cl'], cl); gl.uniform4fv(this.glU['cm'], cm);
+    // the mid-day bank: where each of its clouds is now
+    const bk = new Float32Array(160); let bn = 0;
+    if (sky.bank && this.bankReady && !this.overcast()) {
+      const nowS = performance.now() / 1000, dtb = this.bankAt ? Math.min(2, nowS - this.bankAt) : 0; this.bankAt = nowS;
+      bankDrift += dtb * BANK.speed * (this.speed() > 1 ? BANK.wind : 1);
+      const ridge = ridgeAt;
+      const cand: number[][] = [];
+      BANK.lanes.forEach((ln, li) => {
+        const dl = bankDrift * ln.speed;
+        // (every cloud from well behind the curtain to well behind the frame. This range used to stop at x 420: every
+        //  cloud was dropped there, in plain view, all at once: the parts Robb saw suddenly vanish at the front.)
+        for (let n = Math.floor((dl - 640) / ln.gap); n <= Math.ceil((dl + 260) / ln.gap); n++) {
+          const sd = n * 7 + li * 1009 + BANK_VISIT, cx = 120 + dl - n * ln.gap - ln.gap * 0.45 * rnd(sd, 613);
+          if (cx < -120 || cx > 700) continue;                                      // (from behind the curtain to the frame)                                      // (only where they can be seen: curtain's edge to the frame)
+          // its size now: its own, swelling and shrinking between 70% and 130% of it, a full swing in ~20-45 s
+          // ITS SIZE IS SET BY WHERE IT IS: as tall as the room between the ridge and Robb's line there (so big at the
+          // curtain, small by the window frame: it ends nothing like it began), times its lane's share, and swelling
+          // and shrinking by 15% either way on its own slow rhythm. Its billows change many times over on the way.
+          // (never smaller than its lane's spacing can cover, Robb: the leading edge must NEVER break up and leave open
+          //  sky before the frame: the back lane's clouds always overlap, so the bank is whole until the frame hides it)
+          const R = Math.max(60 * ln.k, (ridge(cx) - bankTop(cx)) / (ln.off + 1.1) * ln.k * (0.55 + 0.8 * rnd(sd, 651)) * (0.85 + 0.3 * drift1(nowS / (10 + 13 * rnd(sd, 641)) + 40 * rnd(sd, 643), sd + 0.5)));
+          // (near the frame the room under the line is smaller than a cloud: there it sits LOWER, sunk behind the ridge,
+          //  with only its crest over the mountain, so it stays a whole cloud right up to the frame)
+          cand.push([li * 1e6 - n, cx, Math.max(ridge(cx) - ln.off * R, bankTop(cx) - 8 + R * 0.95) + 6 * (rnd(sd, 617) - 0.5), R, rnd(sd, 631) * 53]);
+        }
+      });
+      // (drawn in a FIXED order, back lane first, each lane from the frame back to the curtain: sorted by size, two
+      //  clouds swapped places whenever one outgrew the other, and a chunk vanished in plain view)
+      cand.sort((a, b) => a[0] - b[0]);
+      for (const c of cand.slice(0, 40)) { bk.set(c.slice(1), bn * 4); bn++; }
+      // (the morphing runs at HALF rate in wind, Robb. Its clock is added up, not read off the time, so the change of
+      //  rate never makes the shapes jump.)
+      gl.uniform1f(this.glU['bdrift'], bankDrift % 100000);
+      bankMorph += dtb * BANK.morph * (this.speed() > 1 ? BANK.windMorph : 1);
+      gl.uniform1f(this.glU['bt'], (bankMorph + BANK_VISIT % 37) % 10000);
+    }
+    this.bankOn = bn > 0;
+    gl.uniform4fv(this.glU['bk'], bk); gl.uniform1i(this.glU['bcount'], bn);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    if (list.length) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (list.length || bn) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   /** Keep the sky as it is now on top, and fade it away over `ms`: call just before the picture underneath changes. */
   private dissolve(ms: number, ease: string): void {
@@ -474,7 +765,7 @@ export class SkySprites {
     g.filter = `blur(${(sky.soft * k).toFixed(2)}px)`;
     // far decks first, so the nearer clouds pass in front of them
     let cover = 0;
-    const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || sky.moving || e.deck.abs === 0) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
+    const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || sky.moving || e.deck.abs === 0) && !(this.bankOn && e.deck.at != null) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
       if (move) d[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed * (sky.moving ? TEST_SPEED : 1);
       const dsoft = sky.soft + (deck.soft ?? 0);
       g.filter = `blur(${(dsoft * k).toFixed(2)}px)`;
@@ -775,6 +1066,7 @@ export class SkySprites {
       if (deck.clipX != null) g.restore();
     });
     this.wisps.length = 0;
+    this.bankOn = !!sky.bank && this.bankReady && !!this.gl && !oc;   // (decided before the 2D pass, so the standing clouds are never drawn together with the bank)
     { const u = this.arrivedAt ? Math.max(0, Math.min(1, (now - this.arrivedAt - 500) / 1300)) : 1; this.pres = u * u * (3 - 2 * u); }
     if (!oc) paint(g, this.sprites, true);
     else if (sky.moon) {
@@ -804,7 +1096,8 @@ export class SkySprites {
       if (cc.width !== w || cc.height !== h) { cc.width = w; cc.height = h; }
       const cg = cc.getContext('2d')!;
       cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, w, h);
-      if (!oc && sky.decks.some(dk => dk.clipX != null)) { cg.setTransform(k, 0, 0, k, 0, 0); cg.globalAlpha = 1; paint(cg, this.sprites, false, dk => dk.clipX != null); }
+      if (this.bankOn) { cg.globalAlpha = 1; cg.drawImage(this.wg().nativeElement, 0, 0, w, h); }
+      else if (!oc && sky.decks.some(dk => dk.clipX != null)) { cg.setTransform(k, 0, 0, k, 0, 0); cg.globalAlpha = 1; paint(cg, this.sprites, false, dk => dk.clipX != null); }
     }
     if (sky.moon && Math.abs(cover - this.cover) > 0.02) {
       // told to the scene: the moon's path on the water dims with it (night-sky.ts .moon-shade)
