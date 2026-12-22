@@ -156,6 +156,11 @@
       <!-- (shownTime: its water changes at the moment the scene's crossfade starts, not when the time is picked) -->
       <app-ocean-flow [time]="shownTime()" [storm]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" />
     }
+    <!-- A sailboat crossing the open water, left -> right: out from behind
+         the monitor, off past the right edge of the window (sailboat/).
+         Above the ocean, UNDER the trunks, crowns and the post patch, which
+         therefore pass in front of it. Not out in a storm or in fog. -->
+    <app-sailboat [time]="shownTime()" [away]="shownWeather() === 'storm' || shownWeather() === 'fog'" [windy]="shownWeather() === 'wind'" />
     <!-- The three tall TRUNKS, each a stack of segments that bends with the
          sway (landing.ts PALM_TRUNKS): nearly still at the ground, leaning
          more toward the top, the crown riding on the tip. They run the

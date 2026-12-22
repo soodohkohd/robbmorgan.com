@@ -2144,7 +2144,7 @@ app-web-apps .topic-body:has(.as-stage) { max-width: none; }
 app-landing .mullion-patch {
   position: absolute;
   /* the WHOLE post beside the palms, down past palm 3's trunk (scene px
-     1375-1432 x 0-440), cut to its lean (left edge 1383 -> 1376, right
+     1375-1432 x 0-440), cut to its lean (left edge 1387 -> 1375.7, right
      1428.8 -> 1417.6). It used to stop at 27%: below that the bending trunk
      swung over the post, and the trunk's layers dragged post pixels out. */
   left: calc(1375 / 1670 * 100%);
@@ -2152,7 +2152,12 @@ app-landing .mullion-patch {
   width: calc(57 / 1670 * 100%);
   height: calc(440 / 941 * 100%);
   /* (right edge: EXACTLY the post's, measured 1428.5 at the top -> 1417.3 at y 440. Any margin is a strip of frozen background in front of the palm: Robb saw it) */
-  clip-path: polygon(19.2% 0, 94.4% 0, 74.7% 100%, 7.2% 100%);
+  /* (left edge: measured row by row in three scenes, 1387.0 at the top -> 1375.7 at y 440, the same lean as the right
+     edge; the cut sits 0.3 px INSIDE it. It was 1385.9 -> 1379.1: up to 3.4 px inside the post from y 250 down, so
+     whatever passes behind the post there was drawn over its left 2-3 px (Robb saw the sailboat do it). A cut 0.4 px
+     OUTSIDE the edge was tried: it froze a sliver of the photo's surf against the post, beside water that moves.
+     The sailboat therefore has its own cut along the post, sailboat.ts.) */
+  clip-path: polygon(21.58% 0, 94.4% 0, 74.7% 100%, 1.68% 100%);
   background-repeat: no-repeat;
   background-size: 100cqw auto;
   background-position: calc(-1375 / 1670 * 100cqw) 0;

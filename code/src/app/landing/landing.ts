@@ -26,6 +26,7 @@ import { BeachWave, WAVE_CANVAS } from './beach-wave/beach-wave';
 import { SkyClouds } from './sky-clouds/sky-clouds';
 import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
 import { SkyPlane } from './sky-plane/sky-plane';
+import { Sailboat } from './sailboat/sailboat';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
 import { Seagull } from './seagull/seagull';
 import { WeatherFx, type Weather } from './weather/weather';
@@ -266,7 +267,7 @@ function weatherAssets(time: string, weather: string): string[] {
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
