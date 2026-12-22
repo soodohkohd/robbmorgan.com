@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
 
 /** The layer's box in scene px (x0, y0, x1, y1) and the horizon row: must
  *  match BOX / HORIZON in artifacts/make-ocean-flow.py. */
@@ -132,8 +133,10 @@ void main() {
   // Whatever is pale and colourless near the shore is graded toward the
   // sunset (warm = 0 at the other times of day).
   float lo = min(c.r, min(c.g, c.b)), hi = max(c.r, max(c.g, c.b));
-  float pale = smoothstep(0.5, 0.82, lo / max(hi, 0.001)) * smoothstep(0.3, 0.55, hi) * smoothstep(FOAM_ZONE + 30.0, FOAM_ZONE * 0.6, s);
-  c = mix(c, c * vec3(1.0, 0.76, 0.52), pale * warm);
+  // (all over the water, at 70% away from the shore: the pale lit sides of the swells and the far whitecaps read as
+  //  lavender-white on the orange sea too, not only the surf. Robb, Dec 22: the waves must fit the evening's light.)
+  float pale = smoothstep(0.5, 0.82, lo / max(hi, 0.001)) * smoothstep(0.3, 0.55, hi) * mix(0.7, 1.0, smoothstep(FOAM_ZONE + 30.0, FOAM_ZONE * 0.6, s));
+  c = mix(c, c * vec3(1.0, 0.72, 0.44), pale * warm);
   float a = m.r;
   gl_FragColor = vec4(c * a, a);
 }`;
@@ -155,11 +158,11 @@ const FLOW = {
 };
 /** White water, per time of day (the scene's own foam colour). */
 /** How far the foam leans to the water's own colour, per time of day. */
-const FOAM_TINT: Record<string, number> = { morning: 0.15, afternoon: 0.1, evening: 0.7, night: 0.3 };
+const FOAM_TINT: Record<string, number> = { morning: 0.15, afternoon: 0.1, evening: 0.85, night: 0.3 };
 /** Evening only: how far pale surf is graded toward the sunset. */
-const WARM: Record<string, number> = { evening: 0.85 };
+const WARM: Record<string, number> = { evening: 1 };
 const FOAM_COLOR: Record<string, [number, number, number]> = {
-  morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [226, 164, 110], night: [58, 72, 100],
+  morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [216, 146, 88], night: [58, 72, 100],
 };
 
 /**
@@ -208,6 +211,8 @@ let stormNow = 0;
 })
 export class OceanFlow {
   readonly time = input.required<string>();
+  /** The time of day that is coming next (Landing names it before it changes the scene): got ready out of sight. */
+  readonly next = input('');
   /** True while the scene is cross-fading to another time of day. */
   readonly hidden = input(false);
   /** How rough the sea is, 0..1 (storm 1, a windy day 0.55): bigger swells, breaking further out, more white water. */
@@ -229,6 +234,7 @@ export class OceanFlow {
   private raf = 0;
   private load = 0;
   private unmask = 0;
+  private unfollow?: () => void;
   private uStorm: WebGLUniformLocation | null = null;
 
   constructor() {
@@ -239,12 +245,14 @@ export class OceanFlow {
       ro.observe(this.cv().nativeElement);
       const vis = () => (document.hidden ? this.stop() : this.start());
       document.addEventListener('visibilitychange', vis);
-      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); });
+      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); unmountLayer('ocean'); });
+      mountLayer('ocean');
       this.fetch(this.time());
     });
     // a new time of day: new water. Until it has loaded the layer is hidden
     // (yesterday's water over today's sky would show as a patch).
     effect(() => { const t = this.time(); if (this.gl) this.fetch(t); });
+    effect(() => { const t = this.next(); if (t && this.gl) this.prepare(t); });
   }
 
   private setup(): boolean {
@@ -288,16 +296,38 @@ export class OceanFlow {
     return t;
   }
 
+  /** The pictures of a time of day, loaded and decoded: all the layer needs to show it. */
+  private load3(time: string): Promise<[HTMLImageElement, HTMLImageElement, HTMLImageElement]> {
+    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
+    return Promise.all([img(`/ocean/water-${time}.webp`), img(`/ocean/mask-${time}.png`), img(`/ocean/calm-${time}.webp`)]);
+  }
+  private held: { time: string; pics: [HTMLImageElement, HTMLImageElement, HTMLImageElement] } | null = null;
+  /** The time of day that is COMING: its water is got ready out of sight, and Landing is told (scene-fade.ts). */
+  private prepare(time: string): void {
+    if (this.held?.time === time) { layerReady('ocean', time); return; }
+    void this.load3(time).then(pics => { this.held = { time, pics }; layerReady('ocean', time); }, () => layerReady('ocean', time));
+  }
+
   private fetch(time: string): void {
     const id = ++this.load, had = this.ready();
+    // (got ready beforehand: the swap happens NOW, in the same frame as the scene image's)
+    if (this.held?.time === time) { this.apply(time, ...this.held.pics); return; }
     let here = false;
-    if (had) setTimeout(() => { if (!here && id === this.load) this.waiting.set(true); }, 60);
-    // (the layer is NOT hidden while the new water loads: the old water keeps flowing until it is there. Robb, Dec 21)
-    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-    Promise.all([img(`/ocean/water-${time}.webp`), img(`/ocean/mask-${time}.png`), img(`/ocean/calm-${time}.webp`)]).then(([water, mask, calm]) => {
-      const gl = this.gl;
-      if (!gl || id !== this.load) return;                     // a later pick won
+    // (1.5 s, not 60 ms: one slow frame sent the water off on its own fade and popped it back, a block on the sea. Robb's video.)
+    if (had) setTimeout(() => { if (!here && id === this.load) this.waiting.set(true); }, 1500);
+    void this.load3(time).then(([water, mask, calm]) => {
+      if (!this.gl || id !== this.load) return;                // a later pick won
       here = true;
+      this.held = { time, pics: [water, mask, calm] };
+      this.apply(time, water, mask, calm);
+    }, () => { /* no water: the still scene shows */ });
+  }
+
+  /** Show `time`'s water, cross-fading from what is up. */
+  private apply(time: string, water: HTMLImageElement, mask: HTMLImageElement, calm: HTMLImageElement): void {
+    const gl = this.gl;
+    if (!gl) return;
+    {
       const cv = this.cv().nativeElement, o = this.old().nativeElement, gap = this.gap().nativeElement;
       const swap = this.ready() && !this.waiting();
       if (swap) {
@@ -334,22 +364,22 @@ export class OceanFlow {
           gg.globalCompositeOperation = 'destination-out'; gg.drawImage(o, 0, 0);       // the new water, only where the old had none
           gap.style.transition = 'none'; gap.style.opacity = '0';
         } catch { mask(o, ''); mask(cv, ''); }
-        o.style.transition = 'none'; o.style.opacity = '1'; void o.offsetWidth;
-        o.style.transition = 'opacity 700ms var(--ease-soft)'; o.style.opacity = '0';   // (the scene crossfade's own curve)
+        // (the old water goes exactly as the old scene picture goes, frame by frame: scene-fade.ts followScene)
+        this.unfollow?.();
         clearTimeout(this.unmask);
+        this.unfollow = followScene(o, time, () => {
         // SEAMLESS before fast (Robb): during the fade the cut-out shows nothing but the scene's own crossfade, exactly in
         // step with the water round it (bringing the new water in there faster showed as a patch). Only when the fade
         // is over does the new water ease in over that area, 450 ms, over a picture it all but matches; then the live
         // water takes over from the still copy.
-        this.unmask = window.setTimeout(() => {
           gap.style.transition = 'opacity 450ms ease'; gap.style.opacity = '1';
           this.unmask = window.setTimeout(() => { mask(cv, ''); gap.style.transition = 'none'; gap.style.opacity = '0'; }, 480);
-        }, 720);
+        });
       }
       this.ready.set(true);
       this.waiting.set(false);
       this.start();
-    }, () => { /* no water: the still scene shows */ });
+    }
   }
 
   private resize(): void {

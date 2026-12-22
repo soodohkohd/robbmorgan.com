@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { layerReady, mountLayer, onSceneMix, sceneDissolving, sceneShare, unmountLayer } from '../scene-fade';
 
 /** Frames in each surf loop, and how long a frame lasts (the night sea is slower): as artifacts/make-beach-wave.py bakes them. */
 const N = 144, FRAME_MS: Record<string, number> = { night: 110 }, DEFAULT_MS = 85;
-/** The scene's own crossfade. */
-const FADE_MS = 700;
 const url = (time: string) => `https://robbmorganmedia.blob.core.windows.net/media/beach-wave-${time}.webp`;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -14,6 +13,30 @@ export const WAVE_CANVAS = typeof (globalThis as any).ImageDecoder !== 'undefine
 let pos = 0;
 
 interface Reel { time: string; dec: any; frame: any; idx: number; busy: boolean; }
+
+/** The surf loops, fetched and opened once each. Module scope, so the landing can have a time's loop IN HAND before it
+ *  starts a change of scene (`prepareSurf`): the loop is ~1 MB from blob storage, and when it arrived after the scene
+ *  had changed, the old time's surf stood on the new bay as a dark or pale block, then faded out and popped back
+ *  (Robb's video, Dec 22 2026). */
+const REELS = new Map<string, Promise<Reel | null>>();
+function reelFor(time: string): Promise<Reel | null> {
+  let p = REELS.get(time);
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(url(time), { mode: 'cors' });
+      if (!res.ok) throw new Error('surf ' + res.status);
+      const dec = new (globalThis as any).ImageDecoder({ data: await res.arrayBuffer(), type: 'image/webp', preferAnimation: true });
+      await dec.tracks.ready;
+      return { time, dec, frame: null, idx: -1, busy: false } as Reel;
+    })().catch(() => null);
+    REELS.set(time, p);
+  }
+  return p;
+}
+/** Resolves when `time`'s surf loop is in hand (at once where the surf is a plain CSS image). */
+export function prepareSurf(time: string): Promise<void> {
+  return WAVE_CANVAS ? reelFor(time).then(() => undefined) : Promise.resolve();
+}
 
 /**
  * The left-side surf, played on ONE clock for every time of day (Robb, Dec 21 2026: switching the time of day must not
@@ -44,13 +67,14 @@ interface Reel { time: string; dec: any; frame: any; idx: number; busy: boolean;
 })
 export class BeachWave {
   readonly time = input.required<string>();
+  /** The time of day that is coming next (Landing names it before it changes the scene): got ready out of sight. */
+  readonly next = input('');
   /** How rough the sea is, 0..1 (storm 1, wind 0.55): the white water is made heavier and a little wider. */
   readonly rough = input(0);
   readonly failed = output<void>();
   readonly waiting = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly fx = viewChild.required<ElementRef<HTMLCanvasElement>>('fx');
-  private reels = new Map<string, Promise<Reel | null>>();
   private cur: Reel | null = null;
   private old: Reel | null = null;
   private fadeAt = 0;
@@ -65,39 +89,52 @@ export class BeachWave {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       if (!WAVE_CANVAS || matchMedia('(prefers-reduced-motion: reduce)').matches) { if (!WAVE_CANVAS) this.failed.emit(); return; }
+      mountLayer('surf');
+      // (during a change of scene the surf is redrawn on the dissolve's own clock, so its mix is this frame's)
+      destroyRef.onDestroy(onSceneMix(() => { if (this.old) this.step(performance.now()); }));
       this.go(this.time());
       const tick = (now: number) => { this.step(now); this.raf = requestAnimationFrame(tick); };
       this.raf = requestAnimationFrame(tick);
     });
     effect(() => { const t = this.time(); if (this.raf) this.go(t); });
+    effect(() => { const t = this.next(); if (t && this.raf) this.prepare(t); });
     destroyRef.onDestroy(() => {
-      this.dead = true; cancelAnimationFrame(this.raf);
-      this.reels.forEach(p => void p.then(r => { r?.frame?.close?.(); r?.dec?.close?.(); }));
+      this.dead = true; cancelAnimationFrame(this.raf); unmountLayer('surf');
+      // (the loops stay open, at module scope, for the next visit to the desk; only the frames in hand are let go)
+      this.cur?.frame?.close?.(); this.old?.frame?.close?.();
+      if (this.cur) { this.cur.frame = null; this.cur.idx = -1; } if (this.old) { this.old.frame = null; this.old.idx = -1; }
     });
   }
 
-  private reel(time: string): Promise<Reel | null> {
-    let p = this.reels.get(time);
-    if (!p) {
-      p = (async () => {
-        const res = await fetch(url(time), { mode: 'cors' });
-        if (!res.ok) throw new Error('surf ' + res.status);
-        const dec = new (globalThis as any).ImageDecoder({ data: await res.arrayBuffer(), type: 'image/webp', preferAnimation: true });
-        await dec.tracks.ready;
-        return { time, dec, frame: null, idx: -1, busy: false } as Reel;
-      })().catch(() => null);
-      this.reels.set(time, p);
-    }
-    return p;
+  private held: Reel | null = null;
+  /** The time of day that is COMING: its loop is opened and brought to the current frame out of sight, and Landing is
+   *  told (scene-fade.ts). */
+  private prepare(time: string): void {
+    if (this.cur?.time === time) { layerReady('surf', time); return; }
+    void reelFor(time).then(async r => {
+      if (this.dead) return;
+      if (r && r !== this.cur) { await this.decode(r, Math.floor(pos) % N); if (r.frame) this.held = r; }
+      layerReady('surf', time);
+    });
   }
 
   /** Switch to `time`: its loop is fetched if need be, brought to the current frame, then cross-faded in. */
   private go(time: string): void {
     this.want = time;
+    // (got ready beforehand: the swap happens NOW, in the same frame as the scene image's)
+    const h = this.held;
+    if (h && h.time === time && h.frame && h !== this.cur) {
+      this.held = null;
+      this.old?.frame?.close?.(); if (this.old) { this.old.frame = null; this.old.idx = -1; }
+      this.old = this.waiting() ? null : this.cur; this.cur = h; this.fadeAt = this.old ? performance.now() : 0;
+      this.waiting.set(false);
+      return;
+    }
     let here = false;
-    // (not in hand within 60 ms: the old loop fades away with the old scene)
-    if (this.cur && this.cur.time !== time) setTimeout(() => { if (!here && this.want === time) this.waiting.set(true); }, 60);
-    void this.reel(time).then(async r => {
+    // (not in hand within 1.5 s: the old loop fades away. The landing has the loop fetched BEFORE it changes the scene,
+    //  so this is for a failed fetch only; at 60 ms one slow frame was enough to send the surf off and pop it back.)
+    if (this.cur && this.cur.time !== time) setTimeout(() => { if (!here && this.want === time) this.waiting.set(true); }, 1500);
+    void reelFor(time).then(async r => {
       if (this.dead || this.want !== time) return;
       if (!r) { if (!this.cur) this.failed.emit(); return; }
       if (r === this.cur) return;
@@ -110,7 +147,7 @@ export class BeachWave {
       this.waiting.set(false);
       // (the other times' loops are fetched in the background once the first is playing, ~5 MB in all, so a later
       //  switch has its loop in hand and the surf never has to wait)
-      if (!this.prefetched) { this.prefetched = true; setTimeout(() => { if (!this.dead) for (const t of ['morning', 'afternoon', 'evening', 'night']) void this.reel(t); }, 4000); }
+      if (!this.prefetched) { this.prefetched = true; setTimeout(() => { if (!this.dead) for (const t of ['morning', 'afternoon', 'evening', 'night']) void reelFor(t); }, 4000); }
     });
   }
 
@@ -131,7 +168,13 @@ export class BeachWave {
     pos = (pos + dt / (FRAME_MS[cur.time] ?? DEFAULT_MS)) % N;
     const idx = Math.floor(pos);
     void this.decode(cur, idx);
-    const fading = !!this.old && now - this.fadeAt < FADE_MS;
+    // (the dissolve follows the SCENE's, read off the two scene images each frame: how much of the view is the new
+    //  time's picture is how much of the surf is the new time's surf. On a clock of its own, started when its frame
+    //  was decoded, the surf ran behind the scene: the old surf stood on the new bay as a dark or pale block. Robb.)
+    const share = this.old ? sceneShare(cur.time) : 1;
+    // (the swap comes a moment BEFORE the dissolve is started: until it is, the old loop is all that shows)
+    const early = !!this.old && !sceneDissolving() && now - this.fadeAt < 250;
+    const fading = !!this.old && (early || share < 0.995) && now - this.fadeAt < 3000;
     if (this.old && fading) void this.decode(this.old, idx);
     if (this.old && !fading) { this.old.frame?.close?.(); this.old.frame = null; this.old.idx = -1; this.old = null; }
     const g = this.cv().nativeElement.getContext('2d');
@@ -139,7 +182,7 @@ export class BeachWave {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, 326, 204);
     if (this.old?.frame && fading) {
       // a true dissolve, alpha included (the palms along the shore are cut out of every frame)
-      const u = (now - this.fadeAt) / FADE_MS, p = u * u * (3 - 2 * u);
+      const p = early ? 0 : share;
       g.globalAlpha = 1 - p; g.drawImage(this.old.frame, 0, 0, 326, 204);
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = p; g.drawImage(cur.frame, 0, 0, 326, 204);
     } else g.drawImage(cur.frame, 0, 0, 326, 204);

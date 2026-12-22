@@ -48,8 +48,13 @@ const MONITOR_EDGE = 1084;
  *  copy of the scene that would cut the masthead off; its box ends at
  *  y 243); the small palms' crowns and the trunks are cut to their own
  *  shape (ocean/front.png) and pass in front cleanly. */
-const LANE_Y = 246, LANE_SPAN = 37, SLOPE = 0.121;
-const GROW = 1.25, LANE_GROW = 0.3;
+// (Robb's second drawing, Dec 22: the band FANS OUT. Its two edges start 36 px apart at the monitor and end ~72 px
+//  apart at the right edge, so the lanes are not parallel: the upper edge falls 0.092 px per px, the lower 0.148. A
+//  boat sailing right moves out of a small area into a large one: toward us, down and to the right; the return trip
+//  is the opposite. Measured from his screenshot against the monitor edge, the post and the horizon.)
+const LANE_Y = 239, LANE_SPAN = 36, SLOPE_TOP = 0.092, SLOPE_SPAN = 0.056;
+const GROW = 1.3, LANE_GROW = 0.2;
+const laneSlope = (lane: number) => SLOPE_TOP + lane * SLOPE_SPAN;
 /** Chance that a crossing is a return trip (right -> left). */
 const BACK_SHARE = 0.3;
 /** x of the boat's box at the two ends: wholly behind the monitor (at its
@@ -80,7 +85,7 @@ const pos = (p: { x: number; y: number; scale: number }) =>
 function course(t: Trip): [string, string] {
   const y = LANE_Y + t.lane * LANE_SPAN, k = 1 + t.lane * LANE_GROW;
   const left = pos({ x: X_LEFT, y, scale: k });
-  const right = pos({ x: X_RIGHT, y: y + (X_RIGHT - X_LEFT) * SLOPE, scale: k * GROW });
+  const right = pos({ x: X_RIGHT, y: y + (X_RIGHT - X_LEFT) * laneSlope(t.lane), scale: k * GROW });
   return t.back ? [right, left] : [left, right];
 }
 
@@ -93,7 +98,7 @@ function course(t: Trip): [string, string] {
       @if (sailing()) {
         <div class="voyage" [style.--from]="ends()[0]" [style.--to]="ends()[1]" [style.animation-delay.ms]="-elapsed()" (animationend)="onEnd($event)">
           <!-- a return trip: the whole boat mirrored, bow to the left -->
-          <div class="way" [class.back]="back()">
+          <div class="way" [class.back]="back()" [style.--tilt]="tilt()">
           <!-- three motions on three clocks, so the boat never repeats itself:
                it rises and falls with the swell, pitches, and leans in the gusts -->
           <div class="heave">
@@ -217,8 +222,11 @@ function course(t: Trip): [string, string] {
       from { transform: scaleX(1); }
       to   { transform: scaleX(calc(1 + 0.05 * var(--sea))) skewX(calc(-0.5deg * var(--sea))); }
     }
-    .way { transform-origin: 50% 50%; }
-    .way.back { transform: scaleX(-1); }
+    /* THE BOAT POINTS THE WAY IT SAILS (Robb): its hull, wake and reflection lie along its own lane (--tilt, the lane's
+       angle), stern higher and further off, bow lower and nearer, while the mast stays upright: a SKEW, not a turn
+       (turned, the mast leaned). The same tilt on the screen both ways: the return trip is mirrored first, then skewed. */
+    .way { transform-origin: 50% ${WATERLINE * 100}%; transform: skewY(var(--tilt, 0deg)); }
+    .way.back { transform: skewY(var(--tilt, 0deg)) scaleX(-1); }
     /* (mirrored, but the sun has not moved: its light, the shade and the dark water stay on their sides of the SCREEN) */
     .back .air {
       background:
@@ -348,6 +356,8 @@ export class Sailboat {
   /** The two ends of this crossing (transforms) and whether it is a return trip. */
   readonly ends = signal<[string, string]>(['none', 'none']);
   readonly back = signal(false);
+  /** The lane's angle on the screen (down to the right). */
+  readonly tilt = signal('0deg');
   /** ms already sailed when (re)mounting mid-crossing -> negative animation-delay. */
   readonly elapsed = signal(0);
   private timer?: number;
@@ -383,6 +393,7 @@ export class Sailboat {
     t.at = progress(t); t.stamp = Date.now(); t.rate = 1;     // the animation starts from here at rate 1; setRate() follows
     this.ends.set(course(t));
     this.back.set(t.back);
+    this.tilt.set((Math.atan(laneSlope(t.lane)) * 180 / Math.PI).toFixed(2) + 'deg');
     this.elapsed.set(t.at);
     this.sailing.set(true);
   }

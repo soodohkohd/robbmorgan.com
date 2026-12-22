@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
 
 const W = 1670, H = 200, CQW = 100 / 1670;
 /** The cloud sprites (code/public/sky/cloud-<n>.png, from artifacts/make-cloud-sprites.py): [w, h] scene px. */
@@ -548,6 +549,18 @@ const rnd = (k: number, s: number) => { const v = Math.sin(k * 127.1 + s * 311.7
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
       -webkit-mask-mode: luminance; mask-mode: luminance;
     }
+    /* During a change of time of day the NEW sky is cut to the OLD sky's mask as well (--m2). The masks differ: mid-day's
+       runs down to the skyline, evening's and night's stop ~15 px above it. Without this the new sky stood at once, at
+       full strength, in the strip the old sky's fading snapshot does not cover: a bright band along the horizon in
+       both windows for as long as the change took (Robb's red box). Cut to both, that strip shows the scene picture's
+       own dissolve; the new mask alone takes over when the change is done. */
+    :host(.swap) .sky {
+      -webkit-mask-image: var(--m), var(--m2); mask-image: var(--m), var(--m2);
+      -webkit-mask-size: 100% 100%, 100% 100%; mask-size: 100% 100%, 100% 100%;
+      -webkit-mask-repeat: no-repeat, no-repeat; mask-repeat: no-repeat, no-repeat;
+      -webkit-mask-composite: source-in; mask-composite: intersect;
+      -webkit-mask-mode: luminance, luminance; mask-mode: luminance, luminance;
+    }
     /* The far banks seen THROUGH the sheer curtain (Robb: they are behind the curtains too): the same
        clouds, softened by the fabric and at the strength the glass mask gives the view behind it (32%).
        Mask: the glass mask, minus the open sky the main canvas already draws, left of the frame only. */
@@ -569,6 +582,8 @@ const rnd = (k: number, s: number) => { const v = Math.sin(k * 127.1 + s * 311.7
 })
 export class SkySprites {
   readonly time = input.required<string>();
+  /** The time of day that is coming next (Landing names it before it changes the scene): got ready out of sight. */
+  readonly next = input('');
   readonly hidden = input(false);
   /** Scene px / s: very slow on a clear or rainy day, quicker in wind. */
   readonly speed = input(2.2);
@@ -659,16 +674,26 @@ export class SkySprites {
     if (list.length || bn) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   /** Keep the sky as it is now on top, and fade it away over `ms`: call just before the picture underneath changes. */
-  private dissolve(ms: number, ease: string): void {
+  private dissolve(ms: number, ease: string, scene = false): void {
     if (!this.ready()) return;
     const c = this.cv().nativeElement, w = this.was().nativeElement;
     if (!c.width) return;
     w.width = c.width; w.height = c.height;
     const wc = w.getContext('2d'); wc?.drawImage(c, 0, 0); if (this.gl) wc?.drawImage(this.wg().nativeElement, 0, 0, c.width, c.height);
     w.style.setProperty('--wm', this.shownMask);
+    this.unfollow?.(); this.unfollow = undefined;
+    // (a change of time of day: the old sky goes exactly as the old scene picture goes, frame by frame: scene-fade.ts)
+    if (scene) {
+      const host = this.hostEl.nativeElement;
+      host.style.setProperty('--m2', this.shownMask); host.classList.add('swap');
+      this.unfollow = followScene(w, this.time(), () => host.classList.remove('swap'));
+      return;
+    }
     w.style.transition = 'none'; w.style.opacity = '1'; void w.offsetWidth;
     w.style.transition = `opacity ${ms}ms ${ease}`; w.style.opacity = '0';
   }
+  private unfollow?: () => void;
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private shownMask = '';
   private wasOvercast = false;
   private base: HTMLImageElement | null = null;
@@ -691,30 +716,52 @@ export class SkySprites {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const vis = () => (document.hidden ? this.stop() : this.start());
       document.addEventListener('visibilitychange', vis);
-      destroyRef.onDestroy(() => { document.removeEventListener('visibilitychange', vis); this.stop(); });
+      destroyRef.onDestroy(() => { document.removeEventListener('visibilitychange', vis); this.stop(); unmountLayer('sky'); });
+      mountLayer('sky');
       this.initWisps();
       this.fetch(this.time());
     });
     effect(() => { const t = this.time(); if (this.sprites.length) this.fetch(t); });
+    effect(() => { const t = this.next(); if (t && this.sprites.length) this.prepare(t); });
+  }
+
+  /** The pictures of a time of day's sky, loaded and decoded. */
+  private loadSky(time: string): Promise<HTMLImageElement[]> {
+    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
+    const sk = SKIES[time], set = sk.sprite ?? 'cloud';
+    return Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]);
+  }
+  private held: { time: string; pics: HTMLImageElement[] } | null = null;
+  /** The time of day that is COMING: its sky is got ready out of sight, and Landing is told (scene-fade.ts). */
+  private prepare(time: string): void {
+    if (!SKIES[time] || this.held?.time === time) { layerReady('sky', time); return; }
+    void this.loadSky(time).then(pics => { this.held = { time, pics }; layerReady('sky', time); }, () => layerReady('sky', time));
   }
 
   private fetch(time: string): void {
     const id = ++this.load;
-    // (not hidden while the new time's pictures arrive: the landing has them loaded before it changes the time, so this
-    //  takes a moment, and the old sky stays up for it, under the scene's crossfade, instead of blinking off and fading back)
     if (!SKIES[time]) { this.ready.set(false); return; }
-    const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-    const sk = SKIES[time], set = sk.sprite ?? 'cloud', n = SETS[set].length;
-    Promise.all([img(`/sky/base-${time}.png`), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]).then(([b, ...s]) => {
+    // (got ready beforehand: the swap happens NOW, in the same frame as the scene image's)
+    if (this.held?.time === time) { this.apply(time, this.held.pics); return; }
+    void this.loadSky(time).then(pics => {
       if (id !== this.load) return;
-      if (this.loadedFor && this.loadedFor !== time) this.dissolve(700, 'var(--ease-soft)');
+      this.held = { time, pics };
+      this.apply(time, pics);
+    }, () => { /* no assets: the still sky shows */ });
+  }
+
+  /** Show `time`'s sky, dissolving from the one that is up. */
+  private apply(time: string, [b, ...s]: HTMLImageElement[]): void {
+    const sk = SKIES[time], set = sk.sprite ?? 'cloud', n = SETS[set].length;
+    {
+      if (this.loadedFor && this.loadedFor !== time) this.dissolve(700, 'var(--ease-soft)', true);
       this.base = b; this.sprites = (s as HTMLImageElement[]).slice(0, n); this.lit = (s as HTMLImageElement[]).slice(n);
       // (a change of time of day: the old time's clouds go with the old sky, quickly, over the scene's 700 ms; the NEW
       //  time's clouds are not there yet. They grow in afterwards, from 0.5 s on, over 1.3 s: see `pres` in draw.)
       if (this.loadedFor && this.loadedFor !== time) this.arrivedAt = performance.now();
       this.loadedFor = time; this.shownMask = this.maskUrl();
       this.draw(); this.ready.set(true); this.start();
-    }, () => { /* no assets: the still sky shows */ });
+    }
   }
 
   private draw(): void {

@@ -11,7 +11,7 @@ brightness and the one an eighth of the way up is kept. Foam is the brightest th
 is left is the water, the wet sand and the dry sand as they are between waves. That calm band is laid into the scene
 through the band's own soft alpha (the palms along the shore are cut out of it, so they are untouched).
 Works on the served copies: RERUN after make-scene-clouds.py --cloudless (which rebuilds them from the originals).
-usage: make-calm-shore.py [--preview FILE]
+usage: make-calm-shore.py [--preview FILE] [morning|afternoon|evening|night ...]
 """
 import os, sys
 import numpy as np
@@ -43,7 +43,9 @@ def calm(t):
 def main():
     prev = sys.argv[sys.argv.index('--preview') + 1] if '--preview' in sys.argv else None
     rows = []
-    for t in ('morning', 'afternoon', 'evening', 'night'):
+    times = ('morning', 'afternoon', 'evening', 'night')
+    # (only the scenes named, if any are: each run re-encodes the served copy, so do not redo the ones that have not been rebuilt)
+    for t in [a for a in sys.argv[1:] if a in times] or times:
         p = os.path.join(PUB, f'desk-scene-{t}.webp')
         scene = Image.open(p).convert('RGB')
         before = scene.crop((X0 - 30, Y0 - 20, X0 + BW + 30, Y0 + BH + 20))

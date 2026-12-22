@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
@@ -22,6 +22,8 @@ import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
 import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { OceanFlow } from './ocean-flow/ocean-flow';
+import { prepareSurf } from './beach-wave/beach-wave';
+import { layersReady, onSceneMix, sceneDissolving, sceneShare, startSceneDissolve } from './scene-fade';
 import { BeachWave, WAVE_CANVAS } from './beach-wave/beach-wave';
 import { SkyClouds } from './sky-clouds/sky-clouds';
 import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
@@ -68,7 +70,46 @@ const WEATHERS: readonly Weather[] = ['clear', 'rain', 'storm', 'fog', 'wind'];
 const TIMES: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'night'];
 const saved = savedPicks();   // restored after a reload (validated)
 const weatherPickState = signal<Weather | null>(WEATHERS.find(w => w === saved.weather) ?? null);
-const timePickState = signal<TimeOfDay | null>(TIMES.find(t => t === saved.time) ?? null);
+/** ---- The time of day is a CLOCK now, not one of four names (Robb, Dec 22 2026) ----
+ *  Minutes after midnight, 0..1440. Each scene image owns a stretch of the day and is shown exactly as it is at the
+ *  MIDDLE of its stretch; away from the middle its light is graded toward the neighbouring scene (SCENE_GAIN below),
+ *  so the day moves on continuously and the change of picture at a boundary is a small step, not a jump. Night runs
+ *  through midnight: its stretch is written 21:00 -> 29:00. */
+const SCENE_SPAN: Record<TimeOfDay, [number, number]> = { morning: [300, 600], afternoon: [600, 1020], evening: [1020, 1260], night: [1260, 1740] };
+const sceneMid = (t: TimeOfDay) => ((SCENE_SPAN[t][0] + SCENE_SPAN[t][1]) / 2) % 1440;
+function sceneAt(min: number): TimeOfDay {
+  const m = ((min % 1440) + 1440) % 1440;
+  return m >= 300 && m < 600 ? 'morning' : m >= 600 && m < 1020 ? 'afternoon' : m >= 1020 && m < 1260 ? 'evening' : 'night';
+}
+/** The clock the live scene follows: San Diego's, the same for every visitor (as the live weather is). */
+const SD_CLOCK = typeof Intl === 'undefined' ? null : new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+function sanDiegoMinutes(): number {
+  if (!SD_CLOCK) return 720;
+  const parts = SD_CLOCK.formatToParts(new Date());
+  const n = (type: string) => Number(parts.find(p => p.type === type)?.value ?? 0);
+  return (n('hour') % 24) * 60 + n('minute');
+}
+/** How a scene's light is turned toward its neighbour at the boundary between them: a gain per colour channel, for
+ *  the view through the glass (`out`) and for the room. Measured, not chosen: the square root of (the neighbour's
+ *  average colour / this scene's), so the two scenes MEET HALF-WAY (in ratio) at the boundary and have the same
+ *  average colour there; what still differs (where the sun is, the moon, the lamps) the dissolve carries.
+ *  [0] = toward the scene BEFORE it, [1] = toward the scene AFTER it. Averages from the served scene images through
+ *  glass/wet-<time>.png; redo them if a scene image changes. */
+const SCENE_GAIN: Record<TimeOfDay, [{ out: number[]; room: number[] }, { out: number[]; room: number[] }]> = {
+  morning:   [{ out: [0.402, 0.435, 0.487], room: [0.744, 0.716, 0.693] }, { out: [0.858, 0.909, 0.946], room: [0.918, 0.908, 0.912] }],
+  afternoon: [{ out: [1.166, 1.101, 1.057], room: [1.089, 1.101, 1.097] }, { out: [1.103, 0.862, 0.638], room: [0.974, 0.871, 0.754] }],
+  evening:   [{ out: [0.907, 1.161, 1.568], room: [1.027, 1.148, 1.327] }, { out: [0.425, 0.556, 0.808], room: [0.832, 0.905, 1.009] }],
+  night:     [{ out: [2.352, 1.800, 1.238], room: [1.202, 1.105, 0.991] }, { out: [2.486, 2.299, 2.052], room: [1.344, 1.397, 1.443] }],
+};
+/** The most a scene's light is turned up or down (see gainFor). */
+const GAIN_MAX = 1.45;
+/** The picked time (minutes), or null = live. A pick saved by an older build was a scene's name: its middle. */
+function savedMinutes(v: unknown): number | null {
+  if (typeof v === 'number' && v >= 0 && v <= 1440) return v;
+  const t = TIMES.find(x => x === v);
+  return t ? sceneMid(t) : null;
+}
+const timePickState = signal<number | null>(savedMinutes(saved.time));
 /** The monitor's hotspots: hidden while `monitorLocked` (New Year's). */
 const MONITOR_SPOTS: ReadonlySet<SpotKey> = new Set<SpotKey>(['web-apps', 'terminal']);
 
@@ -275,6 +316,7 @@ function weatherAssets(time: string, weather: string): string[] {
 export class Landing {
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
   private ambient = inject(AmbientAudioService);
   private deskState = inject(DeskStateService);
   private analytics = inject(Analytics);
@@ -293,7 +335,10 @@ export class Landing {
      Re-checked every minute so a session that crosses a boundary
      picks up the new scene without a refresh.
   ---------------------------------------------- */
-  timeOfDay = signal<TimeOfDay>(this.timeOfDayFor(new Date().getHours()));
+  /** San Diego's clock, minutes after midnight (re-read every 30 s). */
+  liveMinutes = signal(sanDiegoMinutes());
+  /** The scene that clock calls for. */
+  timeOfDay = computed<TimeOfDay>(() => sceneAt(this.liveMinutes()));
 
   /* ---------- Scene picker (keyboard hotspot) ----------
      When open, the user can preview any time-of-day. Closing restores
@@ -328,6 +373,17 @@ export class Landing {
   /** What each picker row would show with no pick (marked with a dot). */
   readonly liveSeason = liveTheme();
   liveWeather = computed<Weather>(() => this.sdWeather.current());
+  /** The scene picker's header line: what "live" is right now, the San Diego time and weather (Robb). The clock is
+   *  re-read every 20 s and whenever the picker opens. */
+  private sdClock = signal(Date.now());
+  private sdClockTimer = typeof window === 'undefined' ? 0 : window.setInterval(() => this.sdClock.set(Date.now()), 20_000);
+  private sdClockStop = inject(DestroyRef).onDestroy(() => clearInterval(this.sdClockTimer));
+  sanDiegoNow = computed(() => {
+    this.pickerOpen();
+    const time = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(this.sdClock());
+    const w = this.liveWeather();
+    return `San Diego · ${time} · ${w[0].toUpperCase()}${w.slice(1)}`;
+  });
   /** Anything picked? Then the picker offers "Back to live". */
   pickerDirty = computed(() => this.weatherPick() !== null || this.pickerSelection() !== null || seasonPick() !== null);
 
@@ -357,7 +413,8 @@ export class Landing {
   private readonly devTime = (() => {
     if (!isDevMode() || typeof location === 'undefined') return;
     const t = new URLSearchParams(location.search).get('time');
-    if (t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night') timePickState.set(t);
+    if (t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night') timePickState.set(sceneMid(t));
+    else if (t && /^\d{1,2}:\d{2}$/.test(t)) timePickState.set(Number(t.split(':')[0]) * 60 + Number(t.split(':')[1]));   // ?time=16:40
   })();
 
   readonly timeOptions: readonly { label: string; value: TimeOfDay }[] = [
@@ -369,7 +426,112 @@ export class Landing {
 
   /** Active time-of-day driving the scene image. Picker selection wins
    *  if open; otherwise falls back to local time. */
-  activeTime = computed<TimeOfDay>(() => this.pickerSelection() ?? this.timeOfDay());
+  /** The time the scene shows, minutes after midnight: the picker's slider if it has been moved, else San Diego's clock. */
+  activeMinutes = computed(() => this.pickerSelection() ?? this.liveMinutes());
+  activeTime = computed<TimeOfDay>(() => sceneAt(this.activeMinutes()));
+  /** "16:40 · Mid-day", for the slider's read-out. */
+  timeLabel = computed(() => {
+    const m = Math.round(this.activeMinutes()) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')} · ${this.timeOptions.find(o => o.value === this.activeTime())?.label ?? ''}`;
+  });
+  /** ---- The hour's light (.tod-grade, styles.scss) ----
+   *  Each scene's light is turned toward its neighbour by how far the clock stands from the middle of that scene's
+   *  stretch: nothing at the middle, all of SCENE_GAIN at the boundary. Drawn by two blend layers over the view: a
+   *  multiply for the channels that go down, a colour-dodge (a true gain, it keeps the contrast) for those that go up.
+   *
+   *  The layers are painted from what is ACTUALLY ON SCREEN, frame by frame (paintGrade): each of the two scene
+   *  images' own gain, weighted by how much of that image shows right now (its opacity in the dissolve), mixed
+   *  HARMONICALLY (1/g = sum of w/g): each picture times its own gain has the same average colour at the boundary, and
+   *  only this mix keeps the blend of the two pictures at that average all the way through the dissolve. (A plain or
+   *  geometric mix let the brighter picture stand in the darker one's much stronger gain: night -> evening flashed orange.) Binding the colours to the scene's name and letting CSS ease them was the first version: the
+   *  light then changed a beat before the picture did, and for a moment the old picture stood in the new scene's
+   *  light (the whole view flashed blue going into the evening; Robb). */
+  private gainFor(t: TimeOfDay): { out: number[]; room: number[] } {
+    const [a, b] = SCENE_SPAN[t], mid = (a + b) / 2;
+    let m = this.activeMinutes() % 1440;
+    if (t === 'night' && m < 720) m += 1440;
+    // the clock is in another scene (this picture is on its way out, or not yet in): it stands at its boundary
+    if (m < a || m > b) m = Math.abs(((m - a + 2160) % 1440) - 720) < Math.abs(((m - b + 2160) % 1440) - 720) ? a : b;
+    const k = Math.pow(Math.min(1, Math.abs(m - mid) / ((b - a) / 2)), 1.25);
+    const g = SCENE_GAIN[t][m < mid ? 0 : 1];
+    // (no more than GAIN_MAX either way. The measured gains to and from NIGHT are huge (x2.4 up, x0.4 down): at full
+    //  strength the moon blew out, and during the dissolve every bright pixel of the incoming day picture went white
+    //  under the night's lift: a white band along the low sky. Capped, night's light changes less toward its ends and
+    //  the dissolve carries the rest.)
+    const cap = (x: number) => Math.min(GAIN_MAX, Math.max(1 / GAIN_MAX, Math.pow(x, k)));
+    return { out: g.out.map(cap), room: g.room.map(cap) };
+  }
+  private gradeRaf = 0;
+  private paintGrade(): void {
+    const root = this.hostEl.nativeElement as HTMLElement;
+    const mul = root.querySelector<HTMLElement>('.tod-mul'), dodge = root.querySelector<HTMLElement>('.tod-dodge');
+    if (!mul || !dodge) return;
+    // how much of each scene picture shows: the two slots, lower then upper, composited by their opacity
+    const invOut = [0, 0, 0], invRoom = [0, 0, 0];
+    let seen = 0, moving = false;
+    const imgs = [...root.querySelectorAll<HTMLImageElement>('img.scene-image')];
+    const parts = imgs.map(im => ({ t: /desk-scene-(\w+)\.webp/.exec(im.getAttribute('src') ?? '')?.[1] as TimeOfDay | undefined, o: Number(getComputedStyle(im).opacity) }));
+    let above = 1;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const { t, o } = parts[i];
+      if (!t) continue;
+      const w = o * above; above *= 1 - o;
+      if (o > 0.001 && o < 0.999) moving = true;
+      if (w <= 0) continue;
+      const g = this.gainFor(t);
+      for (let c = 0; c < 3; c++) { invOut[c] += w / g.out[c]; invRoom[c] += w / g.room[c]; }
+      seen += w;
+    }
+    if (seen > 0) {
+      const gain = (l: number[]) => l.map(v => seen / v);
+      const mulC = (v: number[]) => `rgb(${v.map(x => Math.round(255 * Math.min(1, x))).join(' ')})`;
+      const dodgeC = (v: number[]) => `rgb(${v.map(x => Math.round(255 * (1 - 1 / Math.max(1, x)))).join(' ')})`;
+      const out = gain(invOut), room = gain(invRoom);
+      const on = [...out, ...room].some(x => Math.abs(x - 1) > 0.004);
+      for (const [el, f] of [[mul, mulC], [dodge, dodgeC]] as const) {
+        el.style.display = on ? 'block' : 'none';
+        el.style.setProperty('--room', f(room));
+        el.style.setProperty('--out', f(out));
+      }
+    }
+    // keep painting while one picture is dissolving into the other
+    cancelAnimationFrame(this.gradeRaf);
+    if (moving || !this.sceneSettled()) this.gradeRaf = requestAnimationFrame(() => this.paintGrade());
+  }
+  /** ---- The one dissolve (scene-fade.ts) ----
+   *  When the active slot flips, the two scene images and the two palm plates are NOT left to a CSS transition (that
+   *  runs on the compositor, ahead of everything script paints): their opacity is set here, every frame, from the
+   *  dissolve's clock, together with the hour's light. The lower slot stays whole; the upper one comes in or goes. */
+  private shownBefore = '';
+  private readonly mixOff = this.destroyRef.onDestroy(onSceneMix(() => this.applyMix()));
+  private applyMix(): void {
+    const root = this.hostEl.nativeElement as HTMLElement;
+    const imgs = [...root.querySelectorAll<HTMLElement>('img.scene-image')];
+    const pairs: [HTMLElement | null, HTMLElement | null][] = [[imgs[0] ?? null, imgs[1] ?? null], [root.querySelector<HTMLElement>('.palm-plate.slot-a'), root.querySelector<HTMLElement>('.palm-plate.slot-b')]];
+    const on = sceneDissolving();
+    // (the upper slot, b: how much of it shows. It holds the NEW picture if b is the active slot, else the old one.)
+    const upper = this.activeSlot() === 'b' ? sceneShare(this.shownTime()) : 1 - sceneShare(this.shownTime());
+    for (const [lo, up] of pairs) {
+      if (!lo || !up) continue;
+      for (const el of [lo, up]) {
+        if (on) el.style.transition = 'none'; else { el.style.removeProperty('transition'); el.style.removeProperty('opacity'); }
+      }
+      if (on) { lo.style.opacity = '1'; up.style.opacity = String(upper); }
+    }
+    this.paintGrade();
+  }
+  private readonly flipFx = afterRenderEffect(() => {
+    this.activeSlot();
+    untracked(() => {
+      const now = this.shownTime(), was = this.shownBefore;
+      this.shownBefore = now;
+      if (!was || was === now) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (this.settleTimer) clearTimeout(this.settleTimer);
+      startSceneDissolve(was, now, () => this.sceneSettled.set(true));
+    });
+  });
+  private readonly gradeFx = afterRenderEffect(() => { this.activeMinutes(); this.shownTime(); this.sceneSettled(); this.sceneReady(); this.paintGrade(); });
   sceneSrc = computed(() => `/desk-scene-${this.activeTime()}.webp`);
   /** Pre-rendered looping wave animation (surf warped up the beach), one
    *  per time-of-day so it matches the active scene. Served from Azure Blob
@@ -392,11 +554,15 @@ export class Landing {
   textureSrc = computed(() => { const s = this.activeSlot() === 'a' ? this.slotASrc() : this.slotBSrc(); return s.startsWith('/desk-scene-') ? s : this.sceneSrc(); });
   /** ... and the time of day of that image, for the layers' other pictures (palm plate, palm 3's textures, frond masks). */
   shownTime = computed(() => /desk-scene-(\w+)\.webp/.exec(this.textureSrc())?.[1] ?? this.activeTime());
+  /** The palm clean plate that goes with a scene-image slot's picture (none for the blank seed). */
+  plateFor(src: string): string { const t = /desk-scene-(\w+)\.webp/.exec(src)?.[1]; return t ? `url(/palm-plate-${t}.webp)` : 'none'; }
+  /** The time of day about to be shown: named to the layers that must get its pictures ready first (scene-fade.ts). */
+  nextTime = signal('');
   sceneSettled = signal(true);
   private settleTimer?: number;
   /** Scene-image crossfade duration (must track .scene-image's transition
    *  in landing.scss) plus a small buffer, used to time the reveal. */
-  private readonly crossfadeMs = 720;
+  private readonly crossfadeMs = 2500;   // (a fallback only: the dissolve itself says when it is over, see flipFx)
 
   /** The wave WebP loads from blob storage independently of the desk PNG,
    *  so gate it on its own load too — otherwise a swap can reveal the
@@ -513,7 +679,15 @@ export class Landing {
         // (a few hundred ms from cache, longer the first time); the old scene stays as it is meanwhile. Only then
         // does the one crossfade start, with every layer already in hand.
         const tm = this.activeTime();
-        void this.preload([newSrc, ...sceneAssets(tm), ...weatherAssets(tm, this.weather())]).then(() => {
+        // (the left surf's loop too: it comes from blob storage and is not an image the preloader can fetch)
+        const surf = Promise.race([prepareSurf(tm), new Promise<void>(ok => setTimeout(ok, 6000))]);
+        void Promise.all([this.preload([newSrc, ...sceneAssets(tm), ...weatherAssets(tm, this.weather())]), surf]).then(() => {
+          if (this.sceneSrc() !== newSrc) return;
+          // ... and the layers that hold their own picture of the scene (sky, ocean, surf) get the new time READY, out of
+          // sight, before anything changes (scene-fade.ts): named here, awaited, then the one change starts.
+          this.nextTime.set(tm);
+          return layersReady(tm, 2500);
+        }).then(() => {
           if (this.sceneSrc() !== newSrc) return;                    // a later pick won
           const active = this.activeSlot(), activeSrc = active === 'a' ? this.slotASrc() : this.slotBSrc();
           if (newSrc === activeSrc) return;
@@ -563,8 +737,8 @@ export class Landing {
 
       // Time-of-day refresh every minute
       const todId = window.setInterval(() => {
-        this.timeOfDay.set(this.timeOfDayFor(new Date().getHours()));
-      }, 60_000);
+        this.liveMinutes.set(sanDiegoMinutes());
+      }, 30_000);
       this.destroyRef.onDestroy(() => clearInterval(todId));
 
       // Monitor clock: 30s tick so a minute rollover lands within
@@ -896,13 +1070,6 @@ export class Landing {
     this.codeCursor = (this.codeCursor + 1) % this.codeSource.length;
   }
 
-  private timeOfDayFor(hour: number): TimeOfDay {
-    if (hour >= 5  && hour < 10) return 'morning';
-    if (hour >= 10 && hour < 17) return 'afternoon';
-    if (hour >= 17 && hour < 21) return 'evening';
-    return 'night';
-  }
-
   /** Append ?debug=1 to the URL to make all overlays visible + show a
    *  mouse-coord readout and the polygon-capture panel. Gated on
    *  isDevMode() so the query param has no effect in production
@@ -981,12 +1148,12 @@ export class Landing {
     return `${p2(Math.floor(left / 3600))}:${p2(Math.floor(left / 60) % 60)}:${p2(left % 60)}`;
   });
 
-  /** 24-hour HH:MM (military time). getHours() natively returns 0-23. */
-  private formatClock(d: Date): { hh: string; mm: string } {
-    return {
-      hh: String(d.getHours()).padStart(2, '0'),
-      mm: String(d.getMinutes()).padStart(2, '0'),
-    };
+  /** 24-hour HH:MM (military time). */
+  private formatClock(_d: Date): { hh: string; mm: string } {
+    // SAN DIEGO time, for every visitor (Robb, Dec 22 2026: "it's my office, my desk"): the same clock the scene's
+    // light and the weather follow. It shows the real time there, also while the scene picker's slider is moved.
+    const m = sanDiegoMinutes();
+    return { hh: String(Math.floor(m / 60)).padStart(2, '0'), mm: String(m % 60).padStart(2, '0') };
   }
 
   /* ---------- Three birds flying right-to-left ----------
@@ -1399,7 +1566,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   }
 
   onTerminalTime(t: TimeOfDay): void {
-    this.pickerSelection.set(t);
+    this.pickerSelection.set(sceneMid(t));
     this.analytics.track('time_of_day_set', { time: t, via: 'terminal' });
   }
 
@@ -1496,9 +1663,13 @@ The monitor should show a typing session now. Hot reload picks it up.
     this.editingSpot.set(null);
   }
 
-  setPickerSelection(value: TimeOfDay): void {
-    this.pickerSelection.set(value);
-    this.analytics.track('time_of_day_set', { time: value, via: 'picker' });
+  /** The slider is being dragged: the scene follows at once. */
+  setTimeMinutes(min: number): void {
+    this.pickerSelection.set(Math.max(0, Math.min(1440, min)));
+  }
+  /** ... and has been let go: one event per move, not one per step. */
+  commitTime(): void {
+    this.analytics.track('time_of_day_set', { time: this.activeTime(), at: this.timeLabel().slice(0, 5), via: 'picker' });
   }
 
   /** Mobile tap-to-cycle: advances activeTime through the four scenes
@@ -1508,7 +1679,7 @@ The monitor should show a typing session now. Hot reload picks it up.
     const current = this.activeTime();
     const idx = this.timeOptions.findIndex(o => o.value === current);
     const next = this.timeOptions[(idx + 1) % this.timeOptions.length].value;
-    this.pickerSelection.set(next);
+    this.pickerSelection.set(sceneMid(next));
     this.analytics.track('time_of_day_set', { time: next, via: 'mobile_cycle' });
   }
 

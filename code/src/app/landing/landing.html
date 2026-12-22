@@ -129,12 +129,17 @@
     <!-- Clean plate: the scene with the swaying crowns painted OUT
          (artifacts/make-palm-plates.py), under the breeze layers, so the
          static palms never show beside a swaying copy. -->
-    <div class="palm-plate" [style.background-image]="'url(/palm-plate-' + shownTime() + '.webp)'" aria-hidden="true"></div>
+    <!-- TWO of them, one per scene-image slot, each holding ITS slot's time of day and cross-fading by the same class
+         and the same timing as the two scene images under them: so through a change of scene the plate is always
+         the same blend as the picture round it. (One plate that swapped its own picture ran out of step with the
+         scene's dissolve, and its box showed as a rectangle on the water under the horizon; Robb, Dec 22.) -->
+    <div class="palm-plate slot-a" [class.is-active]="activeSlot() === 'a'" [style.background-image]="plateFor(slotASrc())" aria-hidden="true"></div>
+    <div class="palm-plate slot-b" [class.is-active]="activeSlot() === 'b'" [style.background-image]="plateFor(slotBSrc())" aria-hidden="true"></div>
     <!-- The painted clouds, drifting left -> right (sky-clouds/). Above the
          clean plate, under everything else outside. Not at night, in fog or
          in a storm (its own cloud decks). -->
     @if (skyMounted()) {
-      <app-sky-sprites [time]="shownTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 4 : 1" [overcast]="shownWeather() === 'rain'" />
+      <app-sky-sprites [time]="shownTime()" [next]="nextTime()" [hidden]="!spritesOn()" [speed]="shownWeather() === 'wind' ? 4 : 1" [overcast]="shownWeather() === 'rain'" />
     }
     <!-- Night sky stars: subtle, twinkling, clear sky only (positions from
          artifacts/make-night-stars.py). Mounted right AFTER the sprite sky (which at night draws an empty sky over the scene image and would cover them), so
@@ -154,7 +159,7 @@
          plate, UNDER the trunks, palms, post patch, dove and weather. -->
     @if (!debug()) {
       <!-- (shownTime: its water changes at the moment the scene's crossfade starts, not when the time is picked) -->
-      <app-ocean-flow [time]="shownTime()" [storm]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" />
+      <app-ocean-flow [time]="shownTime()" [next]="nextTime()" [storm]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" />
     }
     <!-- A sailboat crossing the open water, left -> right: out from behind
          the monitor, off past the right edge of the window (sailboat/).
@@ -284,7 +289,7 @@
     <div class="beach-wave" [class.live]="waveCanvas()"
          [style.background-image]="waveCanvas() ? null : 'url(' + waveSrc() + ')'" aria-hidden="true">
       <!-- (Dec 21: played on one clock for every time of day, so a scene swap never restarts the waves) -->
-      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [rough]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
+      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [next]="nextTime()" [rough]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
     </div>
 
     <!-- seasonal fireworks (New Year's Eve, July 4th): night only. Mounted
@@ -481,6 +486,14 @@
 <!-- Weather, part 2: rain on the glass, in front of the gull. -->
     <app-weather part="glass" [kind]="shownWeather()" [time]="shownTime()" />
 
+    <!-- The hour's light: the scene that is up, turned toward the scene before or after it by how far the clock
+         stands from the middle of its stretch (landing.ts `paintGrade`, which sets their colours frame by frame from the
+         scene pictures that are actually showing). Two blend layers over the whole view, the
+         view through the glass and the room each with its own colour; the monitor's screen is left out (it
+         makes its own light). Above everything outside and the weather, under the lamps, lights and hotspots. -->
+    <div class="tod-grade tod-mul" aria-hidden="true"><i></i></div>
+    <div class="tod-grade tod-dodge" aria-hidden="true"><i></i></div>
+
     <!-- SEASONAL (tag: christmas-lights): lights around the monitor. After the
          weather layers: the lights are inside the room, in front of fog / rain. On/off/
          auto-window is controlled in app/seasonal.ts. -->
@@ -639,6 +652,8 @@
       >
         <div class="tp-head">
           <span class="tp-title">Scene</span>
+          <!-- what "live" is right now: the San Diego time and weather -->
+          <span class="tp-sd">{{ sanDiegoNow() }}</span>
           @if (pickerDirty()) {
             <button type="button" class="tp-live" (click)="resetPicks()">Back to live</button>
           }
@@ -651,16 +666,17 @@
         </div>
         <div class="tp-grid">
           <span class="tp-label" id="tp-time">Time</span>
-          <div class="tp-seg" role="group" aria-labelledby="tp-time">
-            @for (opt of timeOptions; track opt.value) {
-              <button
-                type="button"
-                class="time-picker-btn"
-                [class.is-active]="activeTime() === opt.value"
-                [class.is-live]="timeOfDay() === opt.value"
-                (click)="setPickerSelection(opt.value)"
-              >{{ opt.label }}</button>
-            }
+          <!-- a clock, 00:00 -> 24:00: the scene's picture AND its light follow it (landing.ts `grade`). The track
+               is coloured by the four scenes; the dot marks San Diego's time right now. -->
+          <div class="tp-time">
+            <div class="tp-track">
+              <input type="range" class="tp-range" min="0" max="1440" step="1" aria-labelledby="tp-time"
+                     [value]="activeMinutes()" [attr.aria-valuetext]="timeLabel()"
+                     (input)="setTimeMinutes(+$any($event.target).value)" (change)="commitTime()" />
+              <i class="tp-live-mark" [style.--at]="liveMinutes() / 1440" aria-hidden="true"></i>
+              <div class="tp-scale" aria-hidden="true"><span style="--at:0">00:00</span><span style="--at:0.25">06:00</span><span style="--at:0.5">12:00</span><span style="--at:0.75">18:00</span><span style="--at:1">24:00</span></div>
+            </div>
+            <output class="tp-now">{{ timeLabel() }}</output>
           </div>
           <span class="tp-label" id="tp-weather">Weather</span>
           <div class="tp-seg" role="group" aria-labelledby="tp-weather">
