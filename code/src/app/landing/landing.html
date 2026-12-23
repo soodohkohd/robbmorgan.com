@@ -151,7 +151,7 @@
          plate, UNDER the trunks, palms, post patch, dove and weather. -->
     @if (!debug()) {
       <!-- (shownTime: its water changes at the moment the scene's crossfade starts, not when the time is picked) -->
-      <app-ocean-flow [time]="shownTime()" [next]="nextTime()" [storm]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" />
+      <app-ocean-flow [time]="shownTime()" [next]="nextTime()" [storm]="shownWeather() === 'storm' || shownWeather() === 'wind' ? 1 : 0" [grey]="shownWeather() === 'storm'" />   <!-- (wind = the storm's sea, Robb, Dec 22 2026: only the rain, the haze and the grey are the storm's own) -->
     }
     <!-- A sailboat crossing the open water, left -> right: out from behind
          the monitor, off past the right edge of the window (sailboat/).
@@ -281,7 +281,7 @@
     <div class="beach-wave" [class.live]="waveCanvas()"
          [style.background-image]="waveCanvas() ? null : 'url(' + waveSrc() + ')'" aria-hidden="true">
       <!-- (Dec 21: played on one clock for every time of day, so a scene swap never restarts the waves) -->
-      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [next]="nextTime()" [rough]="shownWeather() === 'storm' ? 1 : shownWeather() === 'wind' ? 0.55 : 0" (failed)="waveCanvas.set(false)" /> }
+      @if (waveCanvas()) { <app-beach-wave [time]="shownTime()" [next]="nextTime()" [rough]="shownWeather() === 'storm' || shownWeather() === 'wind' ? 1 : 0" (failed)="waveCanvas.set(false)" /> }
     </div>
 
     <!-- seasonal fireworks (New Year's Eve, July 4th): night only. Mounted
@@ -460,6 +460,16 @@
              [style.--frond-mask]="'url(/sky-plane/fronds-' + shownTime() + '.png)'" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
           @for (b of palmBranches[c]; track $index) {
             <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.soft"
+               [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
+          }
+        </div>
+      }
+      <!-- (and the two small palms on the shore, Robb, Dec 22 2026: the lightning shows them too. They have no frond
+           cover: the crown layer once more, cut to the palm by its own mask.) -->
+      @for (c of ['4', '5']; track c) {
+        <div [class]="'palm-breeze-layer palm-sil palm-breeze-' + c + (palmGlow() ? ' glow' : '')" [style.--tx]="crownTx[c]" [style.transform-origin]="crownOrigin[c]" aria-hidden="true">
+          @for (b of palmBranches[c]; track $index) {
+            <i class="branch" [style.background-image]="'url(' + textureSrc() + ')'" [style.--wedge]="b.clip"
                [style.transform-origin]="b.hub" [style.--dur]="b.dur" [style.--delay]="b.delay" [style.--amp]="b.amp" [style.--lean]="b.lean" [style.--fdur]="b.fdur" [style.--fdelay]="b.fdelay" [style.--famp]="b.famp"></i>
           }
         </div>

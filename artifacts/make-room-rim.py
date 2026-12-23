@@ -28,6 +28,7 @@ for d in range(1, DEPTH + 1):
 rim *= (1 - glass)
 rim[: int(H * 0.08)] = 0                                   # nothing along the top of the window frame
 rim[:430, 1370:1440] = 0                                   # nor stray specks down the right window's post
+rim[112:157, 555:1101] = 0                                 # nor on the MONITOR (Robb, Dec 22 2026: its top edge and corner lit up in a flash, out of place)
 out = Image.fromarray((rim * 255).round().astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
 rgba = Image.merge('RGBA', [Image.new('L', out.size, 255)] * 3 + [out])
 rgba.save(os.path.join(G, 'rim.png'), optimize=True)

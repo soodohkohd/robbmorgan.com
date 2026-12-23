@@ -115,11 +115,7 @@
 /* Slow rock between a slight left and slight right lean. ease-in-out
    + alternate decelerates at each end, the way a frond settles before
    the breeze pushes it back — reads as a continuous, gentle sway. */
-@keyframes palm-sway {
-  /* --tx: carried by the bending trunk; --back: the return swing (styles.scss) */
-  from { transform: translateX(calc(var(--tx, 0px) * var(--wind, 1) * var(--back, -1))) rotate(calc(var(--sway, 0.8deg) * var(--wind, 1) * var(--back, -1))) scale(var(--grow, 1)); }
-  to   { transform: translateX(calc(var(--tx, 0px) * var(--wind, 1))) rotate(calc(var(--sway, 0.8deg) * var(--wind, 1))) scale(var(--grow, 1)); }
-}
+/* (@keyframes palm-sway, and the storm's palm-gust on top of it, live in styles.scss "LANDING — wind": budget) */
 
 /* palm1 — leftmost crown. */
 .palm-breeze-1 {

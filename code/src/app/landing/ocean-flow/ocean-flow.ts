@@ -46,6 +46,7 @@ uniform vec3 foamColor;
 uniform float foamTint;
 uniform float warm;
 uniform float storm;   // 0 calm .. 1 storm: bigger swells, more white water (Robb, Dec 21)
+uniform vec4 spr[3];   // storm sprays: x, y (layer px), age 0..1 (0 = none), seed
 varying vec2 uv;
 float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 q) {
@@ -83,6 +84,10 @@ void main() {
   // open water: each swell is a soft band of shade (its steep front) and
   // light (its back) sliding toward the beach
   float out_sea = smoothstep(26.0, 70.0, s) * smoothstep(0.0, 0.12, d);
+  // (the shore distance stops counting at SHORE_RANGE: beyond it every pixel has the SAME wave phase, so a swell's
+  //  light or a whitecap there came and went over a whole patch at once, a pale BOX far out by the horizon. Robb, Dec 22
+  //  2026. Nothing wave-shaped is drawn where the distance has run out.)
+  out_sea *= 1.0 - smoothstep(SHORE_RANGE * 0.84, SHORE_RANGE * 0.96, s);
   float swell = sin(6.2831853 * f);                 // zero where f wraps: the per-wave breakup below changes there
   // (broken up along their length: even bands across the whole bay read as stripes, worst on the bright morning water)
   // (in a rough sea the SHADED side of a swell is held back, most of all far out toward the horizon: on the pale storm
@@ -118,6 +123,27 @@ void main() {
   // (storm: a deeper band of white behind each front; forced to zero before f wraps, see the note on cuts below)
   float body = smoothstep(0.0, 0.13, f) * exp(-pow(f / ((0.2 + 0.14 * rise) * (1.0 + 0.7 * storm)), 1.5)) * (1.0 - smoothstep(0.78, 0.97, f));
   float foam = smoothstep(0.12, 0.95, body * rise * strength * patchy * (1.9 + 1.3 * storm) * (0.45 + 0.9 * tex));
+  // STORM SPRAYS (the sprays list below). Each starts on a whitecap and is the top of that wave torn off by the wind
+  // and thrown TOWARD THE SHORE (right -> left, the way the waves run; Robb's own description): a veil standing on the
+  // crest, HIGHEST AT ITS MIDDLE and lower toward both ends, its top carried over to the left as it rises, the whole
+  // of it drifting left and thinning away. No hard shape anywhere: every edge is a soft fall-off, torn by noise.
+  float spray = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec4 sp = spr[i];
+    float age = sp.z;
+    if (age <= 0.0 || age >= 1.0) continue;
+    float sc = mix(0.62, 1.0, clamp((sp.y - horizon) / (size.y - horizon - 46.0), 0.0, 1.0));
+    vec2 dp = (px - sp.xy) / sc;
+    float up = -dp.y;                                               // px above the crest
+    // along the crest, measured from the plume's middle: the higher, the further it has been carried left
+    float along = dp.x + 34.0 * age + max(up, 0.0) * (0.55 + 0.9 * age);
+    float half_w = 20.0 + 16.0 * age;                               // half the veil's length along the crest
+    float shape = exp(-along * along / (half_w * half_w));          // 1 at the middle, falling to both ends
+    float tall = (5.0 + 24.0 * (1.0 - exp(-4.0 * age))) * (0.25 + 0.75 * shape);   // its height here: most at the middle
+    float body2 = smoothstep(-3.0, 1.0, up) * exp(-max(up, 0.0) / tall) * shape;
+    float torn = smoothstep(0.1, 0.75, noise(vec2(along * 0.09, up * 0.14) + vec2(sp.w * 31.0 + t * 0.5, sp.w * 17.0 + t * 0.3)) + 0.3 * body2 + 0.1);
+    spray = max(spray, body2 * (0.5 + 0.5 * torn) * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.4, 1.0, age)) * SPRAY);
+  }
   // the wash: at the very edge the spent wave slides up, lingers and fades
   float wash = smoothstep(0.0, 1.5, s) * smoothstep(12.0, 2.0, s) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.1, 0.85, f)) * strength * smoothstep(0.25, 0.7, tex + 0.25);
   // just ahead of a breaking crest the face is in shade
@@ -128,7 +154,7 @@ void main() {
   // the white water takes a hint of the light it lies in (the water's own
   // colour, lifted): plain foam looked pasted on the sunset sea
   vec3 fcol = mix(foamColor, min(c * 1.9 + 0.12, vec3(1.0)), foamTint);
-  c = mix(c, fcol, clamp(max(foam, 0.7 * wash), 0.0, 1.0) * FOAM);
+  c = mix(c, fcol, clamp(max(max(foam, 0.7 * wash), spray), 0.0, 1.0) * FOAM);
   // evening: the photo's own surf is nearly white too, in an orange world.
   // Whatever is pale and colourless near the shore is graded toward the
   // sunset (warm = 0 at the other times of day).
@@ -155,6 +181,8 @@ const FLOW = {
      viewer), and with part of the foam texture sliding the other way the surf read as coming in left to
      right (Robb). The waves come in from the right and peel along the beach to the left. */
   PEEL: 14, FOAM_ZONE: 110,
+  /* storm spray: its strength */
+  SPRAY: 0.9,
 };
 /** White water, per time of day (the scene's own foam colour). */
 /** How far the foam leans to the water's own colour, per time of day. */
@@ -164,20 +192,56 @@ const WARM: Record<string, number> = { evening: 1 };
 const FOAM_COLOR: Record<string, [number, number, number]> = {
   morning: [250, 247, 240], afternoon: [238, 242, 245], evening: [216, 146, 88], night: [58, 72, 100],
 };
+/** In a STORM the white water must be seen at every time of day (Robb, Dec 22 2026: the whitecaps and sprays showed
+ *  at mid-day only): under the storm's dimmed, greyed view the sunset-orange and night-blue foam all but vanished.
+ *  The evening's and night's foam goes paler and keeps less of the water's colour, by how stormy the sea is. */
+const STORM_FOAM: Record<string, [number, number, number]> = { evening: [236, 214, 196], night: [150, 166, 196] };
+const STORM_TINT: Record<string, number> = { evening: 0.35, night: 0.1 };
 
-/**
- * The open ocean in the middle and right windows, flowing right -> left
- * toward the shore (Robb: it MUST look natural). A small WebGL layer over
- * the water only: assets and outline from artifacts/make-ocean-flow.py
- * (`ocean/water-<time>.webp` = the scene's water with trunks / post / land
- * painted out, `ocean/mask-<time>.png` = where it shows). Mounted above the
- * palm clean plate and UNDER the trunks, palms, post patch, dove and
- * weather, so everything in front of the sea stays in front.
- *
- * Nothing moves but the photo's own pixels: no drawn waves, no shimmer
- * filter. Off under reduced motion, without WebGL (the still scene shows),
- * and while the tab is hidden.
- */
+/* ---- storm sprays (Robb, Dec 22 2026) ----
+   Now and then the wind takes the top off a wave: a whitecap shows on the crest passing a spot, and a soft pale puff
+   lifts off it, swells, is carried downwind (left -> right, as the rain and the palms go) and thins away over a few
+   seconds, like the steam over the coffee mug (which is what he first took for spray and liked). ONE TO THREE at
+   any time, anywhere on the open water of the middle and right windows, never the same place twice running, all
+   through a storm and at every time of day. Kept at module scope: they survive a trip to another page. */
+interface Spray { x: number; y: number; born: number; life: number; seed: number; }
+let sprays: Spray[] = [];
+let nextSprayAt = 0;
+/** Open water (the layer's mask, read once: the four times' masks are the same): where a spray may start. */
+let sprayMask: { w: number; h: number; px: Uint8ClampedArray } | null = null;
+/** Where a spray starts: ON A WHITECAP (Robb: "where there are white caps happening"). The layer's own picture, just
+ *  drawn, is read back and searched for the whitest open water (white water is the only thing on the sea whose
+ *  darkest colour channel is high); one of the best few spots is taken, away from the sprays already up. */
+function spraySpot(gl: WebGLRenderingContext): [number, number] | null {
+  const m = sprayMask;
+  if (!m) return null;
+  const cw = gl.drawingBufferWidth, ch = gl.drawingBufferHeight;
+  const buf = new Uint8Array(cw * ch * 4);
+  gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  const top = HORIZON - BOX[1] + 40, found: [number, number, number][] = [];
+  let best = 0;
+  for (let y = top; y < H - 20; y += 5) {
+    for (let x = 110; x < W - 60; x += 5) {
+      const k = (Math.round(y / H * (m.h - 1)) * m.w + Math.round(x / W * (m.w - 1))) * 4;
+      // (well out on the water: R = open water, G = how far from the water's edge)
+      // (and beyond the broad surf by the beach: a spray over that white band is white on white, never seen)
+      // (nor where the shore distance has run out, far out: no wave fronts there to stand on)
+      if (m.px[k] < 236 || m.px[k + 1] < 84 || m.px[k + 1] > 205) continue;
+      if (sprays.some(s => Math.abs(s.x - x) < 110 && Math.abs(s.y - y) < 40)) continue;
+      const q = ((ch - 1 - Math.round(y / H * (ch - 1))) * cw + Math.round(x / W * (cw - 1))) * 4;   // (GL rows run bottom up)
+      // (how much whiter than the water a little further out: a cap standing on dark water, not a pale stretch of sea)
+      const q2 = Math.min(buf.length - 4, q + Math.round(9 / H * ch) * cw * 4);
+      const white = Math.min(buf[q], buf[q + 1], buf[q + 2]) - 0.6 * Math.min(buf[q2], buf[q2 + 1], buf[q2 + 2]);
+      found.push([x, y, white]);
+      if (white > best) best = white;
+    }
+  }
+  const good = found.filter(f => f[2] >= best * 0.8);
+  if (!good.length) return null;
+  const pick = good[Math.floor(Math.random() * good.length)];
+  return [pick[0], pick[1]];
+}
+
 /** How stormy the sea is right now, 0..1 (module scope: it keeps its state across page trips). */
 let stormNow = 0;
 
@@ -217,6 +281,8 @@ export class OceanFlow {
   readonly hidden = input(false);
   /** How rough the sea is, 0..1 (storm 1, a windy day 0.55): bigger swells, breaking further out, more white water. */
   readonly storm = input(0);
+  /** A real storm (not just wind): the evening's and night's white water goes paler, to show through the storm's dim grey view. */
+  readonly grey = input(false);
   readonly ready = signal(false);
   readonly waiting = signal(false);
 
@@ -236,6 +302,8 @@ export class OceanFlow {
   private unmask = 0;
   private unfollow?: () => void;
   private uStorm: WebGLUniformLocation | null = null;
+  private uSpr: WebGLUniformLocation | null = null;
+  private shown = '';
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -277,6 +345,7 @@ export class OceanFlow {
     gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);
     this.uStorm = gl.getUniformLocation(prog, 'storm');
+    this.uSpr = gl.getUniformLocation(prog, 'spr');
     this.uT = gl.getUniformLocation(prog, 't');
     this.uFoam = gl.getUniformLocation(prog, 'foamColor');
     this.uTint = gl.getUniformLocation(prog, 'foamTint');
@@ -342,9 +411,14 @@ export class OceanFlow {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, calm);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMask);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask);
-      const fc = FOAM_COLOR[time] ?? FOAM_COLOR['afternoon'];
-      gl.uniform3f(this.uFoam, fc[0] / 255, fc[1] / 255, fc[2] / 255);
-      gl.uniform1f(this.uTint, FOAM_TINT[time] ?? 0.1);
+      this.shown = time;
+      if (!sprayMask) {
+        try {
+          const c = document.createElement('canvas'); c.width = mask.naturalWidth; c.height = mask.naturalHeight;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          if (g) { g.drawImage(mask, 0, 0); sprayMask = { w: c.width, h: c.height, px: g.getImageData(0, 0, c.width, c.height).data }; }
+        } catch { /* no sprays */ }
+      }
       gl.uniform1f(this.uWarm, WARM[time] ?? 0);
       this.draw();
       if (swap) {
@@ -378,7 +452,26 @@ export class OceanFlow {
     // (eased in and out over a few seconds, so the sea builds and settles with the weather)
     stormNow += (this.storm() - stormNow) * 0.02;
     gl.uniform1f(this.uStorm, stormNow);
+    // the white water's colour: paler in a storm in the evening and at night, so it is seen (STORM_FOAM)
+    const fc = FOAM_COLOR[this.shown] ?? FOAM_COLOR['afternoon'], sf = STORM_FOAM[this.shown] ?? fc;
+    const tint = FOAM_TINT[this.shown] ?? 0.1, rough = this.grey() ? Math.min(1, stormNow) : 0;
+    gl.uniform3f(this.uFoam, (fc[0] + (sf[0] - fc[0]) * rough) / 255, (fc[1] + (sf[1] - fc[1]) * rough) / 255, (fc[2] + (sf[2] - fc[2]) * rough) / 255);
+    gl.uniform1f(this.uTint, tint + ((STORM_TINT[this.shown] ?? tint) - tint) * rough);
+    // storm sprays: one to three in the air at any time
+    // storm sprays: one to three in the air at any time
+    const now = performance.now();
+    sprays = sprays.filter(s => now - s.born < s.life);
+    if (!sprays.length) nextSprayAt = Math.min(nextSprayAt, now + 800);   // (never long with none)
+    const u = new Float32Array(12);
+    sprays.forEach((s, i) => u.set([s.x, s.y, Math.max(0.001, (now - s.born) / s.life), s.seed], i * 4));
+    gl.uniform4fv(this.uSpr, u);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    // (a new one is looked for AFTER the draw: it starts on white water that is in this frame)
+    if (this.storm() >= 1 && stormNow > 0.7 && sprays.length < 3 && now >= nextSprayAt) {
+      const at = spraySpot(gl);
+      if (at) sprays.push({ x: at[0], y: at[1], born: now, life: 4200 + Math.random() * 2200, seed: Math.random() });
+      nextSprayAt = now + (at ? 900 + Math.random() * 3600 : 500);
+    }
   }
 
   private start(): void {

@@ -251,7 +251,7 @@ function palmTrunk(key: string): { segs: TrunkSeg[]; top: string; pivot: [number
       bg: `${(-x0 * CQW).toFixed(3)}cqw ${(-yt * CQW).toFixed(3)}cqw`,
       clip: `polygon(${pc(cx(yt) - TRUNK_HALF, yt)}, ${pc(rx(yt), yt)}, ${pc(rx(yb), yb)}, ${pc(cx(yb) - TRUNK_HALF, yb)})`,
       // (the trunk ALONE, +-SIL_HALF px: the lightning silhouette copy, which must not black out the strips of sky / sea beside it)
-      silClip: `polygon(${pc(cx(yt) - SIL_HALF, yt)}, ${pc(Math.min(cx(yt) + SIL_HALF, rx(yt)), yt)}, ${pc(Math.min(cx(yb) + SIL_HALF, rx(yb)), yb)}, ${pc(cx(yb) - SIL_HALF, yb)})`,
+      silClip: `polygon(${pc(cx(yt + 4.5) - SIL_HALF, yt + 4.5)}, ${pc(Math.min(cx(yt + 4.5) + SIL_HALF, rx(yt + 4.5)), yt + 4.5)}, ${pc(Math.min(cx(yb) + SIL_HALF, rx(yb)), yb)}, ${pc(cx(yb) - SIL_HALF, yb)})`,
       origin: pc(cx(yb), yb),
       sway: turn.toFixed(3) + 'deg',
       tx: (shift * CQW).toFixed(4) + 'cqw',
@@ -1433,7 +1433,8 @@ The monitor should show a typing session now. Hot reload picks it up.
       };
       for (const g of Array.from(document.querySelectorAll('app-landing .palm-green, app-landing .palm-sil'))) {
         const cls = Array.from(g.classList).find(c => c.startsWith('palm-breeze-') && c !== 'palm-breeze-layer');
-        const ref = document.querySelector(`app-landing .palm-frond-cover.${cls}:not(.palm-green):not(.palm-sil)`);
+        // (the two small palms have no frond cover: their copies follow the crown layer itself)
+        const ref = document.querySelector(`app-landing .palm-frond-cover.${cls}:not(.palm-green):not(.palm-sil)`) ?? document.querySelector(`app-landing .palm-breeze-layer.${cls}:not(.palm-green):not(.palm-sil)`);
         if (!ref) continue;
         pair(ref, g);
         const rb = ref.querySelectorAll(':scope > .branch');
