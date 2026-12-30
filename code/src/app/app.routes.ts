@@ -39,7 +39,7 @@ export const routes: Routes = [
     path: 'mobile-apps',
     loadComponent: () => import('./sections/mobile-apps/mobile-apps').then(m => m.MobileApps),
     title: 'Mobile Apps — Robb Morgan',
-    data: { description: 'Mobile apps built by Robb Morgan, including Rocket: Asteroid Hunter and other side-project games and utilities.' },
+    data: { description: 'Mobile apps built by Robb Morgan, including Life Clock, TALC, and Catch Fire, a game you can only play in person.' },
   },
   {
     path: 'thoughts',

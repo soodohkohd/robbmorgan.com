@@ -18,12 +18,16 @@ interface MobileApp {
   iconAlt?: string;
   /** Pre-formatted HTML body (paragraphs, lists). */
   bodyHtml: string;
-  /** Screenshots strip (for shipped apps). */
+  /** Screenshots strip (optional). */
   screenshots?: readonly { src: string; alt: string }[];
   /** Demo video (for in-progress projects). */
   video?: { src: string; poster?: string };
   /** App Store link. Omit for in-progress projects. */
   appStoreUrl?: string;
+  /** The app's own website. */
+  websiteUrl?: string;
+  /** Keep the entry here but leave it off the page. */
+  hidden?: boolean;
 }
 
 @Component({
@@ -107,7 +111,41 @@ export class MobileApps implements AfterViewInit {
 
   readonly currentProjects: readonly MobileApp[] = [
     {
+      slug: 'catch-fire',
+      label: 'Catch Fire',
+      title: 'Catch Fire',
+      subtitle: 'Are You Fire?',
+      developer: 'Robb Morgan',
+      category: 'Game',
+      icon: '/mobile/catch-fire/icon.webp',
+      iconAlt: 'Catch Fire app icon',
+      websiteUrl: 'https://playcatchfire.com',
+      screenshots: [
+        { src: '/mobile/catch-fire/ss-1.webp', alt: 'Catch Fire: Your flame, how many people carry it, and how many it has lit' },
+        { src: '/mobile/catch-fire/ss-2.webp', alt: 'Catch Fire: Holding two devices close to pass a flame' },
+        { src: '/mobile/catch-fire/ss-3.webp', alt: 'Catch Fire: The flames you carry and where each one began' },
+        { src: '/mobile/catch-fire/ss-4.webp', alt: 'Catch Fire: Map of where your flame has been' },
+        { src: '/mobile/catch-fire/ss-5.webp', alt: 'Catch Fire: Your hearth, the people you meet again and again' },
+      ],
+      bodyHtml: `
+        <p>Catch Fire is a game you can only play face to face. You start with one flame, with its own name and its own look. To pass it on, you and another player both tap your flame and hold your devices close for a few seconds, and you each hand the other every flame you are carrying. Then your flame goes on without you, from the people you met to the people they meet.</p>
+        <p>Most of what is on your device is built to keep you looking at it. This is built to make you look up.</p>
+        <p><strong>How it works:</strong></p>
+        <ul>
+          <li><strong>In person only</strong>: devices check over Bluetooth that they are right next to each other, so there is no way to play from the couch</li>
+          <li><strong>Flames need people</strong>: a flame you are handed stays lit on your device for about a week, and it stays alive as long as people keep meeting</li>
+          <li><strong>See how far it goes</strong>: how many people are carrying your flame now, how many it has ever reached, and a map of the cities it has been to</li>
+          <li><strong>Your hearth</strong>: the people you meet again and again</li>
+          <li><strong>Nothing to scroll</strong>: no feed, no followers, no likes, no messages, and no account to create</li>
+          <li><strong>Cities, not addresses</strong>: a meeting is placed to the nearest town or city, and other players never see who met whom</li>
+        </ul>
+        <p>The app is built in Flutter for iPhone, iPad and Android from a single codebase. The device is the game: it keeps its own flames and history, and two devices settle a pass between themselves over Bluetooth, with no internet needed. A small service on Cloudflare hands out unique flame names and keeps count of how far each flame has traveled.</p>
+        <p><em>Catch Fire is being tested by a small group now. It opens to everyone on the App Store and Google Play after the test.</em></p>
+      `,
+    },
+    {
       slug: 'rocket',
+      hidden: true,
       label: 'Rocket',
       title: 'Rocket',
       subtitle: 'Astroid Hunter',
@@ -128,10 +166,10 @@ export class MobileApps implements AfterViewInit {
 
   /** Flat list used to look up the currently selected app from either
    *  the published or current-project pill groups. */
-  private readonly allApps = [...this.apps, ...this.currentProjects];
+  private readonly allApps = [...this.apps, ...this.currentProjects].filter(a => !a.hidden);
   readonly tabItems: readonly TabItem[] = [
-    ...this.apps.map(a => ({ slug: a.slug, label: a.label })),
-    ...this.currentProjects.map(a => ({ slug: a.slug, label: a.label, wip: true })),
+    ...this.apps.filter(a => !a.hidden).map(a => ({ slug: a.slug, label: a.label })),
+    ...this.currentProjects.filter(a => !a.hidden).map(a => ({ slug: a.slug, label: a.label, wip: true })),
   ];
 
   private analytics = inject(Analytics);
