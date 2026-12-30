@@ -1238,7 +1238,25 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   object-position: center 25%;
   user-select: none;
   -webkit-user-drag: none;
+  transition: filter 1.2s ease;
 }
+/* A storm dims the room (weather.ts .room-dim / .room-desat), but the photo is drawn above those layers and stayed
+   bright (Robb, Dec 30 2026). So it carries the same dimming itself: same colours, same 1.2 s. Not at night, as the room.
+   Keep these in step with .room-dim / .room-desat. */
+.frame-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;                       /* (the photo's own filter lifts it over an unlayered ::before) */
+  background: rgb(196, 200, 208);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.frame-photo.is-evening::before { background: rgb(168, 184, 208); }
+.scene.stormy .frame-photo:not(.is-night)::before { opacity: 1; }
+.scene.stormy .frame-photo:not(.is-night) .frame-photo-img { filter: saturate(0.78); }
+.scene.stormy .frame-photo.is-evening .frame-photo-img { filter: saturate(0.5); }
 
 /* ============================================================
    LANDING — debug mode (?debug=1)
