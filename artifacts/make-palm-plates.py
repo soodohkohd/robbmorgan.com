@@ -256,61 +256,7 @@ def sample_cols(a, xs):
     f = (xs - x0)[None, :, None]
     return a[:, x0] * (1 - f) + a[:, x0 + 1] * f
 
-def palm3a_textures():
-    """Same idea for .palm-breeze-3a (scene px 1323-1395 x 98-243): its box
-    runs right UNDER the mullion; the frame (x > 1380) is covered by the
-    fronds just left of it, smoothly stretched. 3x size."""
-    box = (1323, 98, 1395, 243)
-    for t in ('morning', 'afternoon', 'evening', 'night'):
-        a = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(box)).astype(np.float64)
-        # STRETCH the real fronds of x 1365-1380 smoothly over 1365-1395
-        # (identity at 1365, so the join is seamless; streaks and a mirror
-        # both looked fake)
-        xs = np.arange(1365, 1395).astype(float)
-        u = (xs - 1365) / 30
-        src = 1365 + 30 * u - 15 * u * u
-        a[:, 1365 - box[0]:1395 - box[0]] = sample_cols(a, src - box[0])
-        # ALPHA = the fronds matte, stretched the same way (as palm3b): the texture is FRONDS ONLY. As a solid picture
-        # the part of it that lies under the post carried sky, and since this layer SWAYS, that strip of plain sky kept
-        # swinging out to the left of the post: a pale patch beside it, in front of any cloud there (Robb, Dec 21, three
-        # times). With no sky in the texture there is nothing to swing out.
-        F = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', 'sky-plane', f'fronds-{t}.png')).convert('RGBA').crop(box))[..., 3:4].astype(np.float64)
-        F[:, 1365 - box[0]:1395 - box[0]] = sample_cols(F, src - box[0])
-        im = Image.fromarray(np.dstack([a, F]).clip(0, 255).astype(np.uint8), 'RGBA').resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
-        p = os.path.join(ROOT, 'code', 'public', f'palm3a-{t}.webp')
-        im.save(p, 'webp', quality=90, method=6)
-        print('palm3a', t, os.path.getsize(p))
-
-def palm3b_textures():
-    """Texture for the .palm-breeze-3b layer (scene px 1418-1466 x 89-215,
-    i.e. its box, which starts UNDER the mullion): the scene, with the frame
-    and its bright highlight (x < 1432) covered by the fronds just right
-    of it, smoothly stretched, so they continue under the frame. 3x size."""
-    box = (1418, 89, 1466, 215)
-    for t in ('morning', 'afternoon', 'evening', 'night'):
-        a = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(box)).astype(np.float64)
-        # STRETCH the real fronds of x 1432-1448 smoothly over 1418-1448
-        xs = np.arange(1418, 1449).astype(float)
-        u = (1448 - xs) / 30
-        src = 1448 - 30 * u + 14 * u * u
-        a[:, 0:1449 - box[0]] = sample_cols(a, src - box[0])
-        # ALPHA for the part that lies under the post (x < 1432): the fronds
-        # matte, stretched the same way, so that strip is FRONDS ONLY. As a
-        # solid strip it carried the sky between the fronds with it, and in a
-        # gust, swung out from behind the post, that showed as a pale wedge
-        # with a hard slanted edge beside the post (Robb, Dec 21). 
-        F = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', 'sky-plane', f'fronds-{t}.png')).convert('RGBA').crop(box))[..., 3:4].astype(np.float64)
-        F[:, 0:1449 - box[0]] = sample_cols(F, src - box[0])
-        # (the WHOLE texture carries the matte, not just the strip: with the strip keyed here and the rest cut by
-        #  the CSS frond mask, the mask's own straight cut at the post travelled with each branch and showed as
-        #  cut-and-paste edges in the fronds. One continuous matte, no cut anywhere; the CSS no longer masks 3b by fronds.)
-        alpha = F
-        im = Image.fromarray(np.dstack([a, alpha]).clip(0, 255).astype(np.uint8), 'RGBA').resize(((box[2] - box[0]) * 3, (box[3] - box[1]) * 3), Image.LANCZOS)
-        p = os.path.join(ROOT, 'code', 'public', f'palm3b-{t}.webp')
-        im.save(p, 'webp', quality=90, method=6)
-        print('palm3b', t, os.path.getsize(p))
+# (palm 3's textures, palm3a / palm3b-<time>.webp, are made by make-palm-crowns.py now)
 
 if __name__ == '__main__':
     main()
-    palm3a_textures()
-    palm3b_textures()

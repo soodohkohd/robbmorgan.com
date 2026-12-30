@@ -166,11 +166,11 @@
   mask: url(#palm3a-mask);
 }
 .palm-breeze-3b {
-  left: 84.9%;   /* starts UNDER the mullion (texture: palm3b-<time>.webp) */
+  left: 83.463%;   /* starts well UNDER the mullion, so a gust never pulls it clear of the post (texture: palm3b-<time>.webp) */
   top: 9.5%;
-  width: 2.9%;
+  width: 4.337%;
   height: 13.4%;
-  transform-origin: -31% 115.7%; /* shared palm3 pivot */
+  transform-origin: 12.4% 115.7%; /* shared palm3 pivot */
   -webkit-mask: url(#palm3b-mask);
   mask: url(#palm3b-mask);
 }

@@ -2318,27 +2318,18 @@ app-landing .scene .palm-frond-cover .branch {
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
-app-landing .palm-frond-cover.palm-breeze-1 .branch { -webkit-mask-position: -62.5cqw -0.06cqw, 0 0; mask-position: -62.5cqw -0.06cqw, 0 0; }
-app-landing .palm-frond-cover.palm-breeze-2 .branch { -webkit-mask-position: -72.3cqw -0.79cqw, 0 0; mask-position: -72.3cqw -0.79cqw, 0 0; }
+/* Palms 1 and 2: the picture itself is fronds only (palm-crowns-<time>.webp, a real matte cut from the originals by
+   artifacts/make-palm-crowns.py), so a branch needs just its wedge. The hard key that cut them before lost the feathery
+   tips; only a storm, where the photo's own crown lay under the covers, showed them full (Robb, Dec 30 2026: the same
+   crown in every weather). */
+app-landing .scene .palm-frond-cover.palm-breeze-1 .branch,
+app-landing .scene .palm-frond-cover.palm-breeze-2 .branch {
+  background-image: var(--crowns) !important;
+  -webkit-mask: var(--wedge) 0 0 / 100% 100% no-repeat;
+  mask: var(--wedge) 0 0 / 100% 100% no-repeat;
+}
 app-landing .palm-frond-cover.palm-breeze-3a .branch { -webkit-mask-position: -79.2cqw -5.86cqw, 0 0; mask-position: -79.2cqw -5.86cqw, 0 0; }
-app-landing .palm-frond-cover.palm-breeze-3b .branch { -webkit-mask-position: -84.9cqw -5.35cqw, 0 0; mask-position: -84.9cqw -5.35cqw, 0 0; }
-/* 3b's branches fade in over the first 16% of the box (the part that lies
-   under the window post at rest): blown out from behind the post, the box's
-   own left edge showed as a hard notch across the fronds. */
-app-landing .scene div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch {
-  -webkit-mask-image: var(--wedge), linear-gradient(to right, transparent, #000 16%);
-  mask-image: var(--wedge), linear-gradient(to right, transparent, #000 16%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-app-landing .scene .palm-frond-cover.palm-breeze-3b .branch {
-  -webkit-mask-image: var(--frond-mask), var(--wedge), linear-gradient(to right, transparent 28%, #000 46%);
-  mask-image: var(--frond-mask), var(--wedge), linear-gradient(to right, transparent 28%, #000 46%);   /* (later than the crown's own fade: the fronds-only mask is cut off hard at the post, x 1432, and that edge showed as a pale line when 3b was blown clear) */
-  -webkit-mask-size: 100cqw auto, 100% 100%, 100% 100%;
-  mask-size: 100cqw auto, 100% 100%, 100% 100%;
-  -webkit-mask-position: -84.9cqw -5.35cqw, 0 0, 0 0;
-  mask-position: -84.9cqw -5.35cqw, 0 0, 0 0;
-}
+/* (palm 3b's own mask: see "palm 3b beside the window post") */
 
 /* ============================================================
    LANDING — palm branches
@@ -2383,9 +2374,6 @@ app-landing .scene:has(app-palm-trunk-lights) .palm-breeze-layer { --tx: 0cqw !i
 app-landing .palm-breeze-layer { --flut: 0.5deg; --fspeed: 2.4; }   /* calm: a slow, small stir on top of each branch's own sway */
 app-landing .scene.windy .palm-breeze-layer { --bamp: 1.8; --bspeed: 0.7; --blow: 5deg; --flut: 2.8deg; --fspeed: 0.85; }   /* slightly faster than a breezy day */
 app-landing .scene.windy .palm-breeze-layer { --bamp: 2.4; --bspeed: 0.5; --blow: 10deg; --flut: 4deg; --fspeed: 0.55; }   /* a storm: blown further over, tossing harder and quicker (the most two neighbours part by still stays inside their solid overlap) */
-app-landing .scene .palm-breeze-3b.palm-still { animation: none; }
-/* (fades out to the right: a hard-edged strip showed as a box) */
-app-landing .scene .palm-still .branch { animation: none; -webkit-mask: linear-gradient(to right, #000 22%, transparent 48%); mask: linear-gradient(to right, #000 22%, transparent 48%); }
 /* FLUTTER (slow and small on a breezy day; quick and wide in wind / storm,
    which is what makes a windy day look different): a second, quicker rock on the `rotate`
    property, so it simply adds to the sway's `transform`. Each branch has
@@ -2451,14 +2439,12 @@ app-landing .scene.windy .palm-breeze-layer { --wind: 2.1; --back: -0.6; animati
    tilts into view as a straight edge across the fronds, so the crown is
    drawn a little larger from its trunk hinge: the cut stays above the
    scene's top however far it swings (more in wind and storm). */
-app-landing .palm-breeze-1 { --grow: 1.03; }
+app-landing .palm-breeze-1 { --grow: 1.2; }   /* the same in every weather (Robb: the palms only MOVE more in wind and storm; it was 1.03 on a calm day) */
 /* The outermost row of a crown layer escaped its SVG mask (sub-pixel box
    edge): a 1-px line of the copy along the box's foot, seen as a dash where
    it crossed the monitor's edge and the trunk. Trim the edge. */
 app-landing .palm-breeze-1, app-landing .palm-breeze-2,
 app-landing .palm-breeze-3a, app-landing .palm-breeze-3b { clip-path: inset(0.75px); }
-app-landing .scene.windy .palm-breeze-1 { --grow: 1.08; }
-app-landing .scene.windy .palm-breeze-1 { --grow: 1.2; }
 /* LANDING — palms in front of the flowing ocean. The small palms' crowns
    and the trunk segments are rough cut-outs of the scene with a rim of
    still water round the palm; masked by ocean/front.png (not-water, from
@@ -2482,8 +2468,15 @@ app-landing .scene .palm-breeze-5 { -webkit-mask-position: -75.4cqw -21.41cqw; m
 /* storm lightning: black copies of the fronds, shown only for the length of a flash (weather.ts animates opacity) */
 app-landing .scene .palm-sil { filter: brightness(0); opacity: 0; pointer-events: none; }
 /* by day: the same copies turned WHITE and screened on, a faint cool glow on the palms nearest the strike (weather.ts) */
-app-landing .scene .palm-sil.glow { filter: brightness(0) invert(1) sepia(0.25) hue-rotate(175deg); mix-blend-mode: screen; }
-app-landing .scene .palm-green { mix-blend-mode: color; opacity: 0.4; }   /* "a little more green" (Robb): 0.5 read as a sunny-day palm */
+app-landing .scene .palm-sil.glow { filter: brightness(0) invert(1) sepia(0.25) hue-rotate(175deg); }   /* (screened on as one layer: .palm-sils) */
+/* (blended as ONE layer, cut out round the window post: the crowns swing behind it, and their green tinted its highlight) */
+app-landing .scene .palm-greens { mix-blend-mode: color; opacity: 0.4; }
+app-landing .scene .palm-sils.glow { mix-blend-mode: screen; }   /* (and the lightning's copies: a flash drew the leaves behind the post on the frame. Robb, Dec 30) */
+app-landing .scene .palm-greens, app-landing .scene .palm-sils {
+  position: absolute; inset: 0; pointer-events: none;
+  clip-path: polygon(0 0, 83.05% 0, 82.37% 46.76%, 82.37% 100%, 84.87% 100%, 84.87% 46.76%, 85.54% 0, 100% 0, 100% 100%, 0 100%);
+}
+app-landing .scene .palm-green { pointer-events: none; }   /* "a little more green" (Robb): 0.5 read as a sunny-day palm */
 /* (Mid-day storm green: over-saturating the frond covers was tried and
    REMOVED. It turned the brown skirt under each crown orange, and the
    colour stopped dead at the cover's foot: under the storm that read as the
@@ -2529,7 +2522,7 @@ app-landing .scene.windy .palm-breeze-3a, app-landing .scene.windy .palm-breeze-
   100% { translate: calc(var(--tx, 0px) * var(--gust, 0) * 0) 0; rotate: calc(var(--sway, 0.8deg) * var(--gust, 0) * 0); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  app-landing .scene.windy .palm-breeze-layer:not(.palm-still) { animation-name: palm-sway, palm-gust; animation-duration: 4.6s, 32s !important; animation-direction: alternate, normal; }
+  app-landing .scene.windy .palm-breeze-layer { animation-name: palm-sway, palm-gust; animation-duration: 4.6s, 32s !important; animation-direction: alternate, normal; }
 }
 app-landing .scene.windy .palm-breeze-layer { --wind: 3; --back: -0.3; --gust: 3.6; }
 /* (the two small palms on the shore have no bending trunk: their crowns are thrown about further instead) */
@@ -2632,14 +2625,6 @@ app-landing .top-edge-patch.is-evening { display: block; }
 app-landing .scene .bird-flight-area { transition: opacity 0.9s ease; }
 app-landing .scene.stormy .bird-flight-area { opacity: 0; }
 
-/* LANDING — sky clouds (drifting clouds on, .scene.clouds). The base crown
-   layers of the tall palms are rough cut-outs that carry patches of the
-   STILL sky (and its clouds) between the fronds; over a moving sky those
-   would show. So the crowns are drawn by their fronds-only covers alone
-   (same boxes, same sway, mounted above), and 3b's cover is not faded in at
-   the post (its base no longer fills in behind it). */
-app-landing .scene.clouds div.palm-breeze-1:not(.palm-frond-cover) .branch,
-app-landing .scene.clouds div.palm-breeze-2:not(.palm-frond-cover) .branch { display: none; }
 /* (palm 3 keeps its base layers: its fronds-only mask stops at the window post, and without the base the fronds no longer reached the post) */
 
 /* Palm 3's BASE crown layers, while the sky moves: cut to the fronds too
@@ -2658,16 +2643,6 @@ app-landing .scene.clouds div.palm-breeze-3a:not(.palm-frond-cover) .branch {
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-composite: source-over; mask-composite: add;
 }
-app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch {
-  -webkit-mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, #000 31%, transparent 37%);
-  mask-image: var(--wedge), var(--frond-mask), linear-gradient(to right, #000 31%, transparent 37%);
-  -webkit-mask-size: 100% 100%, 100cqw auto, 100% 100%; mask-size: 100% 100%, 100cqw auto, 100% 100%;
-  -webkit-mask-position: 0 0, -84.9cqw -5.35cqw, 0 0; mask-position: 0 0, -84.9cqw -5.35cqw, 0 0;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-composite: source-in, source-over; mask-composite: intersect, add;
-}
-app-landing .scene.clouds .palm-still .branch { -webkit-mask: linear-gradient(to right, #000 18%, transparent 24%); mask: linear-gradient(to right, #000 18%, transparent 24%); }
-
 /* LANDING — palm 3b beside the window post (wind / storm; Robb, Dec 21:
    "cut & paste style branches"). In a gust the branches nearest the post
    swing right, further than the 14 px of crown that lies under the post,
@@ -2677,12 +2652,12 @@ app-landing .scene.clouds .palm-still .branch { -webkit-mask: linear-gradient(to
    carries ONE continuous fronds matte as its alpha (make-palm-plates.py:
    the matte stretched under the post exactly as the fronds are), so the
    moving layers need no fronds mask and have no cut to carry: just their
-   wedge and a short fade-in at the box's own left edge. When the fronds
-   swing clear of the post the gap is sky, as it would be, with the fronds'
-   own soft outline. (A still copy of the fronds left in that gap was tried:
-   a phantom leaf that stayed behind. .palm-still stays under the post.) */
-app-landing .scene div.palm-breeze-3b:not(.palm-still) .branch,
-app-landing .scene.clouds div.palm-breeze-3b:not(.palm-frond-cover):not(.palm-still) .branch,
+   wedge and a short fade-in at the box's own left edge. The box starts 38 px
+   under the post (it was 14: a strong gust pulled the crown clear of the
+   post and split it from the still strip left there; Robb, Dec 30), so a
+   gust brings out more frond, never a gap. (A still copy of the fronds in
+   that gap was tried: a phantom leaf that stayed behind.) */
+app-landing .scene div.palm-breeze-3b .branch,
 app-landing .scene .palm-frond-cover.palm-breeze-3b .branch {
   -webkit-mask-image: var(--wedge), linear-gradient(to right, transparent, #000 14%);
   mask-image: var(--wedge), linear-gradient(to right, transparent, #000 14%);
@@ -2690,11 +2665,6 @@ app-landing .scene .palm-frond-cover.palm-breeze-3b .branch {
   -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-composite: source-in; mask-composite: intersect;
-}
-app-landing .scene .palm-still .branch,
-app-landing .scene.clouds .palm-still .branch {
-  /* (under the post only, x < 1432: carried on past it to fill the gap, it stayed behind when the fronds swung away: a phantom leaf, Robb) */
-  -webkit-mask: linear-gradient(to right, #000 22%, transparent 29%); mask: linear-gradient(to right, #000 22%, transparent 29%);
 }
 /* ... and 3b's few branches hold together in wind / storm. Each branch is a
    wedge of the crown; blown over by different amounts, two neighbours part

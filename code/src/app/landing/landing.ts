@@ -127,7 +127,7 @@ const PALM_CROWNS: Record<string, { box: [number, number, number, number]; hub: 
   '1': { box: [1043.75, 0.94, 167, 168.44], hub: [1128, 92], n: 10, seed: 1 },
   '2': { box: [1207.41, 13.17, 150.3, 170.32], hub: [1277, 106], n: 10, seed: 2 },
   '3a': { box: [1322.64, 97.86, 72.48, 144.91], hub: [1374, 182], n: 8, seed: 3 },
-  '3b': { box: [1417.83, 89.4, 48.43, 126.09], hub: [1374, 182], n: 8, seed: 3 },
+  '3b': { box: [1393.83, 89.4, 72.43, 126.09], hub: [1374, 182], n: 8, seed: 3 },
   '4': { box: [1157.31, 303, 76.82, 74.34], hub: [1197, 341], n: 6, seed: 4 },
   '5': { box: [1259.18, 357.58, 50.1, 57.4], hub: [1283, 388], n: 6, seed: 5 },
 };
@@ -295,7 +295,7 @@ const PALM_LIGHT_GROUPS: Record<string, PalmLightGroup[]> = Object.fromEntries([
 /** Every picture the desk needs to show `time` (besides the scene image itself). */
 function sceneAssets(time: string): string[] {
   const skyMask = time === 'night' ? 'evening' : time === 'afternoon' ? 'afternoon-low' : time;
-  return [`/desk-palms-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
+  return [`/desk-palms-${time}.webp`, `/palm-crowns-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
     `/ocean/water-${time}.webp`, `/ocean/mask-${time}.png`, `/ocean/calm-${time}.webp`, '/ocean/front.png',
     `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, '/glass/mask-afternoon.png',
     ...({ morning: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(n => 'cloud-w-' + n), afternoon: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 'cloud-a-' + n), evening: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap(n => ['cloud-we-' + n, 'cloud-wy-' + n]),
@@ -1062,7 +1062,7 @@ export class Landing {
     // (palm 3's own two textures as well: in Safari they arrived after the veil had lifted, and for a moment the palm by
     //  the window post was a bare trunk with no crown)
     const tm = /desk-scene-(\w+)\.webp/.exec(slotSrc)?.[1];
-    void this.preload([slotSrc.replace('/desk-scene-', '/desk-palms-'), ...(tm ? [`/palm3a-${tm}.webp`, `/palm3b-${tm}.webp`, `/sky-plane/fronds-${tm}.png`] : [])]).then(() => this.sceneReady.set(true));
+    void this.preload([slotSrc.replace('/desk-scene-', '/desk-palms-'), ...(tm ? [`/palm-crowns-${tm}.webp`, `/palm3a-${tm}.webp`, `/palm3b-${tm}.webp`, `/sky-plane/fronds-${tm}.png`] : [])]).then(() => this.sceneReady.set(true));
     if (slot !== this.activeSlot()) {
       this.activeSlot.set(slot);
       // New scene just became active — the crossfade is now running. Reveal
