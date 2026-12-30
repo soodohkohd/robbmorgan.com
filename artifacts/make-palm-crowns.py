@@ -86,27 +86,42 @@ def sample_cols(a, xs):
     f = (xs - x0)[None, :, None]
     return a[:, x0] * (1 - f) + a[:, x0 + 1] * f
 
+def save3(name, t, box, big):
+    """big: premultiplied RGBA at 3x."""
+    al = np.clip(big[..., 3:4], 0, 255)
+    rgb = np.clip(big[..., :3] / np.maximum(al / 255, 1 / 255), 0, 255)
+    p = os.path.join(OUT, f'{name}-{t}.webp')
+    Image.fromarray(np.dstack([rgb, al]).round().astype(np.uint8)).save(p, 'webp', quality=90, method=6)
+    print(name, t, os.path.getsize(p), 'bytes')
+
 def palm3(t, C, a):
-    """Palm 3 stands behind the window post: each half has its own texture (palm3a / palm3b, 3x size, its layer's
-    box in scene px) that runs on UNDER the post, the fronds beside it smoothly stretched over it (repeated pixels
-    and a mirror both looked fake), so a swing never opens a gap or drags a copy of the frame. Fronds only, no sky."""
-    ua = np.arange(1365, 1395.) ; u = (ua - 1365) / 30
-    ub = np.arange(1394, 1449.) ; w = (1448 - ub) / 54     # (far under the post: a gust pulls 16 px and more of it out)
-    for name, box, xs, src in (('palm3a', (1323, 98, 1395, 243), ua, 1365 + 30 * u - 15 * u * u),
-                               ('palm3b', (1394, 89, 1466, 215), ub, 1448 - 16 * (1 - (1 - w) ** (54 / 16)))):
-        x0, y0, x1, y1 = box
-        pm = np.dstack([C * a[..., None], a * 255])[y0:y1, x0 - X0:x1 - X0].copy()       # (premultiplied: no fringe from the resize)
-        if name == 'palm3a':     # the spiky tips of the top frond, half behind the post: torn off as streaks when it bent
-            pm *= np.clip((np.arange(y0, y1) - 107) / 7, 0, 1)[:, None, None]
-        if name == 'palm3b':
-            pm[:111 - y0] = 0        # the tip of a frond whose stem is behind the post: in a gust it floated in the sky on its own
-        pm[:, int(xs[0]) - x0:int(xs[-1]) + 1 - x0] = sample_cols(pm, src - x0)
-        big = np.dstack([np.asarray(Image.fromarray(pm[..., i].astype(np.float32)).resize(((x1 - x0) * 3, (y1 - y0) * 3), Image.BICUBIC)) for i in range(4)])
-        al = np.clip(big[..., 3:4], 0, 255)
-        rgb = np.clip(big[..., :3] / np.maximum(al / 255, 1 / 255), 0, 255)
-        p = os.path.join(OUT, f'{name}-{t}.webp')
-        Image.fromarray(np.dstack([rgb, al]).round().astype(np.uint8)).save(p, 'webp', quality=90, method=6)
-        print(name, t, os.path.getsize(p), 'bytes')
+    """Palm 3 stands behind the window post: each half has its own texture (3x size, its layer's box in scene px) that
+    runs on UNDER the post, so a swing never opens a gap or drags a copy of the frame. Fronds only, no sky.
+    LEFT half (palm3a): the photo's own, the last fronds stretched over the 15 px under the post (it swings away from
+    the post, they are hardly ever seen)."""
+    x0, y0, x1, y1 = box = (1323, 98, 1395, 243)
+    xs = np.arange(1365, 1395.); u = (xs - 1365) / 30; src = 1365 + 30 * u - 15 * u * u
+    full = np.dstack([C * a[..., None], a * 255])                                          # (premultiplied: no fringe from the resize)
+    pm = full[y0:y1, x0 - X0:x1 - X0].copy()
+    pm[:, 1365 - x0:1395 - x0] = sample_cols(pm, src - x0)
+    pm *= np.clip((np.arange(y0, y1) - 107) / 7, 0, 1)[:, None, None]                    # the spiky tips of the top frond, half behind the post: torn off as streaks when it bent
+    save3('palm3a', t, box, np.dstack([np.asarray(Image.fromarray(pm[..., i].astype(np.float32)).resize(((x1 - x0) * 3, (y1 - y0) * 3), Image.BICUBIC)) for i in range(4)]))
+    """RIGHT half (palm3b): a gust pulls 16 px and more of it out from behind the post, and the photo has nothing there.
+    The strip beside the post stretched over it looked smeared (Robb, Dec 30 2026). So it is the right half of PALM 2, the
+    same kind of palm, whole and nearly the same size, a little smaller: real, crisp fronds all the way in."""
+    x0, y0, x1, y1 = box = (1394, 89, 1466, 215)
+    CX, CY, SC = 1391, 174, 0.94                                                          # where palm 2's hub (1277, 106) goes, and its size there
+    yy2, xx2 = np.mgrid[0:Y1, X0:X1]
+    own = np.clip((1 - np.hypot((xx2 - 1277) / 84, (yy2 - 100) / 90)) * 12, 0, 1)          # palm 2 alone, none of its neighbours
+    # (and not the tips of palm 3's own fronds, which reach in at its lower right)
+    own = own * (1 - np.clip((yy2 - 119) / 1.5, 0, 1) * np.clip((xx2 - 1339) / 1.5, 0, 1)) * (1 - np.clip((yy2 - 138.5) / 1.5, 0, 1) * np.clip((xx2 - 1322) / 1.5, 0, 1))
+    q = full * own[..., None]
+    k = 1 / (3 * SC)
+    big = np.dstack([np.asarray(Image.fromarray(q[..., i].astype(np.float32)).transform(((x1 - x0) * 3, (y1 - y0) * 3), Image.AFFINE,
+                     (k, 0, 1277 - X0 + (x0 - CX) / SC, 0, k, 106 + (y0 - CY) / SC), Image.BICUBIC)) for i in range(4)])
+    yb = y0 + np.arange(big.shape[0]) / 3; xb = x0 + np.arange(big.shape[1]) / 3
+    big = big * (np.clip((y1 - 1 - yb) / 6, 0, 1)[:, None] * np.clip((x1 - 1 - xb) / 4, 0, 1)[None])[..., None]    # (soft at the box's foot and side)
+    save3('palm3b', t, box, big)
 
 if __name__ == '__main__':
     for t in ('morning', 'afternoon', 'evening', 'night'):
