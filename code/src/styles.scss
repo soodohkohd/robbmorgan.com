@@ -901,7 +901,7 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
 }
 
 /* ============================================================
-   TIME-OF-DAY PICKER (opened by the keyboard hotspot on landing)
+   SCENE PICKER (opened by the Scene button, in any view)
    Kept here (not in landing.scss) so it doesn't count against
    the per-component style budget.
    ============================================================ */
@@ -910,7 +910,7 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   position: absolute;
   left: 50%;
   bottom: 4.5%;
-  z-index: 40;
+  z-index: 220;   /* over the rooms (210): it opens in every view */
   width: max-content;
   max-width: calc(100% - 2rem);
   padding: 0.85rem 1rem 0.7rem;
@@ -2869,3 +2869,17 @@ app-landing :is(input, textarea) {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* ============================================================
+   LANDING — the rooms round the desk (landing/rooms/)
+   .stage is the one box the desk scene and the other views share. While
+   the visitor looks elsewhere the desk is not drawn at all; its
+   animations keep their place, so it comes back in step.
+   ============================================================ */
+app-landing .stage { position: relative; overflow: hidden; }
+app-landing .scene.looked-away { content-visibility: hidden; }
+/* (the shadow at the edges belongs to the view, not to the room: off while it turns, or it drew a dark line at the seam) */
+app-landing .scene::after { transition: opacity 260ms ease; }
+app-landing .scene.turning::after { opacity: 0; }
+app-landing .stage app-rooms { transition: opacity 230ms var(--ease-soft); }
+app-landing .landing.opening .stage app-rooms { opacity: 0; }

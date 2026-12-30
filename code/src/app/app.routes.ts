@@ -62,6 +62,7 @@ export const routes: Routes = [
     title: 'Contact — Robb Morgan',
     data: { description: 'Get in touch with Robb Morgan.' },
   },
+  // Phones only (their card list): on the desktop the certificates hang on the office wall (landing/rooms/).
   {
     path: 'certs',
     loadComponent: () => import('./sections/certs/certs').then(m => m.Certs),

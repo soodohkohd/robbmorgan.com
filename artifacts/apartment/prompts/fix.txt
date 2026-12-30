@@ -1,0 +1,5 @@
+Use your built-in image generation tool to make ONE image by editing the first attached image. Do not write code to make the image, and do not browse.
+
+Edit image 1. The same photograph by the same locked-off camera: everything stays exactly in place.
+Blank white pictures, mounts and panels stay blank and flat, simply lit by the new light. No people, no text, no watermark. A real photograph, natural contrast, clean detail, no noise.
+Size 1536x1024, landscape.

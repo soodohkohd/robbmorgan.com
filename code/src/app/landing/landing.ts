@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
@@ -31,11 +31,13 @@ import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
 import { SkyPlane } from './sky-plane/sky-plane';
 import { Sailboat } from './sailboat/sailboat';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
+import { Rooms, atDesk, mapOpen } from './rooms/rooms';
+import type { Look } from './rooms/rooms.data';
 import { Seagull } from './seagull/seagull';
 import { WeatherFx, type Weather } from './weather/weather';
 import { SanDiegoWeather } from './weather/san-diego-weather.service';
 
-type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 
 type SpotKey =
   | 'web-apps' | 'mobile-apps' | 'novels' | 'blog'
@@ -43,15 +45,18 @@ type SpotKey =
   | 'break'    | 'desk'        | 'rocket'
   | 'not-me'   // easter egg — briefly flashes "NOT ME!" on click
   | 'sound'    // toggles ambient JSB playback (no navigation)
-  | 'keyboard' // not a destination — opens the time-of-day picker
   | 'terminal'; // the monitor's input box — opens the desk terminal
 
 interface Spot {
   key: SpotKey;
   label: string;
   /** Route to navigate to on click. Omit for non-navigating spots
-   *  (e.g. keyboard, which opens the time-of-day picker). */
+   *  (e.g. the radio, which plays). */
   route?: string;
+  /** In the phones' card list only: nothing on the desk scene. */
+  phoneOnly?: true;
+  /** On the desk scene: look there instead of opening `route`. */
+  look?: Look;
   /** Polygon points string ("x,y x,y x,y x,y") in % (0-100) of the
    *  hotspot's bbox. Sharp-cornered shapes (resume paper, etc.). */
   polygon?: string;
@@ -312,7 +317,7 @@ function weatherAssets(time: string, weather: string): string[] {
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, PhoneScreen, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, PhoneScreen, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx, Rooms],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -328,6 +333,7 @@ export class Landing {
    *  render OFF / ON. */
   audioPlaying = this.ambient.playing;
 
+  private rooms = viewChild(Rooms);
   sceneReady = signal(false);
   opening = signal(false);
 
@@ -344,12 +350,12 @@ export class Landing {
   /** The scene that clock calls for. */
   timeOfDay = computed<TimeOfDay>(() => sceneAt(this.liveMinutes()));
 
-  /* ---------- Scene picker (keyboard hotspot) ----------
+  /* ---------- Scene picker (the Scene button) ----------
      When open, the user can preview any time-of-day. Closing restores
      the scene to the live local-time variant. */
   pickerOpen = signal(false);
   /* ---------- Weather on the window ----------
-     Live San Diego weather (Open-Meteo), overridable from the keyboard
+     Live San Diego weather (Open-Meteo), overridable from the scene
      picker's top row while it's open (reset on close, like the time). */
   private sdWeather = inject(SanDiegoWeather);
   weatherPick = weatherPickState;
@@ -498,6 +504,10 @@ export class Landing {
         el.style.setProperty('--room', f(room));
         el.style.setProperty('--out', f(out));
       }
+      // the rooms beside the desk stand in the same light (rooms.scss): the two must agree where they meet in a turn
+      const stage = root.querySelector<HTMLElement>('.stage');
+      stage?.classList.toggle('graded', on);
+      for (const [k, v] of [['--mul-room', mulC(room)], ['--mul-out', mulC(out)], ['--dodge-room', dodgeC(room)], ['--dodge-out', dodgeC(out)]]) stage?.style.setProperty(k, v);
     }
     // keep painting while one picture is dissolving into the other
     cancelAnimationFrame(this.gradeRaf);
@@ -1343,7 +1353,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   visibleSpots = computed<readonly Spot[]>(() => {
     const deleted = this.deletedSpotKeys();
     const lock = this.monitorLocked();
-    return this.spots.filter(s => !deleted.has(s.key) && !(lock && MONITOR_SPOTS.has(s.key)));
+    return this.spots.filter(s => !s.phoneOnly && !deleted.has(s.key) && !(lock && MONITOR_SPOTS.has(s.key)));
   });
 
   /** New Year's: the monitor (screen + terminal) has no hotspots from the
@@ -1419,8 +1429,7 @@ The monitor should show a typing session now. Hot reload picks it up.
 
   /* Array order drives the mobile-nav stack order; desktop hotspots
      are positioned by clip-path coords so reordering is visual-only
-     for mobile. Keep `keyboard` last — it's special (no route, no
-     mobile entry, opens the scene picker overlay). */
+     for mobile. */
   /** The palm crowns, cut into branches that move on their own. */
   readonly palmBranches = PALM_BRANCHES;
   /** The three tall trunks as bending stacks of segments, and how far each crown rides on its tip. */
@@ -1535,17 +1544,13 @@ The monitor should show a typing session now. Hot reload picks it up.
       // units; corner radius ~0.05.
       path: 'M 0.285,0.047 Q 0.302,0 0.352,0.007 L 0.951,0.085 Q 1,0.092 0.990,0.141 L 0.829,0.951 Q 0.819,1 0.770,0.991 L 0.049,0.865 Q 0,0.856 0.017,0.809 Z',
     },
-    {
-      key: 'roots',
-      label: 'Certs',
-      route: '/certs',
-      // Terracotta pot on the left edge of the desk. 21-vertex shape.
-      polygon: '23.3,98.4 17.8,92.2 3.3,38.0 0,35.7 1.1,9.3 10.0,15.5 20.0,17.8 32.2,20.2 45.6,19.4 56.7,17.8 72.2,14.7 87.8,9.3 100,0 100,24.8 95.6,29.5 86.7,84.5 81.1,91.5 70.0,96.9 58.9,98.4 45.6,100 34.4,100',
-    },
+    // (was the cactus on the desk; the desktop has the certificates on the office wall)
+    { key: 'roots', label: 'Certs', route: '/certs', phoneOnly: true },
     {
       key: 'novels',
       label: 'Novels',
-      route: '/novels',
+      route: '/novels',                       // (the phones' card)
+      look: { room: 'office', dir: 'e' },     // on the desk: turn round to the bookcase, where the novels stand (Robb)
       // Full book-stack silhouette walking the outer perimeter:
       // top face of top book + front faces of all three books,
       // joined along their shared edges. 14 vertices, clockwise.
@@ -1567,14 +1572,8 @@ The monitor should show a typing session now. Hot reload picks it up.
       // despite the bbox being much wider than tall), bottom sharp.
       path: 'M 0.002,0.523 Q 0,0.333 0.050,0.316 L 0.933,0.017 Q 0.983,0 0.988,0.189 L 1,0.595 L 0.006,1 Z',
     },
-    {
-      key: 'break',
-      label: 'Take a Break',
-      route: '/photos',
-      // Coffee mug / drink on the right side of the desk. Routes to
-      // the SoCal coastline photo gallery. 13-vertex shape.
-      polygon: '2.5,0 17.3,5.4 39.5,11.4 64.2,12.8 82.7,10.7 100,5.4 90.1,85.9 84.0,94.0 70.4,98.7 50.6,100 28.4,96.6 11.1,91.9 0,83.2',
-    },
+    // (was the coffee mug on the desk; the desktop has the framed photos on the walls)
+    { key: 'break', label: 'Take a Break', route: '/photos', phoneOnly: true },
     {
       key: 'desk',
       label: 'The Desk',
@@ -1597,12 +1596,6 @@ The monitor should show a typing session now. Hot reload picks it up.
       // Tiny rectangular spot on the desk — routes to the web port of
       // the Rocket: Asteroid Hunter arcade game.
       polygon: '0,0 100,0 100,100 0,100',
-    },
-    {
-      key: 'keyboard',
-      label: 'Scenes',
-      // No route — clicking opens the time-of-day picker overlay.
-      polygon: '1.2,8.8 92.3,0 100,87.3 0,100',
     },
     {
       key: 'not-me',
@@ -1662,7 +1655,8 @@ The monitor should show a typing session now. Hot reload picks it up.
       }
       return;
     }
-    if (this.pickerOpen() || this.debug() || this.opening()) return;
+    if (this.pickerOpen() && ev.key === 'Escape') { this.closePicker(); return; }
+    if (this.pickerOpen() || this.debug() || this.opening() || !atDesk() || mapOpen()) return;
     if (ev.key.length !== 1 || ev.key === ' ') return;
     const t = ev.target as HTMLElement | null;
     if (t?.closest('input, textarea, select, [contenteditable]')) return;
@@ -1684,7 +1678,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   }
 
   /** Hotspot click router: navigate for routed spots, toggle the
-   *  picker for the keyboard. In debug mode, never navigates —
+   *  radio for the dial. In debug mode, never navigates —
    *  opens the edit panel for the clicked spot instead (so the
    *  developer can re-capture or hide the hotspot). */
   onSpotClick(spot: Spot): void {
@@ -1696,11 +1690,6 @@ The monitor should show a typing session now. Hot reload picks it up.
       return;
     }
     this.analytics.track('hotspot_click', { spot: spot.key });
-    if (spot.key === 'keyboard') {
-      if (this.pickerOpen()) this.closePicker();
-      else this.pickerOpen.set(true);
-      return;
-    }
     if (spot.key === 'sound') {
       this.toggleSound();
       return;
@@ -1713,6 +1702,7 @@ The monitor should show a typing session now. Hot reload picks it up.
       this.revealNotMe();
       return;
     }
+    if (spot.look) { void this.rooms()?.jump(spot.look); return; }
     if (spot.route) this.open(spot.route);
   }
 
@@ -1760,6 +1750,11 @@ The monitor should show a typing session now. Hot reload picks it up.
     const next = this.timeOptions[(idx + 1) % this.timeOptions.length].value;
     this.pickerSelection.set(sceneMid(next));
     this.analytics.track('time_of_day_set', { time: next, via: 'mobile_cycle' });
+  }
+
+  openPicker(): void {
+    this.pickerOpen.set(true);
+    this.analytics.track('scene_open', { at: atDesk() ? 'desk' : 'room' });
   }
 
   /** Close the panel. The picks STAY (until "Back to live"). */

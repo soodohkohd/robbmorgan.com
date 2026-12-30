@@ -53,3 +53,9 @@ artifacts/**/*.m4v
 # Interactive traffic report (traffic-report.py) — contains analytics data
 /traffic-report.html
 /traffic-exclude.json
+
+# The apartment rooms (artifacts/apartment): downloaded CC0 models + raw renders, both rebuilt by the scripts there
+artifacts/apartment/assets/
+artifacts/apartment/renders/
+artifacts/apartment/views-first/
+__pycache__/

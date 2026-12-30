@@ -221,9 +221,10 @@ This part was easy. A `signal<TimeOfDay>` initialized from
 seconds so a long session crosses the boundary cleanly.
 
 But I also wanted the visitor to be able to *preview* the other times.
-The keyboard is a hotspot that opens a time-of-day picker overlay.
+The keyboard was a hotspot that opened a time-of-day picker overlay.
 Click Morning, Afternoon, Evening,
-or Night, and the scene swaps. (Today that picker has three rows,
+or Night, and the scene swaps. (Today a Scene button in the corner of every view
+opens it, and it has three rows,
 weather, time of day, and season, and your picks stay until you choose
 "Back to live." More on that in The Weather and The Seasons.) On mobile, where the picker overlay doesn't fit
 ergonomically, tapping the strip cycles through the four variants.
@@ -1869,7 +1870,7 @@ It's my desk, so it's my weather. Everyone sees the same live San Diego
 conditions, pulled from Open-Meteo (free, no key), mapped from the weather
 code and wind speed to clear, rain, storm, fog, or wind, and cached for
 half an hour. The temporary buttons became a permanent row in the scene
-picker under the keyboard, so you can still see a storm on a sunny day.
+picker behind the Scene button, so you can still see a storm on a sunny day.
 
 The same reasoning later took the clock. The scene, its light and the
 monitor's clock all follow San Diego time now. It's my desk.
@@ -2033,7 +2034,7 @@ Year's Eve.
 ### The scene picker
 
 The keyboard on the desk used to open a single row of time-of-day buttons.
-It's now three rows: weather, time of day, and season, with a None option
+Now a Scene button in the corner does, in any room, and it's three rows: weather, time of day, and season, with a None option
 that turns every decoration off and puts Bach back on the radio. The
 panel got a redesign along the way, slightly see-through, with buttons
 that are rounded rectangles instead of ovals. I liked those buttons so

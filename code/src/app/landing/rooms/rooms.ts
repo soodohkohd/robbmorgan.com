@@ -1,0 +1,297 @@
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, isDevMode, output, signal, untracked } from '@angular/core';
+import { Analytics } from '../../analytics.service';
+import type { TimeOfDay } from '../landing';
+import type { Weather } from '../weather/weather';
+import { HouseMap } from './house-map';
+import { VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
+
+/* Look round from the desk, and walk through the open doors.
+ *
+ * The desk scene stays exactly what it was: it is the west side of the office. This component lies over it, shows the other
+ * sides, and TURNS between them: each side is a face of a cube with the camera in its middle (90 degrees wide, so the
+ * middle is half a width from each), and a turn swings the leaving and the coming face round that point together. The
+ * transforms run on the compositor (Web Animations), the desk's own moving parts included.
+ *
+ * Where you are looking is module scope: a certificate opened from the wall comes back to the wall, not to the desk. */
+const look = signal<Look>(devLook() ?? { room: 'office', dir: 'w' });
+/** Is the visitor at the desk itself (not looking elsewhere, not on the way)? The desk's own keys and taps ask this. */
+export const atDesk = computed(() => isDesk(look()));
+/** The map lies over everything: the desk's keys are off. */
+export const mapOpen = signal(false);
+
+const TURN_MS = 950, ROUND_MS = 1500, WALK_MS = 1250, JUMP_MS = 650;
+/** The horizon (the eye's own height), in % down each view: the turn swings round it. At the desk the visitor looks a little
+ *  DOWN; the office's side views are taken from the very same spot and reach further down than they show, so in a turn
+ *  they meet the desk with the horizons level (desk edge, window post and sea run straight on) and the eyes come up on the way. */
+const level = (l: Look): number => isDesk(l) ? 19300 / 941 : l.room === 'office' ? 33000 / 941 : 42;
+
+/** Dev only: ?look=living-n */
+function devLook(): Look | null {
+  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living)-([nesw])/.exec(location.search) : null;
+  return m ? { room: m[1] as Room, dir: m[2] as Dir } : null;
+}
+const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+@Component({
+  selector: 'app-rooms',
+  imports: [HouseMap],
+  template: `
+    <div class="above" [style.--strip]="'url(/rooms/desk-above-' + time() + '.webp)'"></div>
+    <div class="faces" [class.wet]="weather() === 'rain' || weather() === 'fog'" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
+      @for (f of faces(); track f.id) {
+        <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
+          @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
+          <i class="mul"><b></b></i><i class="dodge"><b></b></i>
+          @if (!busy()) {
+            @for (t of f.things; track t.key) {
+              <button type="button" class="thing" [class.shut]="t.shut" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : '')"
+                [style.left.%]="t.box[0]" [style.top.%]="t.box[1]" [style.width.%]="t.box[2]" [style.height.%]="t.box[3]" (click)="use(t)">
+                <span>{{ t.label }}</span>
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+    <div class="edge" [class.on]="!atDesk() && !busy()"></div>
+    @if (enabled()) {
+      <button type="button" class="turn left" [class.busy]="busy()" [attr.aria-label]="'Look left: ' + names().left" (click)="turn(-1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" /></svg><span>{{ names().left }}</span>
+      </button>
+      <button type="button" class="turn right" [class.busy]="busy()" [attr.aria-label]="'Look right: ' + names().right" (click)="turn(1)">
+        <span>{{ names().right }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5l7.5 7.5L9 19.5" /></svg>
+      </button>
+      <button type="button" class="map" [class.busy]="busy()" aria-haspopup="dialog" (click)="openMap()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4h17v16h-17zM3.5 13H9M12 13h1.5V20M13.5 4v5M13.5 9H16M19 9h1.5" /></svg><span>Map</span>
+      </button>
+      <button type="button" class="map scene-btn" [class.busy]="busy()" aria-haspopup="dialog" (click)="scene.emit()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="9" r="3.6" /><path d="M9.5 2.4v1.2M2.9 9h1.2M4.8 4.3l.9.9M14.2 4.3l-.9.9M4.8 13.7l.9-.9M10.6 20.5h7.2a3.2 3.2 0 0 0 .5-6.35 4.6 4.6 0 0 0-8.7 1.2 2.6 2.6 0 0 0 1 5.15z" /></svg><span>Scene</span>
+      </button>
+    }
+    @if (mapOpen()) { <app-house-map [at]="here()" (jump)="mapJump($event)" (closed)="mapOpen.set(false)" /> }
+    <p class="sr" aria-live="polite">{{ said() }}</p>
+  `,
+  styleUrl: './rooms.scss',
+  host: { '(document:keydown)': 'onKey($event)', '[class.away]': '!atDesk() || busy()' },
+})
+export class Rooms {
+  time = input.required<TimeOfDay>();
+  weather = input.required<Weather>();
+  /** The desk has loaded: the arrows may show, and the views beside it can be fetched. */
+  ready = input(false);
+  /** Something of the desk's own is open on top (picker, terminal, debug tools). */
+  blocked = input(false);
+  /** Open the scene picker (time, weather, season). */
+  scene = output<void>();
+  /** Open a section page. */
+  go = output<string>();
+
+  private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private analytics = inject(Analytics);
+  private cdr = inject(ChangeDetectorRef);
+  protected atDesk = atDesk;
+  protected mapOpen = mapOpen;
+  protected here = look.asReadonly();
+  protected busy = signal(false);
+  protected said = signal('');
+  /** The faces being turned or walked to (a half-turn passes one on the way), while on the way. */
+  private coming = signal<readonly Look[]>([]);
+  protected enabled = computed(() => !this.blocked() && (this.ready() || !atDesk()));
+  protected names = computed(() => {
+    const n = (by: 1 | -1) => { const l = turned(look(), by); return VIEWS[l.room][l.dir].name; };
+    return { left: n(-1), right: n(1) };
+  });
+
+  /** Per view, the picture on show and, while a new time of day dissolves in over it, the one before. */
+  private last: Record<string, string[]> = {};
+  private onShow = new Set<string>();
+  protected faces = computed(() => {
+    const time = this.time(), list = [look(), ...this.coming()].filter(l => !isDesk(l));
+    const all = list.map(l => {
+      const id = `${l.room}-${l.dir}`, src = this.src(l, time), was = this.last[id] ?? [];
+      // (a view that was not on show starts with today's light, not a dissolve from whatever hour it was last seen at)
+      this.last[id] = !this.onShow.has(id) ? [src] : was.at(-1) === src ? was : [...was.filter(s => s !== src).slice(-1), src];
+      return { id, pics: this.last[id], things: VIEWS[l.room][l.dir].things, coming: l !== look() };
+    });
+    this.onShow = new Set(all.map(f => f.id));
+    return all;
+  });
+
+  constructor() {
+    // While looking elsewhere the desk is not drawn (its clocks run on, so nothing falls out of step).
+    effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); });
+    // The views either side of this one, ready before they are asked for.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    effect(() => {
+      const l = look(), time = this.time(); if (!this.ready()) return;
+      clearTimeout(t);
+      t = setTimeout(() => untracked(() => {
+        const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
+        for (const n of next) if (!isDesk(n)) void this.fetch(this.src(n, time));
+      }), isDesk(l) ? 2500 : 200);
+    });
+    inject(DestroyRef).onDestroy(() => { clearTimeout(t); mapOpen.set(false); });
+  }
+
+  private desk(): HTMLElement | null { return this.host.parentElement?.querySelector<HTMLElement>('.scene') ?? null; }
+  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${time}.webp`; }
+  private got = new Map<string, Promise<unknown>>();
+  private fetch(src: string): Promise<unknown> {
+    let p = this.got.get(src);
+    if (!p) { const i = new Image(); i.src = src; p = i.decode().catch(() => this.got.delete(src)); this.got.set(src, p); }
+    return p;
+  }
+  private el(l: Look): HTMLElement | null { return isDesk(l) ? this.desk() : this.host.querySelector<HTMLElement>(`[data-face="${l.room}-${l.dir}"]`); }
+
+  /** Put the coming faces in the page, their pictures decoded, before anything moves. */
+  private async prepare(...to: Look[]): Promise<void> {
+    const pics = to.filter(l => !isDesk(l));
+    await Promise.race([Promise.all(pics.map(l => this.fetch(this.src(l, this.time())))), wait(3000)]);
+    this.coming.set(to);
+    if (to.some(isDesk)) this.desk()?.classList.remove('looked-away');       // (from room to room it stays away: it must not show behind them)
+    await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
+    const shown = pics.map(l => this.el(l)?.querySelector('img')?.decode().catch(() => undefined));
+    await Promise.race([Promise.all(shown), wait(1500)]);
+  }
+  /** The move is over. The page is brought up to date AT ONCE (the view left behind is gone, the new one stands by itself),
+   *  so that the caller can take its animations off: a frame later they would let go of a view still lying there. */
+  private arrive(to: Look): void {
+    look.set(to); this.coming.set([]); this.busy.set(false);
+    this.said.set(`Looking at ${VIEWS[to.room][to.dir].name}`);
+    this.cdr.detectChanges();
+  }
+  private still(): boolean { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+  /** The arrows. */
+  protected turn(by: 1 | -1): void { if (this.enabled()) void this.swing(by, 1); }
+
+  /** Turn the head: one side on, or right round (two) in a single sweep past the side between. */
+  private async swing(by: 1 | -1, sides: 1 | 2): Promise<void> {
+    if (this.busy()) return;
+    const way = [look()];
+    for (let i = 0; i < sides; i++) way.push(turned(way[i], by));
+    const to = way[sides], ms = sides === 1 ? TURN_MS : ROUND_MS;
+    this.busy.set(true);
+    this.analytics.track('room_look', { room: to.room, dir: to.dir });
+    await this.prepare(...way.slice(1));
+    const els = way.map(l => this.el(l));
+    if (els.every(e => e) && !this.still()) {
+      const d = this.host.clientWidth / 2;
+      // Seen from inside, the side to the RIGHT stands at rotateY(-90): a right turn takes this one from 0 to +90 and brings
+      // that one from -90 to 0. The eye is in the middle of the cube, where the pictures were taken from: only there does a
+      // line (the desk's edge, the sill) run on dead straight from one side into the next.
+      // (A side more than a quarter turn away is behind the visitor: not drawn, and never from its back.
+      // Judge WebKit by VIDEO: its screenshots draw 3D faces that reach behind the eye wrongly, the screen does not.)
+      // A corner is further off than the middle of a side (1.41 half-widths) and would look that much lower: the view moves
+      // in by just that, cos + sin of the angle. In a half-turn it stays in from the first corner to the last.
+      const N = 40 * sides;
+      const steps = Array.from({ length: N + 1 }, (_, i) => {
+        const x = i / N, t = x * x * x * (x * (6 * x - 15) + 10), a = Math.min(t, 1 - t) * sides * 90, c = Math.min(45, a) * Math.PI / 180;
+        return { t, zoom: 1.01 * (Math.cos(c) + Math.sin(c)) - 0.01 * (1 - Math.min(1, a / 10)) };
+      });
+      const h = this.host.clientHeight, at = way.findIndex(isDesk), from = way[0];
+      // (a strip that carries the desk's sky and curtain on upward goes with it, for when the eyes come up)
+      const above = at < 0 ? null : this.host.querySelector<HTMLElement>('.above'), who = above ? [...way.keys(), at] : [...way.keys()];
+      const all = above ? [...els, above] : els;
+      this.desk()?.classList.toggle('turning', at >= 0);
+      const runs = all.map((el, n) => {
+        const i = who[n];
+        el!.style.backfaceVisibility = 'hidden';
+        el!.style.transformOrigin = `50% ${level(way[i])}%`;
+        return el!.animate(steps.map(({ t, zoom }) => {
+          const deg = 90 * by * (sides * t - i);
+          // looking down at the desk, level again by the time it is gone (it stays down while the desk fills half the view)
+          const off = at < 0 ? 1 : Math.min(1, Math.max(0, (Math.abs(90 * (sides * t - at)) - 30) / 60)), up = off * off * (3 - 2 * off);
+          const eye = at < 0 ? level(to) : level(way[at]) + (level(at ? from : to) - level(way[at])) * up;
+          return { opacity: Math.abs(deg) <= 95 ? 1 : 0, transform: `translateY(${(eye - level(way[i])) / 100 * h}px) scale(${zoom}) perspective(${d}px) translateZ(${d}px) rotateY(${deg}deg) translateZ(${-d}px)` };
+        }), { duration: ms, fill: 'both' });
+      });
+      await Promise.race([Promise.all(runs.map(r => r.finished)).catch(() => undefined), wait(ms + 600)]);
+      this.arrive(to);
+      runs.forEach(r => r.cancel());
+      this.desk()?.classList.remove('turning');
+      all.forEach(el => { el!.style.transformOrigin = el!.style.backfaceVisibility = ''; });
+    } else this.arrive(to);
+  }
+
+  /** Walk through a doorway: up to it, and out the other side facing the same way. */
+  private async walk(t: Thing, to: Look): Promise<void> {
+    if (this.busy()) return;
+    const from = look();
+    this.busy.set(true);
+    this.analytics.track('room_enter', { room: to.room });
+    await this.prepare(to);
+    const a = this.el(from), b = this.el(to);
+    if (a && b && !this.still()) {
+      // Up to the doorway until it fills the view, and only then into the room beyond (a dissolve any earlier is two
+      // rooms on top of each other). The doorway moves to the middle no faster than the picture's growing edge allows,
+      // or the dark behind the picture would show.
+      const [x, , w] = t.box, o = x + w / 2, k = 78 / w, N = 30;
+      a.style.transformOrigin = `${o}% ${level(from)}%`; b.style.zIndex = '2';
+      const steps = Array.from({ length: N + 1 }, (_, i) => {
+        const u = i / N, z = Math.pow(k, u * u * (3 - 2 * u)), room = (z - 1) * (o > 50 ? 100 - o : o);
+        return { transform: `translateX(${Math.sign(50 - o) * Math.min(Math.abs(50 - o), room)}%) scale(${z})` };
+      });
+      const runs = [
+        a.animate(steps, { duration: WALK_MS, fill: 'both' }),
+        b.animate([{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1 }], { duration: WALK_MS, fill: 'both' }),
+      ];
+      await Promise.race([Promise.all(runs.map(r => r.finished)).catch(() => undefined), wait(WALK_MS + 900)]);
+      this.arrive(to);
+      runs.forEach(r => r.cancel());
+      a.style.transformOrigin = b.style.zIndex = '';
+    } else this.arrive(to);
+  }
+
+  protected openMap(): void {
+    if (this.busy()) return;
+    mapOpen.set(true);
+    this.analytics.track('map_open', { room: look().room });
+  }
+
+  protected mapJump(to: Look): void {
+    this.analytics.track('map_jump', { room: to.room, dir: to.dir });
+    void this.jump(to);
+  }
+
+  /** From the map, or the books on the desk: a view of the same room is turned to; another room dissolves in. */
+  async jump(to: Look): Promise<void> {
+    const from = look();
+    if (this.busy() || same(from, to)) return;
+    for (const by of [1, -1] as const) if (same(turned(from, by), to)) return this.swing(by, 1);
+    if (from.room === to.room) return this.swing(1, 2);
+    this.busy.set(true);
+    await this.prepare(to);
+    const a = this.el(from), b = this.el(to);
+    if (a && b && !this.still()) {
+      // the desk lies under the other views: going to it, the view on top fades away; else the new one fades in on top
+      const top = isDesk(to) ? a : b;
+      top.style.zIndex = '2';
+      const run = top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: JUMP_MS, easing: 'ease-in-out', direction: isDesk(to) ? 'reverse' : 'normal', fill: 'both' });
+      await Promise.race([run.finished.catch(() => undefined), wait(JUMP_MS + 600)]);
+      this.arrive(to);
+      run.cancel(); top.style.zIndex = '';
+    } else this.arrive(to);
+  }
+
+  protected use(t: Thing): void {
+    this.analytics.track('room_click', { thing: t.key });
+    if (t.to) void this.walk(t, t.to);
+    else if (t.route) this.go.emit(t.route);
+    else if (t.href) window.open(t.href, '_blank', 'noopener');
+    else {
+      this.said.set(`${t.label}: closed`);
+      if (!this.still()) this.host.querySelector(`[data-thing="${t.key}"] span`)?.animate(
+        [{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 320 });
+    }
+  }
+
+  protected onKey(ev: KeyboardEvent): void {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented || !this.enabled() || mapOpen()) return;
+    if ((ev.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (!this.host.getClientRects().length) return;            // mobile card layout
+    ev.preventDefault();
+    this.turn(ev.key === 'ArrowLeft' ? -1 : 1);
+  }
+}

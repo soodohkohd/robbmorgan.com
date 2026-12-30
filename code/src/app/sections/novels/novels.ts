@@ -1,4 +1,5 @@
-import { AfterViewInit, Component, computed, signal } from '@angular/core';
+import { AfterViewInit, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { SectionShell } from '../section-shell/section-shell';
 import { TabItem, TabNav } from '../tab-nav/tab-nav';
 
@@ -96,7 +97,9 @@ export class Novels implements AfterViewInit {
   ];
 
 
-  selectedSlug = signal<string>(this.allNovels[0].slug);
+  /** Opens on the book clicked on the office bookcase: /novels?novel=concordance (unknown or none: the first). */
+  private readonly asked = inject(ActivatedRoute).snapshot.queryParamMap.get('novel');
+  selectedSlug = signal<string>((this.allNovels.find(n => n.slug === this.asked) ?? this.allNovels[0]).slug);
   selectedNovel = computed<Novel>(
     () => this.allNovels.find(n => n.slug === this.selectedSlug()) ?? this.allNovels[0],
   );

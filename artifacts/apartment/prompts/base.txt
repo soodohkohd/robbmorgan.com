@@ -1,0 +1,6 @@
+Use your built-in image generation tool to make ONE image by editing the first attached image. Do not write code to make the image, and do not browse.
+Image 1 is a 3D layout render of a room. Image 2 is a photograph of the desk in the same apartment; use it ONLY for style: its photographic look, its rich dark walnut, black steel window frames, warm cinematic light and deep natural contrast. Do not add the desk's objects to the room.
+Turn image 1 into a completely real photograph, as if shot in a real, lived-in Southern California coastal apartment with a full-frame camera and a wide lens.
+KEEP EXACTLY: the camera position, perspective, framing and crop, and the position, size and outline of every wall, door, door opening, window frame, picture frame and piece of furniture. The result must line up with image 1 when laid on top of it. Add nothing large, remove nothing, move nothing.
+Improve only: materials, surface detail, real wear, soft contact shadows, bounced light, believable colour. No people, no text, no logos, no watermark. Pictures and blank panels marked as blank must stay blank, flat, evenly lit off-white paper, with straight edges (real pictures are laid in later).
+Size 1536x1024, landscape.

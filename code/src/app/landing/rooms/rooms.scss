@@ -1,0 +1,75 @@
+/* Over the desk scene, the same box. At the desk only the two arrows take clicks; looking elsewhere, everything does. */
+:host { position: absolute; inset: 0; z-index: 210; pointer-events: none; container-type: inline-size; }
+:host(.away) { pointer-events: auto; }
+.faces { position: absolute; inset: 0; transition: filter 1.2s ease; }
+.faces.wet { filter: brightness(0.86) saturate(0.82); }
+.faces.storm { filter: brightness(0.68) saturate(0.7); }
+.faces.night.wet, .faces.night.storm { filter: brightness(0.92); }
+/* (the picture is taller than the view, 1536 x 1024 for the 866 rows from 79 on: the rest shows in the corners of a turn) */
+.face { position: absolute; inset: 0; isolation: isolate; }
+/* (the office's pictures sit 35 of 941 rows up, not 86: see `level` in rooms.ts) */
+.face[data-face^='office'] img { top: -3.72%; height: 118.28%; }
+/* The hour's light, as on the desk (landing.ts paintGrade): the room's over the picture, the outside's (b) over its window. */
+.face i { display: none; position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; pointer-events: none; }
+:host-context(.stage.graded) .face i { display: block; }
+.face[data-face^='office'] i { top: -3.72%; height: 118.28%; }
+.face i.mul { background: var(--mul-room); mix-blend-mode: multiply; }
+.face i.dodge { background: var(--dodge-room); mix-blend-mode: color-dodge; }
+.face b { display: none; position: absolute; inset: 0; }
+.face .mul b { background: var(--mul-out); }
+.face .dodge b { background: var(--dodge-out); }
+.face[data-face='office-n'] b { display: block; clip-path: polygon(0 0, 16.29% 0, 16.29% 51.4%, 0 60.4%); }
+.face[data-face='living-w'] b { display: block; }
+/* The desk photo carried on upward, seen only in a turn. */
+.above { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.above::before { content: ''; position: absolute; left: 0; right: 0; bottom: 99.9%; height: 18%; 
+  /* (in the hour's light too, the outside's) */
+  background: linear-gradient(var(--dodge-out, #000) 0 100%), linear-gradient(var(--mul-out, #fff) 0 100%), var(--strip) 0 100% / 100% 100% no-repeat;
+  background-blend-mode: color-dodge, multiply, normal; }
+/* On its way: in the page, its picture ready, but NOT SEEN until its move begins (every move animates the opacity, which
+   overrides this). Without it the coming view lay flat over the old one for an instant: a flash before each turn (Robb). */
+.face.coming { opacity: 0; will-change: transform, opacity; }
+/* (a hair wider than the view on both sides: in a turn a pale line showed between two sides) */
+.face img { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; animation: come 700ms ease both; }
+.face img:first-of-type { animation: none; }
+@keyframes come { from { opacity: 0; } }
+/* the desk scene's own edge shadow; it belongs to the view, not to the walls, so it is off in a turn */
+.edge { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 300ms ease; box-shadow: inset 28px 0 38px -8px rgba(0, 0, 0, 0.6), inset -28px 0 38px -8px rgba(0, 0, 0, 0.6); }
+.edge.on { opacity: 1; }
+
+.thing {
+  position: absolute; z-index: 1; padding: 0; border: 0; border-radius: 3px; background: none; cursor: pointer;
+  box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0), 0 0 26px 2px rgba(242, 201, 120, 0);
+  transition: box-shadow 260ms ease;
+}
+.thing span {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0.4em 0.9em; border-radius: 999px; white-space: nowrap;
+  background: rgba(20, 13, 8, 0.82); color: #f6e7c8; font: 500 clamp(12px, 1.05cqw, 17px) / 1.2 var(--sans);
+  opacity: 0; transition: opacity 220ms ease; pointer-events: none;
+}
+.thing:is(:hover, :focus-visible) { outline: none; box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.85), 0 0 26px 2px rgba(242, 201, 120, 0.35); }
+.thing:is(:hover, :focus-visible) span { opacity: 1; }
+.thing.shut { cursor: default; }
+.thing.shut:is(:hover, :focus-visible) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.3); }
+
+.turn, .map {
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 12px; border: 0; border-radius: 24px;
+  background: rgba(20, 13, 8, 0.58); color: #f6e7c8; cursor: pointer; pointer-events: auto; opacity: 0.85;
+  font: 500 14px / 1 var(--sans); transition: opacity 220ms ease, background 220ms ease;
+}
+.turn { top: 40%; }
+.map { left: 14px; bottom: 14px; }
+.map.scene-btn { left: auto; right: 14px; }
+.map:is(:hover, :focus-visible) { opacity: 1; background: rgba(20, 13, 8, 0.8); }
+.map:focus-visible { outline: 2px solid #f2c978; outline-offset: 2px; }
+.turn.left { left: 14px; }
+.turn.right { right: 14px; }
+.turn svg, .map svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.turn span { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width 320ms ease, opacity 220ms ease; }
+.turn:is(:hover, :focus-visible) { opacity: 1; background: rgba(20, 13, 8, 0.8); }
+.turn:is(:hover, :focus-visible) span { max-width: 14em; opacity: 1; }
+.turn:focus-visible { outline: 2px solid #f2c978; outline-offset: 2px; }
+.turn.busy, .map.busy { opacity: 0; pointer-events: none; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 759px) { :host { display: none; } }
+@media (prefers-reduced-motion: reduce) { .face img { animation: none; } }

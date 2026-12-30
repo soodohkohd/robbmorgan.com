@@ -134,7 +134,7 @@ export class TheDesk implements AfterViewInit {
           <li>21:00–05:00 → night</li>
         </ul>
         <p>This part was easy. A <code>signal&lt;TimeOfDay&gt;</code> initialized from <code>new Date().getHours()</code>, and a <code>setInterval</code> that re-checks every 60 seconds so a long session crosses the boundary cleanly.</p>
-        <p>But I also wanted the visitor to be able to <em>preview</em> the other times. The keyboard is a hotspot that opens a time-of-day picker overlay. Click Morning, Afternoon, Evening, or Night, and the scene swaps. (Today that picker has three rows, weather, time of day, and season, and your picks stay until you choose "Back to live." More on that in the Weather and Seasons chapters.) On mobile, where the picker overlay doesn't fit ergonomically, tapping the strip cycles through the four variants.</p>
+        <p>But I also wanted the visitor to be able to <em>preview</em> the other times. The keyboard was a hotspot that opened a time-of-day picker overlay. Click Morning, Afternoon, Evening, or Night, and the scene swaps. (Today a Scene button in the corner of every view opens it, and it has three rows, weather, time of day, and season, and your picks stay until you choose "Back to live." More on that in the Weather and Seasons chapters.) On mobile, where the picker overlay doesn't fit ergonomically, tapping the strip cycles through the four variants.</p>
 
         <h3>The Crossfade</h3>
         <p>A naive scene swap would just change the <code>src</code> of the desk <code>&lt;img&gt;</code>. But the browser would blink-cut to the new image: hard, ugly, instantly breaks the spell. I wanted a soft crossfade.</p>
@@ -657,7 +657,7 @@ export class TheDesk implements AfterViewInit {
         <blockquote>
           <p>Robb: "the current weather should be based on the current weather in San Diego California - not the user's location."</p>
         </blockquote>
-        <p>It's my desk, so it's my weather. Everyone sees the same live San Diego conditions, pulled from Open-Meteo (free, no key), mapped from the weather code and wind speed to clear, rain, storm, fog, or wind, and cached for half an hour. The temporary buttons became a permanent row in the scene picker under the keyboard, so you can still see a storm on a sunny day.</p>
+        <p>It's my desk, so it's my weather. Everyone sees the same live San Diego conditions, pulled from Open-Meteo (free, no key), mapped from the weather code and wind speed to clear, rain, storm, fog, or wind, and cached for half an hour. The temporary buttons became a permanent row in the scene picker behind the Scene button, so you can still see a storm on a sunny day.</p>
         <p>The same reasoning later took the clock. The scene, its light and the monitor's clock all follow San Diego time now. It's my desk.</p>
       `,
     },
@@ -731,7 +731,7 @@ export class TheDesk implements AfterViewInit {
         <p>"Until after the holidays" turned out to mean the 25th. On December 26 the lights come down and the carols stop, and the desk is just a desk until New Year's Eve.</p>
 
         <h3>The scene picker</h3>
-        <p>The keyboard on the desk used to open a single row of time-of-day buttons. It's now three rows: weather, time of day, and season, with a None option that turns every decoration off and puts Bach back on the radio. The panel got a redesign along the way, slightly see-through, with buttons that are rounded rectangles instead of ovals. I liked those buttons so much that every pill on the site was restyled to match.</p>
+        <p>The keyboard on the desk used to open a single row of time-of-day buttons. Now a Scene button in the corner does, in any room, and it's three rows: weather, time of day, and season, with a None option that turns every decoration off and puts Bach back on the radio. The panel got a redesign along the way, slightly see-through, with buttons that are rounded rectangles instead of ovals. I liked those buttons so much that every pill on the site was restyled to match.</p>
         <p>Your picks now stick. Choose night, fog, and Halloween, go read a novel, come back, reload the page, and it's still a foggy Halloween night. Only "Back to live" in the panel returns the desk to the real date, time, and San Diego weather. Getting there took a few rounds of me reporting that the season didn't come back the way time and weather did.</p>
         <p>The Time row has since become a slider over the whole day, with a dot marking San Diego's time right now, and the panel's header shows the live San Diego time and weather. The story of that is back in the Time of Day chapter.</p>
 

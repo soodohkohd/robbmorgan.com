@@ -1,0 +1,5 @@
+Use your built-in image generation tool to make ONE image by editing the first attached image. Do not write code to make the image, and do not browse.
+Image 1 is a photograph of a room in daytime. Image 2 is a photograph of the NEXT WALL of the same room, late at night; the light, the wall colour and the darkness must match it, as if both were taken in the same minute.
+Relight image 1 to that hour. It must be the SAME photograph taken by the same locked-off camera on a tripod: every object, edge, book, frame, door, plant leaf and piece of furniture stays in exactly the same place, same size, same shape. Change only light, shadow and colour, and the sky and sea where they are visible.
+Blank white pictures, mounts and panels stay blank and flat, simply lit by the new light. No people, no text, no watermark. A real photograph, natural contrast, clean detail, no noise.
+Size 1536x1024, landscape.
