@@ -2,11 +2,15 @@ import { effect, Injectable, signal } from '@angular/core';
 import { seasonalShown } from './seasonal';
 
 const JSB_TRACKS: readonly string[] = [
-  '/audio/JSB.mp3',
+  '/audio/JSB1.mp3',
   '/audio/JSB2.mp3',
-  '/audio/JSP3.mp3',
-  '/audio/JSP4.mp3',
+  '/audio/JSB3.mp3',
+  '/audio/JSB4.mp3',
   '/audio/JSB5.mp3',
+  '/audio/JSB6.mp3',
+  '/audio/JSB7.mp3',
+  '/audio/JSB8.mp3',
+  '/audio/JSB9.mp3',
 ];
 
 /** Seasonal radio playlist (tag `christmas-music`). Files live in
