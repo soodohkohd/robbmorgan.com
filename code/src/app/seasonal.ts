@@ -30,7 +30,7 @@ export const SEASON_THEMES = [
   { value: 'july-4', label: 'July 4th', from: [7, 4], to: [7, 4] },           // fireworks night only
   { value: 'halloween', label: 'Halloween', from: [10, 1], to: [10, 31] },
   { value: 'thanksgiving', label: 'Thanksgiving', from: [11, 1], to: [11, 30] },
-  { value: 'christmas', label: 'Christmas', from: [12, 1], to: [12, 30] },     // Dec 31 is New Year's
+  { value: 'christmas', label: 'Christmas', from: [12, 1], to: [12, 25] },     // last day is Christmas Day
 ] as const;
 export type SeasonTheme = (typeof SEASON_THEMES)[number]['value'];
 
@@ -166,8 +166,6 @@ export const SEASONAL = {
     label: 'Radio plays classic Christmas music instead of the JSB ambient tracks (ambient-audio.service)',
     theme: 'christmas',
     mode: 'auto',
-    from: [12, 1],    // own window: stops after Christmas Day
-    to: [12, 26],
   },
 } as const satisfies Record<string, SeasonalDecoration>;
 
