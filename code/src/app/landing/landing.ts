@@ -1447,20 +1447,43 @@ The monitor should show a typing session now. Hot reload picks it up.
   silPalms = computed(() => this.shownWeather() === 'storm' && this.sceneSettled());
   /** By DAY the lightning does not black the palms out, it makes them GLOW a little (Robb): the same copies, white. */
   palmGlow = computed(() => this.shownTime() === 'morning' || this.shownTime() === 'afternoon');
+  /** ...but only ON for the length of a flash (weather.ts says when: `desk-strike`): unseen the rest of the time, their
+   *  ~80 masked, animated layers were nearly half of a storm's whole cost. Kept a moment longer than the flash, so a
+   *  burst of strikes does not switch them on and off. syncGreenPalms puts them in step each time they come on. */
+  silsOn = signal(false);
+  private silsOff?: ReturnType<typeof setTimeout>;
+  private readonly strikeOff = (() => {
+    const on = (e: Event) => {
+      clearTimeout(this.silsOff);
+      this.silsOn.set(true);
+      this.silsOff = setTimeout(() => this.silsOn.set(false), (e as CustomEvent<number>).detail + 1200);
+    };
+    if (typeof window === 'undefined') return;
+    window.addEventListener('desk-strike', on);
+    this.destroyRef.onDestroy(() => { clearTimeout(this.silsOff); window.removeEventListener('desk-strike', on); });
+  })();
   private readonly injector = inject(Injector);
   /** The green copies are created long after the crowns, so their CSS
    *  animations would start from zero, out of step with the fronds under
    *  them (the same trap as the trunks after the night scene). Each one
    *  takes the start time of the matching animation on its cover. */
   private readonly syncGreenPalms = effect(() => {
-    const green = this.greenPalms(), sil = this.silPalms();
+    const green = this.greenPalms(), sil = this.silPalms() && this.silsOn();
     if (!green && !sil) return;
     afterNextRender(() => {
+      // (everything is READ first and written at the end: setting one start time and then asking the next element for its
+      //  animations had the browser restyle the page ~160 times over, a 100 ms stall at the start of a flash)
+      const running = new Map<Element, CSSAnimation[]>(), moves: [CSSAnimation, CSSNumberish][] = [];
+      for (const a of document.getAnimations() as CSSAnimation[]) {
+        const e = a.effect as KeyframeEffect | null, el = e?.target;
+        if (!el || !a.animationName || e.pseudoElement) continue;
+        const l = running.get(el); if (l) l.push(a); else running.set(el, [a]);
+      }
       const pair = (ref: Element, el: Element) => {
-        const from = ref.getAnimations() as CSSAnimation[];
-        for (const a of el.getAnimations() as CSSAnimation[]) {
+        const from = running.get(ref) ?? [];
+        for (const a of running.get(el) ?? []) {
           const m = from.find(r => r.animationName === a.animationName);
-          if (m && m.startTime !== null) a.startTime = m.startTime;
+          if (m && m.startTime !== null && a.startTime !== m.startTime) moves.push([a, m.startTime]);
         }
       };
       for (const g of Array.from(document.querySelectorAll('app-landing .palm-green, app-landing .palm-sil'))) {
@@ -1475,6 +1498,7 @@ The monitor should show a typing session now. Hot reload picks it up.
       // (and the silhouette copies of the trunk segments, each with the segment it copies)
       const trunks = document.querySelectorAll('app-landing .palm-trunk:not(.palm-sil)');
       document.querySelectorAll('app-landing .palm-trunk.palm-sil').forEach((t, i) => trunks[i] && pair(trunks[i], t));
+      for (const [a, at] of moves) a.startTime = at;
     }, { injector: this.injector });
   });
 

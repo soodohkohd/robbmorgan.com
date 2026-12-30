@@ -28,7 +28,7 @@ export const routes: Routes = [
     path: 'code',
     loadComponent: () => import('./sections/web-apps/web-apps').then(m => m.WebApps),
     title: 'Code — Robb Morgan',
-    data: { description: 'Concepts, architecture, and design decisions behind the systems I build — the anatomy of an AI agent, a fully local AI, enterprise CI/CD, and a game engine.' },
+    data: { description: 'Concepts, architecture, and design decisions behind the systems I build — the anatomy of an AI agent, a mobile game you can only play in person, a fully local AI, and enterprise CI/CD.' },
   },
   // Legacy path. /web-apps was the indexed URL until Aug 2026 and is still in
   // Google's index, in the App Insights history, and in anything anyone linked.

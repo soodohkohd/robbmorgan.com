@@ -486,6 +486,79 @@ lines were static, and next to two rolling waves a static wave looks wrong.
 So they're washed out and blended into the water around them in the day
 scenes. Sometimes the fix is to take something away.
 
+### The second time it didn't make it
+
+In December I tried again. If the ocean on the right could have several
+waves coming in, surely the cove on the left could. We spent an evening
+drawing them: first copies of the existing foam, then waves made from a
+formula. I called the results three arcs moving together, hard-shaped lines,
+and an object being dragged across the screen.
+
+Then we tried pictures instead: new images of the cove in calm and in wind,
+with their lines of surf carried in toward the beach. The calm one was
+nearly there. The windy one turned into stripes.
+
+The original loop is back, the one I sat and watched in June. In wind and
+storms its white water gets heavier. The experiments are in a folder with a
+note explaining why each one failed, so that next time we at least fail at
+something new.
+
+---
+
+## The Open Ocean
+
+The cove on the left had waves. The rest of the Pacific, filling the middle
+and right windows, was a photograph. Once the palms were moving properly,
+the still water behind them looked frozen.
+
+I gave this one a single rule: it had to look natural or not ship.
+
+### Only the photo moves
+
+Nothing in the water is drawn from scratch. A small shader takes the photo's
+own water and lets it drift toward the shore. Two copies travel half a cycle
+apart and fade into one another, so there's never a jump, and the hand-over
+happens at different moments in different places, so there's never a pulse.
+It's the trick behind those photographs where only one thing moves.
+
+The first version drifted *along* the lines of swell. It was perfectly
+smooth and you couldn't see that anything was moving. The water runs right
+to left, toward the beach, and I had to correct that direction twice.
+
+### The surf
+
+Drifting alone was too subtle. I wanted the white line to crash on the shore
+and fade. So swells now run in one behind another, and near the beach each
+one turns to white water that is eaten away behind the front until it
+dissolves.
+
+That exposed the foam already in the photograph. It sat on the beach and
+never left, while new foam came and went on top of it. A second version of
+the water was made with that painted foam filled in, blue all the way to the
+sand, and the shader fades between the two in time with each wave. The white
+line washes up, thins to blue, and builds again.
+
+### Edges
+
+The water has to run right up to every trunk, frond and window post without
+touching them. For three rounds I sent screenshots of white patches that
+never faded, dead strips beside a palm, and pale outlines around the trees
+on the beach. Each fix for one edge broke another. What finally worked was
+throwing away all the special cases and having *one* soft cut-out decide
+what is water and what isn't, for every layer that touches it.
+
+### Rough weather
+
+In wind and in storms the sea gets up: deeper bands of white, whitecaps
+further out, and now and then the wind tears the top off a wave and throws
+it toward the shore.
+
+That last one started with a mistake. I pointed at a soft plume over the
+dark water and said I liked the spray. It was the steam from the coffee mug.
+But I did like it, so now there is real spray. It starts only where a
+whitecap already is: after drawing each frame the ocean looks at its own
+picture, finds the whitest water, and throws the spray from there.
+
 ---
 
 ## The Palm Breeze
@@ -610,6 +683,60 @@ So the plate went into the background itself. The served scene no longer has
 the tall palms' crowns or trunks in it at all; they are drawn, always, by the
 swaying layers, which take their texture from a second copy of the scene that
 still has its palms. One less layer, and nothing left to fall out of step.
+
+### Not one piece
+
+For months each crown rocked as a single cut-out. Once I noticed that, I
+couldn't stop noticing it:
+
+> Robb: "i don't want the entire palm to move as one"
+
+So each crown is now a fan of branches, six to ten to a layer, every one
+rocking around the heart of the palm on its own period, with a second,
+quicker flutter on top. The first try cut the crown into hard-edged wedges,
+and light showed through every gap when two of them parted. Now they overlap
+generously and the edge on top is feathered. The second try moved in bursts
+and read as twitching. *Independent* turned out not to mean *erratic*. Each
+branch is a plain, slow, smooth sway. There are just a lot of them, and no
+two agree.
+
+The trunks bend too. Each of the three tall ones is a stack of nine short
+pieces, nearly still at the ground and leaning more toward the top, with the
+crown riding on the tip. In December the trunks hold still, because the
+Christmas lights wound around them don't bend.
+
+### Gusts
+
+In wind and in a storm the palms move together, the way one gust passes
+through a row of trees, each a beat behind the one upwind of it. Then I
+asked for bursts of wind that really blow them, and got palms that slammed
+over in under a second. That was violent, and it was wrong:
+
+> Robb: "should not suddenly go right then left... a slow bounce back...
+> we're a few hundred yards away, so there's this slowness about them. not
+> slow motion, just real"
+
+A gust now takes about two and a half seconds to push a palm over, holds it
+there, and lets it spring back slowly, a little past upright. Three of them,
+of uneven strength, come around every half minute.
+
+### The same tree in every weather
+
+Late in December I noticed that the palms had fuller crowns in a storm than
+on a clear day. It was an accident of layering: the storm happened to leave
+a second copy of each crown showing, and every other weather was using a
+harder cut-out that chopped off the feathery tips.
+
+> Robb: "it should be the same in all, they just move more in wind and
+> storm"
+
+The crowns were cut again from the original photographs, with soft edges and
+no sky in them, and every weather uses the same ones. The palm behind the
+window post finally got an honest right half as well. There is nothing in
+the photo behind that post, so we had been stretching the nearest leaves
+across the gap, and in a strong gust you could see the smear. It now borrows
+the right half of the palm next to it, which is whole and nearly the same
+size.
 
 ---
 
@@ -986,6 +1113,22 @@ page mid-countdown and come back, the notification timer doesn't
 restart from the 15-30 second "first" delay — it picks up where it
 left off.
 
+### The phone that opens its own apps
+
+For months the phone only ever received messages. Now, every twenty or
+thirty seconds, it wakes up and shows you what I build. It opens Life Clock,
+swipes to TALC, swipes to Catch Fire, the one I'm working on now, gives each
+about nine seconds, and closes again.
+
+The screenshots are flat, and the phone on the desk is not. The obvious tool
+is a CSS 3D transform, and in Safari it lost its perspective. So the picture
+is bent onto the screen by hand, drawn on a canvas a few rows at a time, and
+cut to the exact outline of the screen. That way a swipe slides *along the
+phone* instead of across the photograph.
+
+The "New Message" banner keeps its own schedule and always lies on top,
+because that is what a real phone would do.
+
 ---
 
 ## The Loading Veil
@@ -1020,6 +1163,84 @@ dynamic elements against a black background.
 This is one of those changes that takes thirty lines of code and
 takes the perceived quality of the site from "polished" to "feels
 like a real production."
+
+---
+
+## Keeping It Smooth
+
+By the end of December the desk had an ocean, clouds, palms with separate
+branches, rain, lightning, birds, planes, a boat, a dove and a phone that
+opened its own apps. I asked the obvious question:
+
+> Robb: "do we have too much animations on the screen now? is it slowing
+> things down? can we improve the code/logic/functionality without
+> changing the experience for the user?"
+
+### Measure first
+
+The answer was no, not too many, but some of them were wasting a great deal
+of work. So before anything was changed, everything was measured, with each
+layer switched off in turn to see what it cost.
+
+The surprise was *where* the cost was. The palms' motion is handed to the
+graphics card, which is why it's smooth. But every time any script asks the
+browser for a frame, the browser goes over every running animation as well,
+and there are well over a hundred on the palms alone. The sky, the ocean,
+the surf and the rain were each asking for a frame on every refresh of the
+screen, 120 times a second on my laptop. The sky only draws 15 times a
+second. The surf has 12 pictures a second.
+
+Now they share one clock. Each layer says when it next has something to
+draw, and in between nobody asks for anything.
+
+A few of the other finds were almost funny. The plane's two blinking lights,
+a pair of dots, were making the browser redo the page on every refresh, all
+night. The fireworks were running every night of the year, with no
+fireworks. The black palms that appear for half a second of lightning were
+being animated through the entire storm.
+
+With those fixed, the browser's main thread does about half the work it did
+in Chrome: from 32 percent of a processor core to 16 on a clear day, and
+from 95 to 54 in the middle of a storm.
+
+### The dove noticed
+
+Every check said nothing looked different. Then I double-tapped the window:
+
+> Robb: "the way it scurries away now looks different. weird. it use to
+> look more natural"
+
+The dove's wings are an animated picture running at about ninety frames a
+second, and the browser moves a picture like that along in step with the
+page. We had just slowed the page down. About a third of the wingbeats were
+being skipped, unevenly, in a flight that lasts less than a second.
+
+The first film of it showed no difference at all, because *filming* the page
+made it run at full speed again. Counting the wing pictures instead of
+watching them found it. The page now goes back to full speed whenever the
+dove is in the air, and slows down when it lands.
+
+### Safari
+
+For most of this project the checking was done in Chrome. Then I opened the
+desk in Safari. The dove sat in front of the books instead of behind them.
+The fireworks dragged the whole scene down to a few frames a second. The
+jumping spider was a blur.
+
+None of those were mistakes, exactly. They were three things Safari does
+differently: it ignores a certain kind of mask, it works out certain filters
+on the processor instead of the graphics card, and it draws a small picture
+once and then stretches it. Each needed its own way around. The spider, for
+example, is now drawn at its full, terrible size and shrunk down to sit on
+its web.
+
+The last one was the strangest: a black box around the surf in the left
+window. Safari's image decoder was handing back every frame of the waves
+with the see-through parts filled in solid black. The test browser that
+stands in for Safari couldn't show it, because it doesn't have that decoder
+at all. The page now asks, once, whether the browser keeps the see-through
+parts. If it doesn't, the waves play as an ordinary moving picture, and
+Safari shows that perfectly well.
 
 ---
 
@@ -1141,19 +1362,25 @@ deserve mention.
   the corner radius of an iPhone. The other rectangular-ish hotspots
   use straight polygons because their objects have sharp corners.
 
-- **The radio's audio toggle** plays Bach (the JSB ambient track) via
-  a service that persists playback state to `sessionStorage`. Click
-  the radio, music starts; navigate away, navigate back, music keeps
-  playing. The radio face also has a soft brass-colored glow that
-  pulses while the audio is playing — clipped to the captured
-  parallelogram of the radio's face panel. Since almost nobody guessed
-  the radio played anything, on your first visit it now pulses three
-  times, lighting up and reading "ON," as a hint.
+- **The radio's audio toggle** plays nine Bach-style pieces I made with
+  AI, shuffled for each visit, via a service that persists playback state
+  to `sessionStorage`. Click the radio, music starts; navigate away,
+  navigate back, music keeps playing. The radio face also has a soft
+  brass-colored glow that pulses while the audio is playing, clipped to
+  the captured parallelogram of the radio's face panel. Since almost
+  nobody guessed the radio played anything, on your first visit it now
+  pulses three times, lighting up and reading "ON," as a hint.
 
-- **The picture frame** on the desk has a portrait of me, masked to
-  the frame's actual skewed polygon shape. The portrait has time-of-day
-  variants that subtly shift to match the scene lighting — slightly
-  cooler in evening, much darker in night.
+- **The picture frame** on the desk has a portrait of me, masked to the
+  frame's actual skewed polygon shape. The portrait has time-of-day
+  variants that subtly shift to match the scene lighting: slightly cooler
+  in evening, much darker in night. It darkens with the room in a storm,
+  and in October it isn't quite me.
+
+- **Nothing on the desk can be selected.** I double-tapped the window to
+  scare the dove and the browser selected it, so it flew off inside a blue
+  box. Text selection, image dragging and the long-press menu are now off
+  for the whole scene.
 
 - **The sticky page header** on every content page uses a
   `min-height: calc(100dvh + 20rem)` rule on the SectionShell wrapper.
@@ -1445,6 +1672,56 @@ itself.
 
 ---
 
+## The Clouds
+
+The clouds were part of the photographs too, and they were the hardest thing
+on the desk to set free.
+
+### Every way that did not work
+
+The first idea was to slide the painted clouds across the sky. But the
+clouds in a photo stop at the window frame, and go behind palms, and behind
+the monitor. Move them, and you see where they were cut. We tried finishing
+the hidden parts: mirroring them, blending them, blurring them. I sent back
+a box, a cut-off cloud, a hard line, and a blur. I was not in favour of the
+blur.
+
+Next came clouds lifted from the mid-day picture and recoloured for the
+other times of day. They looked like cartoon versions of themselves.
+
+### An empty sky
+
+The turn came from doing the opposite. Every background was repainted with
+*no clouds at all*, and the clouds became something laid over it. That gave
+us a clean sky to work with, and it fixed a flash as well: changing the time
+of day used to show the photograph's clouds for a moment before the moving
+ones arrived.
+
+Morning has long soft wisps up high and a few small puffs down low, each
+travelling at its own speed. At night the clouds are close to invisible
+until they drift near the moon, and then their edges light up. When one
+passes in front of the moon, its light on the water dims too.
+
+### The bank on the mountain
+
+Mid-day has the big one, a bank of white cumulus rolling over the ridge.
+Nothing in it is a picture. It's generated live, lit from the side, with its
+billows changing shape as they travel.
+
+Getting it to behave took a long evening of small corrections. Two large
+heads always seemed to stand in the same two places, because every cloud was
+held to a minimum size and the outline of the bank never changed. The shapes
+seemed to change on the spot instead of moving forward. Clouds piled up
+against an invisible wall short of the window. Now and then one vanished in
+plain view, because the list of clouds was cut off at forty and there were a
+few more than that.
+
+Now they come from behind the curtain, roll forward and down the mountain,
+and get smaller as they go. They only ever arrive from off screen, and they
+only ever leave behind the window frame.
+
+---
+
 ## The Weather
 
 From the ideas list: live weather on the window. Rain as drops running
@@ -1505,16 +1782,24 @@ Fair. Now only the sky goes grey. The hills, the town and the ocean keep
 their colour, just muted: the mid-day sea is less blue and the sunset loses
 most of its orange. The far shore fades into mist.
 
-Then lightning. Every ten to thirty seconds the clouds light up from
-somewhere and flicker out. About one strike in three shows a bolt over the
-bay, and it is never a straight line down: it leans, kinks and forks. At
-night the flash lifts the palms out of the dark for a moment.
+Then lightning. Flashes inside the clouds come every eight to twelve
+seconds, a bolt you can actually see every eleven to fourteen, and about
+twice a minute a burst of three to six strikes in a row. A bolt is never a
+straight line down: it leans, kinks and forks, and about half of them run
+across the clouds and never come down at all.
 
-Two things had to go. A storm at night has no moon, but the moon and its
+At night, lightning behind the palms doesn't light them up. It shows them
+black against the sky, so black copies of the crowns and trunks sit above
+the storm and appear for exactly as long as the flash. By day the same
+copies turn pale and the palms glow a little from the side nearest the
+strike.
+
+Some things had to go. A storm at night has no moon, but the moon and its
 long reflection are painted into the night scene, so a layer clamps that
-side of the sky and water down to their ordinary dark, and the stars stay
-hidden. And the dove does not come out during a storm. If one is on the sill
-when it breaks, it leaves.
+side of the sky and water down to their ordinary dark. The stars stay hidden
+in a storm, and in rain and fog too. And nothing flies: no black birds, no
+planes, and no dove. If the dove is on the sill when the storm breaks, it
+leaves.
 
 I also tried giving the clouds real shape, with generated cloud cells. They
 looked like blotches and were pulled within minutes. The soft deck stayed.
@@ -1524,6 +1809,32 @@ seen *through* the curtain softened too, but no drops on the fabric. So
 rain uses two masks: one for the overcast that covers the full curtain,
 including the part behind the succulent, and one for the drops that stops
 exactly at the curtain's edge.
+
+### What it sounds like
+
+A silent storm felt like television with the sound off. So rain patters on
+the glass, wind rises and falls, and thunder rolls, all of it muffled,
+because you're indoors. None of it is a recording. It's made in the browser
+as you listen. (Browsers don't allow a page to make noise until you've
+clicked or typed something, so the storm starts out quiet.)
+
+The thunder follows rules. A bolt that comes down to the land or the sea is
+loud, and you hear it at once. Lightning that only runs through the clouds
+makes no sound. A flash with no bolt is somewhere far off, so the rumble
+arrives a couple of seconds later. And one strike in every burst is right on
+top of you.
+
+### The power flickers
+
+Every three to five minutes, a bolt you can see takes the power with it. The
+monitor drops out, stutters, and comes back. The radio's dial goes dark and
+the music cuts out with it. The room dims, and so does the photo in the
+frame.
+
+The phone stays lit. It's on its own battery. That was an obvious thing to
+say out loud and a fussy one to build, because the darkness has to go right
+up to the edge of the phone's screen and stop there. The first version left
+a thin rim of lit desk around it.
 
 ### Fog
 
@@ -1705,15 +2016,19 @@ the window), `on`, or `off`. No component checks a date on its own. So
 "turn the Christmas lights off" is a one-word change and a deploy.
 
 Christmas grew fast. Warm white lights in the crowns of the three tall
-palms, night only. My first request was vague enough that they went on
-the trunks; once they were up in the fronds, I asked for the trunk lights
-back, just thinner. The bulbs live *inside*
-the swaying crown layers, so they rock with the fronds. The radio plays a
-Christmas playlist instead of Bach, and I pruned it by ear: one song went
-because it had ten seconds of silence at the end, a few more because I
-didn't like them, and eventually the whole list was replaced with
+palms, night only. My first request was vague enough that they went on the
+trunks; once they were up in the fronds, I asked for the trunk lights back,
+just thinner. The bulbs live *inside* the swaying crown layers, each one
+tied to the branch it sits on, so they toss with the fronds. The radio plays
+a Christmas playlist instead of its usual music, and I pruned it by ear: one
+song went because it had ten seconds of silence at the end, a few more
+because I didn't like them, and eventually the whole list was replaced with
 instrumentals. And because nobody knew the radio played music at all, the
 radio now pulses three times on your first visit, as a hint.
+
+"Until after the holidays" turned out to mean the 25th. On December 26 the
+lights come down and the carols stop, and the desk is just a desk until New
+Year's Eve.
 
 ### The scene picker
 
@@ -1749,6 +2064,12 @@ and reflected on the water:
 Yes: a third canvas, masked to the water, with the reflection rippling.
 New Year's burns gold, silver, and green. The Fourth is red, white, and
 blue.
+
+You hear them the way you'd hear a show from inside a house: a soft thud a
+moment after each burst, because sound is slower than light. The show
+remembers itself, too. Click into another page while it's running and it
+carries on, quieter and duller, as if you had walked into the next room.
+Come back and the sky is already full.
 
 ### The Fourth of July
 
@@ -1958,12 +2279,14 @@ for in hours of struggle. Every one was worth it.
 
 ### The second act
 
-I thought the desk was done in June. Then in December, over about five
-days, it got a night sky, two planes, live weather, a terminal, a dove,
-and six holidays. Around twenty-five commits, most of them deployed the
-same hour. Almost all of it went the same way as before: build it, look
-at it, take a screenshot, draw a red circle around what's wrong, say what
-should be there instead, repeat.
+I thought the desk was done in June. Then in December, over about five days,
+it got a night sky, two planes, live weather, a terminal, a dove, and six
+holidays. Then it kept going: a flowing ocean, live clouds, a sailboat, a
+clock that moves the light through the whole day, thunder, and a phone that
+opens its own apps. More than sixty commits in two weeks, many of them
+deployed the same hour. Almost all of it went the same way as before: build
+it, look at it, take a screenshot, draw a red circle around what's wrong,
+say what should be there instead, repeat.
 
 ---
 
@@ -2013,9 +2336,16 @@ problem was a screenshot with the problem circled. "The rain stops just
 above the radio handle" plus a circle got fixed in one round. The same
 sentence without the picture took three.
 
-**Know when to quit.** The back wave, the dust in the sunbeam, the glints
-on the water, the party hats, the falling leaves. Each got real effort and
-each got cut. The desk is better for what isn't on it.
+**Know when to quit.** The back wave (twice), the dust in the sunbeam, the
+glints on the water, the banner plane, the party hats, the falling leaves.
+Each got real effort and each got cut. The desk is better for what isn't on
+it.
+
+**Trust your eye over the test.** Measurements found waste I could never
+have seen. But the dove, the flashes when the scene changed, and the black
+box in Safari all passed every check before I looked at the screen and said
+something was off. Measure everything, then look at it anyway, in the
+browser other people use.
 
 ---
 

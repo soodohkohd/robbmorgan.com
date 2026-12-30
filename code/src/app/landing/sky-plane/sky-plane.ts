@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   inject,
   input,
   signal,
@@ -140,8 +141,8 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
               <path class="body" d="M1 4.2 L15.5 3.6 Q19.5 3.9 15.5 4.6 L1 4.6 Z" />
               <path class="body" d="M7.5 4.2 L11 4.2 L6.5 7 L5.2 7 Z" />
               <path class="body" d="M1 4.3 L0.2 1 L1.4 1 L3.4 3.9 Z" />
-              <circle class="nav nav-red" cx="1" cy="1.6" r="0.7" />
-              <circle class="nav nav-white" cx="9" cy="4.9" r="0.7" />
+              <circle class="nav nav-red" [class.on]="lit() === 'red'" cx="1" cy="1.6" r="0.7" />
+              <circle class="nav nav-white" [class.on]="lit() === 'white'" cx="9" cy="4.9" r="0.7" />
             </svg>
             </div>
           </div>
@@ -255,15 +256,12 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
     .body { fill: var(--plane); }
     /* The nav lights are ALWAYS on the plane and always blinking (Robb, Dec 21); by day they are simply lost in the
        daylight. They are seen at night, and under a storm's dark sky at any hour (a little weaker by day). */
-    .nav { display: none; }
-    .nav-red { fill: #ff4a3a; animation: sky-plane-blink 1.4s steps(1) infinite; }
-    .nav-white { fill: #fff; animation: sky-plane-blink 1.4s steps(1) 0.7s infinite; }
+    .nav { display: none; opacity: 0; }
+    .nav.on { opacity: 1; }          /* (switched by a timer, see blink below) */
+    .nav-red { fill: #ff4a3a; }
+    .nav-white { fill: #fff; }
     .sky-plane-area[data-time='night'] .nav, .sky-plane-area[data-storm='1'] .nav { display: inline; }
     .sky-plane-area[data-storm='1']:is([data-time='morning'], [data-time='afternoon']) .nav { fill-opacity: 0.75; }
-    @keyframes sky-plane-blink {
-      0%  { opacity: 1; }
-      12% { opacity: 0; }
-    }
     @media (prefers-reduced-motion: reduce) {
       .sky-plane-area { display: none; }
     }
@@ -281,6 +279,21 @@ export class SkyPlane {
   readonly flying = signal(false);
   /** ms already flown when (re)mounting mid-flight → negative animation-delay. */
   readonly elapsed = signal(0);
+  /** Which nav light is on: each flashes for 168 ms every 1.4 s, the white one half-way between the red one's flashes.
+   *  A timer, not a CSS animation: inside an SVG that cannot run on the compositor, so two dots that change four times
+   *  in 1.4 s had the browser restyle and repaint the page on every refresh of the screen, all night long. */
+  readonly lit = signal<'red' | 'white' | ''>('');
+  private readonly blink = effect(onCleanup => {
+    if (!this.flying() || !(this.time() === 'night' || this.storm())) return;
+    let id: ReturnType<typeof setTimeout>;
+    const turn = () => {
+      const p = Date.now() % 1400;
+      this.lit.set(p < 168 ? 'red' : p >= 700 && p < 868 ? 'white' : '');
+      id = setTimeout(turn, [168, 700, 868, 1400].find(t => t > p)! - p);
+    };
+    turn();
+    onCleanup(() => clearTimeout(id));
+  });
   cfg: Route = ROUTES['east'];
   private st = { started: 0, next: 0 };
   private timer?: number;

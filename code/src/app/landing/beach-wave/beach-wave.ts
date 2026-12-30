@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { layerReady, mountLayer, onSceneMix, sceneDissolving, sceneShare, unmountLayer } from '../scene-fade';
+import { easeStep, onTick } from '../scene-clock';
 
 /** Frames in each surf loop, and how long a frame lasts (the night sea is slower): as artifacts/make-beach-wave.py bakes them. */
 const N = 144, FRAME_MS: Record<string, number> = { night: 110 }, DEFAULT_MS = 85;
@@ -14,6 +15,21 @@ let pos = 0;
 
 interface Reel { time: string; dec: any; frame: any; idx: number; busy: boolean; }
 
+/** Does this browser's decoder keep the picture's transparency? Safari 27's does not: every see-through pixel came back
+ *  solid black, a black box round the surf (Robb, Dec 30 2026). (More than half of every frame is see-through, and which
+ *  half changes from frame to frame, so it cannot be cut out again with a mask.) Asked once; if not, the landing falls
+ *  back to the plain CSS image, which Safari shows correctly. */
+let alphaOk: Promise<boolean> | undefined;
+const keepsAlpha = (dec: any): Promise<boolean> => (alphaOk ??= (async () => {
+  const { image } = await dec.decode({ frameIndex: 0 });
+  const c = document.createElement('canvas'); c.width = 326; c.height = 204;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(image, 0, 0, 326, 204); image.close?.();
+  const px = g.getImageData(0, 0, 326, 204).data;
+  for (let i = 3; i < px.length; i += 4) if (px[i] === 0) return true;
+  return false;
+})());
+
 /** The surf loops, fetched and opened once each. Module scope, so the landing can have a time's loop IN HAND before it
  *  starts a change of scene (`prepareSurf`): the loop is ~1 MB from blob storage, and when it arrived after the scene
  *  had changed, the old time's surf stood on the new bay as a dark or pale block, then faded out and popped back
@@ -27,6 +43,7 @@ function reelFor(time: string): Promise<Reel | null> {
       if (!res.ok) throw new Error('surf ' + res.status);
       const dec = new (globalThis as any).ImageDecoder({ data: await res.arrayBuffer(), type: 'image/webp', preferAnimation: true });
       await dec.tracks.ready;
+      if (!(await keepsAlpha(dec))) return null;
       return { time, dec, frame: null, idx: -1, busy: false } as Reel;
     })().catch(() => null);
     REELS.set(time, p);
@@ -78,7 +95,7 @@ export class BeachWave {
   private cur: Reel | null = null;
   private old: Reel | null = null;
   private fadeAt = 0;
-  private raf = 0;
+  private halt?: () => void;
   private last = 0;
   private want = '';
   private dead = false;
@@ -93,13 +110,12 @@ export class BeachWave {
       // (during a change of scene the surf is redrawn on the dissolve's own clock, so its mix is this frame's)
       destroyRef.onDestroy(onSceneMix(() => { if (this.old) this.step(performance.now()); }));
       this.go(this.time());
-      const tick = (now: number) => { this.step(now); this.raf = requestAnimationFrame(tick); };
-      this.raf = requestAnimationFrame(tick);
+      this.halt = onTick(now => this.step(now), { next: now => this.nextStep(now), early: 0 });
     });
-    effect(() => { const t = this.time(); if (this.raf) this.go(t); });
-    effect(() => { const t = this.next(); if (t && this.raf) this.prepare(t); });
+    effect(() => { const t = this.time(); if (this.halt) this.go(t); });
+    effect(() => { const t = this.next(); if (t && this.halt) this.prepare(t); });
     destroyRef.onDestroy(() => {
-      this.dead = true; cancelAnimationFrame(this.raf); unmountLayer('surf');
+      this.dead = true; this.halt?.(); unmountLayer('surf');
       // (the loops stay open, at module scope, for the next visit to the desk; only the frames in hand are let go)
       this.cur?.frame?.close?.(); this.old?.frame?.close?.();
       if (this.cur) { this.cur.frame = null; this.cur.idx = -1; } if (this.old) { this.old.frame = null; this.old.idx = -1; }
@@ -160,6 +176,17 @@ export class BeachWave {
     } catch { /* keep the frame it has */ } finally { r.busy = false; }
   }
 
+  /** When there is something new to draw: the loop's next picture is due. While the picture is being changed, the sea is
+   *  building or settling, or the frame wanted is not decoded yet, sooner. */
+  private nextStep(now: number): number {
+    const cur = this.cur;
+    if (!cur) return now + 60;
+    if (this.old) return now;
+    if (!cur.frame || Math.abs(this.rough() - this.roughNow) > 0.01) return now + 27;
+    const ms = FRAME_MS[cur.time] ?? DEFAULT_MS, at = pos + (now - this.last) / ms;
+    return now + (Math.floor(at) + 1 - at) * ms;
+  }
+
   private step(now: number): void {
     const cur = this.cur;
     if (!cur) { this.last = now; return; }
@@ -167,7 +194,8 @@ export class BeachWave {
     const dt = this.last ? Math.min(250, now - this.last) : 0; this.last = now;
     pos = (pos + dt / (FRAME_MS[cur.time] ?? DEFAULT_MS)) % N;
     const idx = Math.floor(pos);
-    void this.decode(cur, idx);
+    // (its picture is drawn as soon as it is decoded, not at the next step, which may be a whole picture later)
+    if (cur.idx !== idx) void this.decode(cur, idx).then(() => { if (!this.dead && cur === this.cur && !this.old) this.paint(false, 1, false); });
     // (the dissolve follows the SCENE's, read off the two scene images each frame: how much of the view is the new
     //  time's picture is how much of the surf is the new time's surf. On a clock of its own, started when its frame
     //  was decoded, the surf ran behind the scene: the old surf stood on the new bay as a dark or pale block. Robb.)
@@ -177,7 +205,13 @@ export class BeachWave {
     const fading = !!this.old && (early || share < 0.995) && now - this.fadeAt < 3000;
     if (this.old && fading) void this.decode(this.old, idx);
     if (this.old && !fading) { this.old.frame?.close?.(); this.old.frame = null; this.old.idx = -1; this.old = null; }
-    const g = this.cv().nativeElement.getContext('2d');
+    this.roughNow += (this.rough() - this.roughNow) * easeStep(0.03, dt / 1000);
+    this.paint(early, share, fading);
+  }
+
+  private paint(early: boolean, share: number, fading: boolean): void {
+    const cur = this.cur, g = this.cv().nativeElement.getContext('2d');
+    if (!cur) return;
     if (!g || !cur.frame) return;
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, 326, 204);
     if (this.old?.frame && fading) {
@@ -189,7 +223,6 @@ export class BeachWave {
     // ROUGH SEA (Robb, Dec 21: bigger white edges in a storm and in wind, on this shore too). The loops are baked, so
     // the foam cannot be re-made; it is thickened instead: the frame's brightest parts (the foam) are added back on
     // top, a little spread out, so the white line is heavier and wider. Eased in and out with the weather.
-    this.roughNow += (this.rough() - this.roughNow) * 0.03;
     const fx = this.fx().nativeElement.getContext('2d');
     if (fx) {
       fx.clearRect(0, 0, 326, 204);

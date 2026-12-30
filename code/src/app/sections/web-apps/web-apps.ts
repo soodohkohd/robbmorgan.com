@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { SectionShell } from '../section-shell/section-shell';
 import { TabItem, TabNav } from '../tab-nav/tab-nav';
 import { AGENT_ANATOMY_INTRO, AGENT_ANATOMY_TABS } from './agent-anatomy.content';
+import { CATCH_FIRE_INTRO, CATCH_FIRE_TABS } from './catch-fire.content';
 import { LOOM_INTRO, LOOM_TABS } from './loom.content';
 
 interface Topic {
@@ -50,9 +51,18 @@ export class WebApps implements AfterViewInit {
 
   readonly topics: readonly Topic[] = [
     {
+      slug: 'catch-fire',
+      label: 'Catch Fire',
+      title: 'Catch Fire: A Game You Can Only Play in Person',
+      wip: true,
+      intro: CATCH_FIRE_INTRO,
+      // bodyHtml omitted — this topic renders the Catch Fire sub-tabs instead.
+    },
+    {
       slug: 'loom',
       label: 'Loom',
       title: 'Loom: Defeating Model Staleness Without Retraining',
+      hidden: true, // Robb, 2026-12-30: Catch Fire took its place
       wip: true,
       intro: LOOM_INTRO,
       // bodyHtml omitted — this topic renders the Loom sub-tabs instead.
@@ -128,11 +138,15 @@ export class WebApps implements AfterViewInit {
    *  loom.content.ts, which mirrors the project's DESIGN.md + RESULTS.md. */
   readonly loomTabs: readonly SubTab[] = LOOM_TABS;
 
+  /** Sub-tabs shown only when the Catch Fire topic is selected (catch-fire.content.ts). */
+  readonly fireTabs: readonly SubTab[] = CATCH_FIRE_TABS;
+
   selectedSlug = signal<string>(this.topics[0].slug);
   selectedEpicSlug = signal<string>(this.epicTabs[0].slug);
   selectedNineSlug = signal<string>(this.nineTabs[0].slug);
   selectedAgentSlug = signal<string>(this.agentTabs[0].slug);
   selectedLoomSlug = signal<string>(this.loomTabs[0].slug);
+  selectedFireSlug = signal<string>(this.fireTabs[0].slug);
 
   selectedTopic = computed<Topic>(
     () => this.topics.find(t => t.slug === this.selectedSlug()) ?? this.topics[0],
@@ -154,16 +168,21 @@ export class WebApps implements AfterViewInit {
     () => this.loomTabs.find(t => t.slug === this.selectedLoomSlug()) ?? this.loomTabs[0],
   );
 
+  selectedFireTab = computed<SubTab>(
+    () => this.fireTabs.find(t => t.slug === this.selectedFireSlug()) ?? this.fireTabs[0],
+  );
+
   /* ---------- prev/next across the sub-tabs of a topic ----------
    * Mirrors the chapter nav on The Desk: a reader who finishes a section
    * gets a way forward without going back up to the tab strip. Only the
    * sub-tabs move; the top-level pills stay a deliberate choice.
    *
-   * Four topics own their own selection signal, but only one renders at a
+   * Five topics own their own selection signal, but only one renders at a
    * time, so these resolve "whichever group is live" and the template binds
    * a single nav. */
   private activeSubTabs = computed<readonly SubTab[] | null>(() => {
     switch (this.selectedSlug()) {
+      case 'catch-fire':    return this.fireTabs;
       case 'loom':          return this.loomTabs;
       case 'agent-anatomy': return this.agentTabs;
       case 'nine':          return this.nineTabs;
@@ -175,6 +194,7 @@ export class WebApps implements AfterViewInit {
   /** Slug of the live sub-tab, whichever group is showing. */
   private activeSubSlug = computed<string | null>(() => {
     switch (this.selectedSlug()) {
+      case 'catch-fire':    return this.selectedFireSlug();
       case 'loom':          return this.selectedLoomSlug();
       case 'agent-anatomy': return this.selectedAgentSlug();
       case 'nine':          return this.selectedNineSlug();
@@ -225,6 +245,7 @@ export class WebApps implements AfterViewInit {
     const section = params.get('section');
     if (section && this.activeSubTabs()?.some(t => t.slug === section)) {
       switch (this.selectedSlug()) {
+        case 'catch-fire':    this.selectedFireSlug.set(section); break;
         case 'loom':          this.selectedLoomSlug.set(section); break;
         case 'agent-anatomy': this.selectedAgentSlug.set(section); break;
         case 'nine':          this.selectedNineSlug.set(section); break;
@@ -284,6 +305,7 @@ export class WebApps implements AfterViewInit {
     this.selectedNineSlug.set(this.nineTabs[0].slug);
     this.selectedAgentSlug.set(this.agentTabs[0].slug);
     this.selectedLoomSlug.set(this.loomTabs[0].slug);
+    this.selectedFireSlug.set(this.fireTabs[0].slug);
     this.selectedSlug.set(slug);
     this.scrollAfterSelect();
   }
@@ -314,6 +336,12 @@ export class WebApps implements AfterViewInit {
     this.scrollAfterSelect();
   }
 
+  /** Sub-tab click inside the Catch Fire topic. Same landing as the others. */
+  selectFire(slug: string): void {
+    this.selectedFireSlug.set(slug);
+    this.scrollAfterSelect();
+  }
+
   /** Prev/next click from the nav at the foot of a sub-tab body. Routes to
    *  whichever sub-tab group the current topic owns.
    *
@@ -322,6 +350,7 @@ export class WebApps implements AfterViewInit {
    *  brought them forward was &mdash; instead of at its top. */
   selectSubTab(slug: string, scrollToBottom = false): void {
     switch (this.selectedSlug()) {
+      case 'catch-fire':    this.selectedFireSlug.set(slug); break;
       case 'loom':          this.selectedLoomSlug.set(slug); break;
       case 'agent-anatomy': this.selectedAgentSlug.set(slug); break;
       case 'nine':          this.selectedNineSlug.set(slug); break;

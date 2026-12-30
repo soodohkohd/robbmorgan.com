@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, afterNextRender, inject, viewChild,
+  ChangeDetectionStrategy, Component, computed, effect, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild,
 } from '@angular/core';
 import { seasonalShown } from '../../seasonal';
 
@@ -303,6 +303,7 @@ export class Fireworks {
   private muzzles: Muzzle[] = [];
   private raf = 0;
   private last = 0;
+  private readonly running = signal(false);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -315,11 +316,19 @@ export class Fireworks {
         for (let t = now - WARM_MS; t < now; t += WARM_STEP) this.frame(t);
         muted = false;
       }
+      this.running.set(true);
+    });
+    // (only while there IS a show: the component is on the desk every night of the year, and an idle loop still had the
+    //  browser do a whole frame's work on every refresh of the screen)
+    effect(onCleanup => {
+      if (!this.running() || !this.theme()) return;
+      this.last = 0;
       const tick = (t: number) => {
         this.raf = requestAnimationFrame(tick);
         this.frame(t);
       };
       this.raf = requestAnimationFrame(tick);
+      onCleanup(() => cancelAnimationFrame(this.raf));
     });
     destroyRef.onDestroy(() => {
       cancelAnimationFrame(this.raf);

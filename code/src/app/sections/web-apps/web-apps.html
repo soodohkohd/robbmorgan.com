@@ -25,7 +25,17 @@
       <p class="topic-intro" [innerHTML]="selectedTopic().intro"></p>
     }
 
-    @if (selectedSlug() === 'loom') {
+    @if (selectedSlug() === 'catch-fire') {
+      <!-- Catch Fire sub-tabs (idea / one light / device / count / rules / privacy) -->
+      <app-tab-nav
+        variant="sub"
+        ariaLabel="Catch Fire topics"
+        [items]="fireTabs"
+        [selected]="selectedFireSlug()"
+        (pick)="selectFire($event)"
+      />
+      <div class="topic-body" [innerHTML]="selectedFireTab().bodyHtml"></div>
+    } @else if (selectedSlug() === 'loom') {
       <!-- Loom sub-tabs (question / probe / results / failure split / store / integrity / limits) -->
       <app-tab-nav
         variant="sub"

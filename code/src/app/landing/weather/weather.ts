@@ -138,6 +138,7 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
 }
 
 import { armThunder, setRain, setWind, thunder } from './thunder';
+import { onTick, steady } from '../scene-clock';
 
 @Component({
   selector: 'app-weather',
@@ -656,7 +657,7 @@ export class WeatherFx {
   private strikeTimer?: ReturnType<typeof setTimeout>;
   private unmountTimer = 0;
   private rainTimer = 0;
-  private raf = 0;
+  private halt?: () => void;
   private last = 0;
   private drops: Drop[] = [];
   private dots: Dot[] = [];
@@ -705,7 +706,7 @@ export class WeatherFx {
     effect(() => {
       const k = this.kind();
       const raining = (k === 'rain' || k === 'storm') && this.part() === 'glass';
-      if (raining && !this.raf) {
+      if (raining && !this.halt) {
         // the glass is already beaded when you arrive
         for (let i = 0; i < (this.kind() === 'storm' ? 500 : 160); i++) {
           const [x0, y0, x1, y1] = this.pane();
@@ -717,9 +718,9 @@ export class WeatherFx {
             wob: Math.random() * 6.28, lastTrail: 0, bottom: y1 });
         }
         this.last = performance.now();
-        this.raf = requestAnimationFrame(t => this.frame(t));
+        this.halt = onTick(t => this.frame(t), steady(60));
       }
-      if (!raining && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; this.drops = []; this.dots = []; this.streaks = []; this.trails = []; this.clear(); }
+      if (!raining && this.halt) { this.halt(); this.halt = undefined; this.drops = []; this.dots = []; this.streaks = []; this.trails = []; this.clear(); }
     });
     // storm: lightning now and then (the 'outside' part owns it)
     effect(() => {
@@ -760,7 +761,7 @@ export class WeatherFx {
       };
       arm();
     });
-    inject(DestroyRef).onDestroy(() => { cancelAnimationFrame(this.raf); clearTimeout(this.strikeTimer); this.destroyCbs.forEach(f => f()); });
+    inject(DestroyRef).onDestroy(() => { this.halt?.(); clearTimeout(this.strikeTimer); this.destroyCbs.forEach(f => f()); });
   }
 
   /** One strike: the clouds light up from a random spot high in the sky and
@@ -822,6 +823,7 @@ export class WeatherFx {
     if (!crawl) thunder(withBolt, this.strike().x, at?.near);                       // distant thunder, a second or two later
     // (told to the desk: a bolt that is SEEN can make the monitor's power flicker; landing.ts listens)
     if (withBolt) window.dispatchEvent(new CustomEvent('desk-lightning', { detail: { near: !!at?.near } }));
+    window.dispatchEvent(new CustomEvent('desk-strike', { detail: dur }));   // (landing.ts brings on the palms' silhouettes)
     this.flashing.set(true);
     clearTimeout(this.flashOff);
     this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);
@@ -894,7 +896,6 @@ export class WeatherFx {
   }
 
   private frame(now: number): void {
-    this.raf = requestAnimationFrame(t => this.frame(t));
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     const storm = this.kind() === 'storm';

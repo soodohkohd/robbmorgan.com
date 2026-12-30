@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 
 import { Analytics } from '../../analytics.service';
+import { FULL, onTick } from '../scene-clock';
 
 /**
  * A seagull visits the windowsill OUTSIDE the right window. Everything on
@@ -147,6 +148,18 @@ export class Seagull {
       else if (!nextVisitAt) nextVisitAt = now + rand(FIRST_MS);
       this.later(Math.max(0, nextVisitAt - now), () => this.visit());
     }
+    // IN THE AIR the page runs at the screen's full rate. The wingbeats are animated pictures of ~90 frames a second, and
+    // the browser moves those on in step with the page's own frames: with the canvas layers on their slower clock
+    // (scene-clock.ts) a third of the wing pictures were skipped, unevenly, and the take-off looked wrong (Robb).
+    // (the opacity change, far too small to see, is what makes each of those frames count: an empty one is thrown away)
+    effect(onCleanup => {
+      if (this.phase() !== 'flying') return;
+      let odd = false;
+      onCleanup(onTick(() => {
+        const el = this.bird()?.nativeElement;
+        if (el) el.style.opacity = (odd = !odd) ? '0.9999' : '1';
+      }, FULL));
+    });
     // the storm breaks while it sits there: off it goes
     effect(() => {
       if (!this.storm()) return;

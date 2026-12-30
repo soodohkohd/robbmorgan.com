@@ -437,7 +437,7 @@
          flash turns them up for its own length (weather.ts strike), so a strike behind the palms shows them as dark
          SILHOUETTES against the lit sky instead of lighting them with it (Robb). Synced like the green copies. -->
     @if (silPalms()) {
-      <div class="palm-sils" [class.glow]="palmGlow()" aria-hidden="true">
+      <div class="palm-sils" [class.on]="silsOn()" [class.glow]="palmGlow()" aria-hidden="true">
       <!-- (the trunks too, Robb: each segment once more, cut to the trunk alone) -->
       @for (t of palmTrunks; track t.key) {
         @for (sg of t.segs; track $index) {

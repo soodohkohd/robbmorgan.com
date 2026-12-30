@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
+import { easeStep, onTick, steady } from '../scene-clock';
 
 /** The layer's box in scene px (x0, y0, x1, y1) and the horizon row: must
  *  match BOX / HORIZON in artifacts/make-ocean-flow.py. */
@@ -297,7 +298,8 @@ export class OceanFlow {
   private texWater: WebGLTexture | null = null;
   private texMask: WebGLTexture | null = null;
   private texCalm: WebGLTexture | null = null;
-  private raf = 0;
+  private halt?: () => void;
+  private drawnAt = 0;
   private load = 0;
   private unmask = 0;
   private unfollow?: () => void;
@@ -450,7 +452,8 @@ export class OceanFlow {
     if (!gl) return;
     gl.uniform1f(this.uT, (performance.now() - T0) / 1000);
     // (eased in and out over a few seconds, so the sea builds and settles with the weather)
-    stormNow += (this.storm() - stormNow) * 0.02;
+    const at = performance.now(), sec = this.drawnAt ? Math.min(0.25, (at - this.drawnAt) / 1000) : 0; this.drawnAt = at;
+    stormNow += (this.storm() - stormNow) * easeStep(0.02, sec);
     gl.uniform1f(this.uStorm, stormNow);
     // the white water's colour: paler in a storm in the evening and at night, so it is seen (STORM_FOAM)
     const fc = FOAM_COLOR[this.shown] ?? FOAM_COLOR['afternoon'], sf = STORM_FOAM[this.shown] ?? fc;
@@ -475,10 +478,10 @@ export class OceanFlow {
   }
 
   private start(): void {
-    if (this.raf || !this.ready() || document.hidden) return;
-    const tick = () => { this.draw(); this.raf = requestAnimationFrame(tick); };
-    this.raf = requestAnimationFrame(tick);
+    if (this.halt || !this.ready() || document.hidden) return;
+    // (the water moves a few px a second, a fraction of a pixel per frame: 30 a second is plenty)
+    this.halt = onTick(() => this.draw(), steady(30));
   }
 
-  private stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; }
+  private stop(): void { this.halt?.(); this.halt = undefined; }
 }

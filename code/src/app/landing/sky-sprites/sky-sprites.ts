@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, isDevMode, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
+import { onTick, steady } from '../scene-clock';
 
 const W = 1670, H = 200, CQW = 100 / 1670;
 /** The cloud sprites (code/public/sky/cloud-<n>.png, from artifacts/make-cloud-sprites.py): [w, h] scene px. */
@@ -793,7 +794,7 @@ export class SkySprites {
   private cover = 0;
   glassUrl(): string { return 'url(/glass/mask-afternoon.png)'; }   // (one file: the four are identical)
   maskUrl(): string { return `url(/sky/mask-${SKIES[this.time()]?.mask ?? this.time()}.png)`; }
-  private raf = 0;
+  private halt?: () => void;
   private load = 0;
 
   constructor() {
@@ -1308,12 +1309,10 @@ export class SkySprites {
   }
 
   private start(): void {
-    if (this.raf || !this.ready() || document.hidden) return;
-    let last = 0;
-    const tick = (now: number) => { if (now - last > 66) { last = now; this.draw(); } this.raf = requestAnimationFrame(tick); };
-    this.raf = requestAnimationFrame(tick);
+    if (this.halt || !this.ready() || document.hidden) return;
+    this.halt = onTick(() => this.draw(), steady(15));
   }
-  private stop(): void { cancelAnimationFrame(this.raf); this.raf = 0; }
+  private stop(): void { this.halt?.(); this.halt = undefined; }
 }
 /** Dev only: `?clouds=<px>` starts every deck that far along. */
 export function devDrift(time: string, px: number): void { const s = SKIES[time]; if (s) drift[time] = s.decks.map(k => (k.start ?? 0) + px * (k.abs ?? k.speed)); }

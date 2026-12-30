@@ -2508,6 +2508,11 @@ app-landing .scene .palm-sil { filter: brightness(0); opacity: 0; pointer-events
 app-landing .scene .palm-sil.glow { filter: brightness(0) invert(1) sepia(0.25) hue-rotate(175deg); }   /* (screened on as one layer: .palm-sils) */
 /* (blended as ONE layer, cut out round the window post: the crowns swing behind it, and their green tinted its highlight) */
 app-landing .scene .palm-greens { mix-blend-mode: color; opacity: 0.4; }
+/* (unseen between flashes, so the browser is told to skip them: they stay built and keep their clocks, landing.ts silsOn.
+   Chrome / Edge only: in Safari it saves nothing and made the start of a flash rougher; Firefox is untested) */
+@supports (not (font: -apple-system-body)) and (not (-moz-appearance: none)) {
+  app-landing .scene .palm-sils:not(.on) { content-visibility: hidden; }
+}
 app-landing .scene .palm-sils.glow { mix-blend-mode: screen; }   /* (and the lightning's copies: a flash drew the leaves behind the post on the frame. Robb, Dec 30) */
 app-landing .scene .palm-greens, app-landing .scene .palm-sils {
   position: absolute; inset: 0; pointer-events: none;
