@@ -2749,12 +2749,16 @@ app-landing .scene .beach-wave.live { opacity: 1 !important; }
    rim of light on the things in front of the window during a seen bolt.
    Selectors carry .room so they outrank the component's own .room rule.
    ============================================================ */
-/* (the iPhone does NOT flicker, Robb: it runs on its own battery. Its screen is cut out of this layer: a third
-   mask, the phone's outline in % of the scene, excluded like the glass.) */
+/* (the iPhone does NOT flicker, Robb: it runs on its own battery. Its SCREEN is cut out of this layer: a third
+   mask, the screen's exact outline (phone/mask.webp, as for its apps, at .phone-app's box), excluded like the glass.
+   A looser shape round the whole phone left a rim of lit desk beside it.) */
 app-weather .room.roomdark { background: rgb(5, 5, 8); opacity: 0; animation: none; display: block !important;
-  --phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='63.5,72.9 71.6,74.7 69.5,92.4 60,89.6' stroke='%23000' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --phone: url(/phone/mask.webp);
   -webkit-mask-image: linear-gradient(#000, #000), var(--lglass), var(--phone);
-  mask-image: linear-gradient(#000, #000), var(--lglass), var(--phone); }
+  mask-image: linear-gradient(#000, #000), var(--lglass), var(--phone);
+  /* (1004 / (1670 - 192), 684 / (941 - 186): how a mask smaller than its box is placed in %) */
+  -webkit-mask-size: 100% 100%, 100% 100%, 11.497% 19.766%; mask-size: 100% 100%, 100% 100%, 11.497% 19.766%;
+  -webkit-mask-position: 0 0, 0 0, 67.930% 90.596%; mask-position: 0 0, 0 0, 67.930% 90.596%; }
 /* (contrast + brightness on what is behind it, not a flat wash: what already catches light in the room, the mug's
    rim, the gilt on the books, the pen, the radio's dial and trim, the paper, flares; the dark wood stays dark) */
 app-weather .room.roomhi { opacity: 0; animation: none; display: block !important;
