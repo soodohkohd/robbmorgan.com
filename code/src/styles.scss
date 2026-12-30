@@ -513,6 +513,25 @@ app-landing .monitor-blackout {
    banner stays inside the phone outline even with the device's tilt.
    ============================================================ */
 
+/* Robb's apps on the iPhone, under the banner (landing.ts "phone apps"). The box is BOX in artifacts/make-phone-apps.py,
+   scene px 1004-1196 x 684-870; the picture in it: landing/phone-screen/. */
+.phone-app {
+  position: absolute;
+  left: calc(1004 / 1670 * 100%);
+  top: calc(684 / 941 * 100%);
+  width: calc(192 / 1670 * 100%);
+  height: calc(186 / 941 * 100%);
+  pointer-events: none;
+  /* it opens and closes as on an iPhone: out of the home screen, and back into it */
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.22);
+  transform-origin: 52% 42%;
+  transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.22s ease 0.16s, visibility 0s 0.45s;
+}
+.phone-app.is-visible { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .phone-app { transform: none; } }
+
 .message-notification-image {
   position: absolute;
   /* Perspective-warped PNG with the softening tint baked in.

@@ -27,6 +27,10 @@ export class DeskStateService {
   /** Wall-clock ms when the next iPhone notification should fire. */
   nextNotificationAt?: number;
 
+  /** The app open on the iPhone (its place in the row; undefined = home screen) and when that changes next. */
+  phoneApp?: number;
+  phoneAppAt?: number;
+
   /** True once the initial all-three-bird flight has fired this tab session. */
   firstFlightDone = false;
   /** Per-bird active flag for the current/most-recent flight (leader,

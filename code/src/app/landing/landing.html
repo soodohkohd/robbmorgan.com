@@ -351,6 +351,9 @@
     </div>
 
 
+    <!-- iPhone: now and then it opens Robb's own apps, one after the other, swiping between them (landing.ts "phone
+         apps"). BEFORE the message banner, which always lies on top. -->
+    <app-phone-screen class="phone-app" [class.is-visible]="phoneOpen()" [apps]="phoneApps" [slide]="phoneSlide()" [open]="phoneOpen()" aria-hidden="true" />
     <!-- iPhone "New Message" notification — pre-rendered image
          (opaque, perspective-warped, tint baked in). One element
          only so alignment is guaranteed. -->

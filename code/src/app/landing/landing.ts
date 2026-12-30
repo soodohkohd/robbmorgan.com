@@ -20,6 +20,7 @@ import { Thanksgiving } from './thanksgiving/thanksgiving';
 import { Halloween } from './halloween/halloween';
 import { PalmLights, type PalmLightGroup } from './palm-lights/palm-lights';
 import { PALM_LIGHTS } from './palm-lights/palm-lights.data';
+import { PhoneScreen } from './phone-screen/phone-screen';
 import { PalmTrunkLights } from './palm-lights/palm-trunk-lights';
 import { OceanFlow } from './ocean-flow/ocean-flow';
 import { prepareSurf } from './beach-wave/beach-wave';
@@ -311,7 +312,7 @@ function weatherAssets(time: string, weather: string): string[] {
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx],
+  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, PhoneScreen, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -806,6 +807,8 @@ export class Landing {
         }
       });
 
+      this.runPhoneApps();
+
       // Birds: restore per-bird state from service so a mid-flight
       // remount keeps the same formation visible.
       this.leaderActive.set(this.deskState.birdActives[0]);
@@ -991,6 +994,35 @@ export class Landing {
         this.scheduleNextNotification();
       }, 4000);
     }, delay);
+  }
+
+  /* ---------- phone apps ----------
+     Every 20-30 s (random) the iPhone on the desk opens Life Clock, swipes on to TALC, then to Catch Fire, 9 s each, and
+     closes (Robb, Dec 30 2026). Pictures: artifacts/make-phone-apps.py. It runs on its own clock, apart from the
+     message banner, which is drawn on top. Where it is survives a trip to a content page. Dev only: ?phone runs it
+     fast (opens after 3 s, 3 s each). */
+  readonly phoneApps = ['life-clock', 'talc', 'catch-fire'];
+  phoneOpen = signal(this.deskState.phoneApp !== undefined);
+  phoneSlide = signal(this.deskState.phoneApp ?? 0);
+  private phoneTimer?: number;
+  private runPhoneApps(): void {
+    const quick = isDevMode() && new URLSearchParams(location.search).has('phone');
+    const pause = () => quick ? 3000 : 20_000 + Math.random() * 10_000, hold = quick ? 3000 : 9000;
+    const wait = (ms: number) => {
+      this.deskState.phoneAppAt = Date.now() + ms;
+      this.phoneTimer = window.setTimeout(step, ms);
+    };
+    const step = () => {
+      const next = this.phoneOpen() ? this.phoneSlide() + 1 : 0;
+      const open = next < this.phoneApps.length;
+      if (open) this.phoneSlide.set(next);
+      else setTimeout(() => this.phoneSlide.set(0), 700);       // back to the first app, once it has shrunk out of sight
+      this.phoneOpen.set(open);
+      this.deskState.phoneApp = open ? next : undefined;
+      wait(open ? hold : pause());
+    };
+    wait(this.deskState.phoneAppAt === undefined ? pause() : Math.max(0, this.deskState.phoneAppAt - Date.now()));
+    this.destroyRef.onDestroy(() => clearTimeout(this.phoneTimer));
   }
 
   /** Toggle ambient playback via the root-scoped service so the
