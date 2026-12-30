@@ -197,7 +197,7 @@ def build():
     for x in (2.35, 7.9): box(x, .6, 0, x + .15, 3.25, 2.38, STEEL)
     box(2.6, 3.9, 0, 9.4, 11.0, .035, RUG, .01)
     y = 6.0
-    for k, u, w, h in (('cs50p', 7.05, 1.62, .956), ('cs50x', 4.7, 1.62, .956), ('calarts', 2.45, 1.4, 1.07)): picture(k, SOUTH_OFFICE, u, 4.95, w, h)
+    for k, u, w, h in (('cs50p', 6.05, 1.62, .956), ('cs50x', 3.3, 1.62, .956), ('calarts', 4.8, 1.4, 1.07)): picture(k, SOUTH_OFFICE, u, 3.05 if k == 'calarts' else 4.95, w, h)      # (as rehung: finish.py HANG)
     model('modern_wooden_cabinet', .95, 6.3, 0, 90, .68)
     model('Camera_01', 1.05, 5.0, 1.52, 100); model('potted_plant_04', .9, 7.9, 1.52, 0, 1.15); model('mantel_clock_01', .9, 6.4, 1.52, 90)
     model('industrial_pipe_lamp', .9, 4.1, 1.52, 60, 1.1)

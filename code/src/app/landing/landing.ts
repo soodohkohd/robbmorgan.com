@@ -1,10 +1,11 @@
+import { circle, outline, Outline } from './outline';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AmbientAudioService } from '../ambient-audio.service';
 import { Analytics } from '../analytics.service';
 import { availableThemes, liveTheme, PICKS_KEY, savedPicks, SEASONAL, seasonalShown, seasonPick, type SeasonTheme } from '../seasonal';
-import { DeskStateService } from './desk-state.service';
+import { BIRDS_BEFORE, BIRDS_MS, DeskStateService, birdPath } from './desk-state.service';
 import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
 import { NightSky } from './night-sky/night-sky';
@@ -31,7 +32,7 @@ import { SkySprites, devDrift } from './sky-sprites/sky-sprites';
 import { SkyPlane } from './sky-plane/sky-plane';
 import { Sailboat } from './sailboat/sailboat';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
-import { Rooms, atDesk, mapOpen } from './rooms/rooms';
+import { Rooms, atDesk, inOffice, mapOpen } from './rooms/rooms';
 import type { Look } from './rooms/rooms.data';
 import { Seagull } from './seagull/seagull';
 import { WeatherFx, type Weather } from './weather/weather';
@@ -57,13 +58,10 @@ interface Spot {
   phoneOnly?: true;
   /** On the desk scene: look there instead of opening `route`. */
   look?: Look;
-  /** Polygon points string ("x,y x,y x,y x,y") in % (0-100) of the
-   *  hotspot's bbox. Sharp-cornered shapes (resume paper, etc.). */
-  polygon?: string;
-  /** SVG path data in objectBoundingBox 0-1 units. Use for shapes
-   *  with curves (rounded corners). When set, an SVG <clipPath> is
-   *  generated and the button is clipped to it via clip-path: url(). */
-  path?: string;
+  /** The object's outline (outline.ts): the button's box, its clip and the drawn line all come from it. */
+  shape?: Outline;
+  /** Where the label stands, in % of the scene (default: the middle of the outline's box). */
+  at?: readonly [number, number];
 }
 
 type CaptureState = 'idle' | 'naming' | 'capturing' | 'done';
@@ -838,6 +836,7 @@ export class Landing {
         this.birdAnimationDelay.set(`-${elapsed}ms`);
         this.flightInProgress = true;
         this.birdsFlying.set(true);
+        this.birdsTimeoutId = window.setTimeout(() => this.endBirdFlight(), this.flightDurationMs - elapsed);
       } else if (nextFlightAt !== undefined && nextFlightAt > now) {
         // Still in the inter-flight wait — schedule for the remaining time.
         this.birdsTimeoutId = window.setTimeout(
@@ -867,6 +866,7 @@ export class Landing {
     this.birdsFlying.set(false);
 
     // Decide active set
+    const first = !this.deskState.firstFlightDone;
     let activeIndices: Set<number>;
     if (!this.deskState.firstFlightDone) {
       activeIndices = new Set([0, 1, 2]);
@@ -916,9 +916,14 @@ export class Landing {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         this.flightInProgress = true;
+        // (on the first load they are just coming into the desk's view, as they always did)
+        const into = first ? 40_000 * BIRDS_BEFORE : 0;
+        this.birdAnimationDelay.set(`-${into}ms`);
         this.birdsFlying.set(true);
-        this.deskState.flightStartedAt = Date.now();
+        this.deskState.flightStartedAt = Date.now() - into;
         this.deskState.nextFlightAt = undefined;
+        this.deskState.birds.set({ started: this.deskState.flightStartedAt, actives, starts: this.deskState.birdStarts });
+        this.birdsTimeoutId = window.setTimeout(() => this.endBirdFlight(), this.flightDurationMs - into);
       });
     });
   }
@@ -945,19 +950,15 @@ export class Landing {
     return positions;
   }
 
-  /** Fires when any of the three birds' translate animations completes.
-   *  Debounced via flightInProgress so simultaneous animationend events
-   *  only schedule the next flight once. Inter-flight delay 30-120s. */
-  onBirdFlightEnd(event: AnimationEvent): void {
+  /** The flight is over, by the clock (not by an animation's end: with the visitor in another room the desk is not drawn
+   *  and its animations end nowhere). Inter-flight delay 30-120s, less the way they now come from further off. */
+  private endBirdFlight(): void {
     if (!this.flightInProgress) return;
-    const name = event.animationName;
-    if (name !== 'bird-soar'
-        && name !== 'bird-soar-companion'
-        && name !== 'bird-soar-companion-2') return;
+    this.deskState.birds.set(null);
     this.flightInProgress = false;
     this.birdsFlying.set(false);
 
-    const delay = 30_000 + Math.random() * 90_000;
+    const delay = 10_000 + Math.random() * 90_000;
     this.deskState.flightStartedAt = undefined;
     this.deskState.nextFlightAt = Date.now() + delay;
     this.birdsTimeoutId = window.setTimeout(() => this.startBirdFlight(), delay);
@@ -968,6 +969,7 @@ export class Landing {
    *  blocked on the very first scheduled fire if the user hasn't
    *  interacted with the page yet — falls silent in that case. */
   private playNotificationSound(): void {
+    if (!inOffice()) return;      // (the phone lies on the desk: not heard from another room. Robb)
     if (typeof window === 'undefined') return;
     if (!this.notificationSound) {
       this.notificationSound = new Audio('/audio/message.mp3');
@@ -1041,6 +1043,13 @@ export class Landing {
     this.radioHint.set(false);
     this.ambient.toggle();
     this.analytics.track('sound_toggle', { playing: this.ambient.playing() });
+  }
+
+  /** Where a spot's label stands, in % of its button. */
+  labelAt(spot: Spot): readonly [number, number] {
+    if (!spot.at || !spot.shape) return [50, 50];
+    const [l, t, w, h] = spot.shape.box;
+    return [(spot.at[0] - l) / w * 100, (spot.at[1] - t) / h * 100];
   }
 
   /** Dynamic label for state-driven hotspots (currently just sound).
@@ -1238,7 +1247,9 @@ export class Landing {
   leaderStart = signal<{ x: number; y: number }>({ x: 100, y: 35 });
   companionStart = signal<{ x: number; y: number }>({ x: 101.2, y: 33.2 });
   companion2Start = signal<{ x: number; y: number }>({ x: 103, y: 31 });
-  private readonly flightDurationMs = 40_000;
+  private readonly flightDurationMs = BIRDS_MS;
+  /** A bird's path, start or end, carried on past the desk's edges (desk-state.service.ts). */
+  birdAt(i: number, end: 0 | 1): { x: number; y: number } { return birdPath(i, [this.leaderStart(), this.companionStart(), this.companion2Start()][i])[end]; }
   private birdsTimeoutId?: number;
   /** Debounce so onBirdFlightEnd only schedules the next flight
    *  once, even when multiple birds fire animationend simultaneously. */
@@ -1394,16 +1405,6 @@ The monitor should show a typing session now. Hot reload picks it up.
     const width = right - left;
     const height = bottom - top;
 
-    const relPts = pts.map(p => ({
-      x: width  > 0 ? ((p.x - left) / width)  * 100 : 0,
-      y: height > 0 ? ((p.y - top)  / height) * 100 : 0,
-    }));
-
-    const polygonStr = relPts.map(p => `${fmt(p.x)},${fmt(p.y)}`).join(' ');
-    const clipPathLines = relPts.map((p, i) =>
-      `    ${fmt(p.x)}% ${fmt(p.y)}%${i < relPts.length - 1 ? ',' : ''}`
-    ).join('\n');
-
     return [
       `key:    ${name}`,
       `points: ${pts.length}`,
@@ -1417,13 +1418,8 @@ The monitor should show a typing session now. Hot reload picks it up.
       `  width:  ${fmt(width)}%`,
       `  height: ${fmt(height)}%`,
       ``,
-      `Polygon (% of bbox) — for spots[].polygon:`,
-      `  ${polygonStr}`,
-      ``,
-      `CSS clip-path:`,
-      `  polygon(`,
-      clipPathLines,
-      `  );`,
+      `Outline (% of the scene) — for spots[].shape:`,
+      `  outline('${pts.map(p => `${fmt(p.x)},${fmt(p.y)}`).join(' ')}')`,
     ].join('\n');
   });
 
@@ -1515,8 +1511,9 @@ The monitor should show a typing session now. Hot reload picks it up.
     {
       key: 'resume',
       label: 'Resume',
+      at: [23.45, 81.1],
       route: '/resume',
-      polygon: '0,21.5 65.8,0 100,64.4 21.0,100',
+      shape: outline('8.7,76.2 28.1,69.8 38.2,89.0 14.9,99.6'),
     },
     {
       // key stays 'web-apps' even though the route moved to /code: it's the
@@ -1526,7 +1523,8 @@ The monitor should show a typing session now. Hot reload picks it up.
       key: 'web-apps',
       label: 'Code',
       route: '/code',
-      polygon: '0,0.3 100,0 100,98.7 1.0,100',
+      // ONLY the screen (Robb), not the monitor round it
+      shape: outline('34.8,15.5 63.7,15.4 63.7,45.6 35.1,46.0'),
     },
     {
       // The Claude Code input box at the bottom of the monitor screen. After
@@ -1534,44 +1532,36 @@ The monitor should show a typing session now. Hot reload picks it up.
       // route: opens the desk terminal (so no mobile-nav entry either).
       key: 'terminal',
       label: 'Terminal',
-      polygon: '0,0 100,0 100,100 0,100',
+      shape: outline('42.03,39.2,0.3 62.95,39.2,0.3 62.95,44.5,0.3 42.03,44.5,0.3'),
     },
     {
       key: 'mobile-apps',
       label: 'Mobile Apps',
       route: '/mobile-apps',
-      // Rounded-corner quad (iPhone-style). objectBoundingBox 0-1
-      // units; corner radius ~0.05.
-      path: 'M 0.285,0.047 Q 0.302,0 0.352,0.007 L 0.951,0.085 Q 1,0.092 0.990,0.141 L 0.829,0.951 Q 0.819,1 0.770,0.991 L 0.049,0.865 Q 0,0.856 0.017,0.809 Z',
+      // the whole phone, buttons and lower edge too
+      shape: outline('64.0,72.85 70.7,74.15 71.35,74.5 71.65,75.0 71.8,75.7 71.45,78.8 71.6,79.0 71.4,80.95 71.25,81.2 70.1,91.6 69.85,92.9 69.5,93.8 69.0,94.2 67.3,93.8 64.0,92.9 61.1,91.9 60.2,91.4 59.87,90.7 59.87,89.5 60.15,87.9 61.0,84.0 62.4,77.6 63.15,74.4 63.45,73.4'),
     },
     // (was the cactus on the desk; the desktop has the certificates on the office wall)
     { key: 'roots', label: 'Certs', route: '/certs', phoneOnly: true },
     {
       key: 'novels',
       label: 'Novels',
+      at: [77, 60],         // on the middle book
       route: '/novels',                       // (the phones' card)
       look: { room: 'office', dir: 'e' },     // on the desk: turn round to the bookcase, where the novels stand (Robb)
-      // Full book-stack silhouette walking the outer perimeter:
-      // top face of top book + front faces of all three books,
-      // joined along their shared edges. 14 vertices, clockwise.
-      polygon: '26.6,0 100,10.7 93.0,28.4 91.6,49.8 93.0,52.7 92.5,74.5 93.9,79.0 92.5,100 0,81.5 0.5,60.9 3.3,59.3 4.2,37.4 7.0,35.0 8.4,15.2',
+      // the three books with their covers' edges and pages at the right
+      shape: outline('71.9,46.5 87.9,49.35 87.9,49.8 87.45,50.7 87.4,53.85 87.65,53.95 87.65,54.6 87.9,54.9 87.4,56.4 87.4,59.0 87.75,59.1 87.8,59.8 87.4,61.2 87.4,63.8 87.75,63.85 87.8,64.6 86.15,71.2 66.1,66.5 66.1,62.3 66.35,61.2 67.0,61.0 66.85,58.9 67.1,56.1 67.7,55.6 67.6,54.2 67.7,50.5 68.05,50.0'),
     },
     {
       key: 'blog',
       label: 'Thoughts',
       // key stays 'blog' for analytics continuity — see the 'web-apps' note above.
       route: '/thoughts',
-      polygon: '0,0 66.4,2.6 100,94.3 24.8,100',
+      // cover, spine, elastic, pages and back cover
+      shape: outline('74.8,73.1 87.5,72.95 87.7,72.7 88.6,72.7 88.8,73.0 90.75,73.0 91.2,73.3 98.6,89.9 99.1,91.2 99.1,92.2 98.6,92.5 98.45,94.9 98.85,95.6 98.8,96.2 98.5,96.9 80.9,97.0 80.5,96.2 80.5,93.0 80.2,92.2 74.7,77.1 74.3,75.6 74.25,74.6 74.4,73.7'),
     },
-    {
-      key: 'music',
-      label: 'Music',
-      route: '/music',
-      // Vintage radio: top corners rounded more (Q curves with
-      // ~15px pixel-equivalent radius — gives a circular look
-      // despite the bbox being much wider than tall), bottom sharp.
-      path: 'M 0.002,0.523 Q 0,0.333 0.050,0.316 L 0.933,0.017 Q 0.983,0 0.988,0.189 L 1,0.595 L 0.006,1 Z',
-    },
+    // (was the radio on the desk, whose dial still turns the music on and off; the desktop has the ukulele and, soon, the music room)
+    { key: 'music', label: 'Music', route: '/music', phoneOnly: true },
     // (was the coffee mug on the desk; the desktop has the framed photos on the walls)
     { key: 'break', label: 'Take a Break', route: '/photos', phoneOnly: true },
     {
@@ -1580,22 +1570,21 @@ The monitor should show a typing session now. Hot reload picks it up.
       route: '/the-desk',
       // Small spot on the desk surface itself — routes to the
       // behind-the-scenes story of how this site was built.
-      polygon: '0,3.4 97.3,0 100,96.6 0,100',
+      shape: outline('34.6,47.8 41.7,47.5 41.9,55.9 34.6,56.2'),
     },
     {
       key: 'contact',
       label: 'Contact',
       route: '/contact',
-      // Skewed picture frame on the desk.
-      polygon: '0,10.3 79.8,0 100,85.1 17.3,100',
+      // the frame, not just the picture in it
+      shape: outline('11.28,49.85 22.24,47.2 24.77,68.2 24.65,68.8 13.85,72.1 13.65,72.0'),
     },
     {
       key: 'rocket',
       label: 'GAME',
       route: '/rocket',
-      // Tiny rectangular spot on the desk — routes to the web port of
-      // the Rocket: Asteroid Hunter arcade game.
-      polygon: '0,0 100,0 100,100 0,100',
+      // The keyboard (it was the monitor's clock): the web port of the Rocket: Asteroid Hunter arcade game.
+      shape: outline('34.1,64.4,0.3 37.7,64.2 38.0,64.0 42.2,63.95 45.3,63.85 48.9,63.6 53.4,63.5 54.8,63.4 57.6,63.4,0.3 58.1,64.3 59.65,71.2 59.55,73.1,0.2 49.9,73.85 34.6,74.3 34.05,73.9'),
     },
     {
       key: 'not-me',
@@ -1603,15 +1592,15 @@ The monitor should show a typing session now. Hot reload picks it up.
       // Easter egg — no route. On hover, no label appears. On click,
       // the label briefly reveals "NOT ME!" before fading. Behavior
       // wired in onSpotClick + .show-label CSS hook.
-      polygon: '0,3.4 95.9,0 100,95.5 1.4,100',
+      shape: outline('57.0,47.3 64.0,47.0 64.3,55.4 57.1,55.8'),
     },
     {
       key: 'sound',
       label: 'OFF',
-      // No route — clicking toggles ambient JSB playback. 16-vertex
-      // circular polygon so the click target hugs the round button.
+      // No route — clicking toggles ambient JSB playback. The whole
+      // dial, its ring too.
       // Label is rendered dynamically (OFF / ON) via labelFor().
-      polygon: '50,0 69.1,3.8 85.4,14.6 96.2,30.9 100,50 96.2,69.1 85.4,85.4 69.1,96.2 50,100 30.9,96.2 14.6,85.4 3.8,69.1 0,50 3.8,30.9 14.6,14.6 30.9,3.8',
+      shape: outline(circle(26.96, 51.27, 1.86)),
     },
   ];
 

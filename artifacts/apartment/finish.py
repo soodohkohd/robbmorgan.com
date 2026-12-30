@@ -79,18 +79,105 @@ def meet(a, v, t):
     f = np.clip(1 - d / 420, 0, 1); f = (f * f * (3 - 2 * f))[None, :, None]
     k = 1 + (G[:, None] - 1) * f; most = np.maximum(a.max(2, keepdims=True), 1)
     a *= np.where(k > 1, 1 + (k - 1) * np.clip((238 - most) / 110, 0, 1), k)      # (what is bright already is not pushed: a channel that clips turns orange into yellow)
+# THE CERTIFICATES REHUNG (Robb's red boxes, Dec 30): the two HarvardX side by side, CalArts underneath in the middle. Each frame is
+# taken off the finished picture with its shadow and hung again on the bare wall (views/wall-s-<t>.png, prompts/barewall.txt).
+# In % of the view: [old left, top, width, height] -> new left, top. The same wall is seen from the living room, SMALL times the size.
+HANG = [((14.3, 4.7, 23, 28.6), (24.4, 4.7)), ((38.6, 4.6, 22.7, 28.6), (52.7, 4.6)), ((62.7, 3.7, 20.6, 30.5), (39.1, 37.6))]
+SMALL, FAR = .2305, (56.7, 36.4)                 # where the generated picture had its frames (the first one's own corner there; here it is at 15.7, 6.8): what is painted out
+# Where the wall really is through the living room's doorway, from the two cameras (5.2 and 21 ft from it): a place u, v (% of the
+# office view) on the wall is seen there at ... The picture's cabinet stands 7 rows high, so .5 is taken off. The things ON the
+# cabinet stand nearer than the wall and so move differently: the plant was right, the clock 19 px and the camera 38 px too far right
+# and the lamp was left out (Robb: the things on the table do not line up in the two views).
+farx = lambda u: 67.38 + .24762 * (u - 50)
+fary = lambda v: 43.7 + .24762 * (v - 35.1)
+LAMP_S = [(587,125),(590,112),(605,103),(640,97),(660,100),(668,78),(680,69),(695,70),(706,82),(706,98),(718,112),(716,125),(735,155),(741,172),(737,188),(722,194),(712,194),(712,210),(700,245),(705,250),(700,292),(716,298),(718,318),(728,340),(731,378),(720,385),(690,387),(655,385),(642,378),(641,345),(652,322),(654,300),(668,292),(676,250),(682,242),(693,194),(660,188),(625,170),(600,150)]
+LAMP_S = [(330 + x * .7995, 500 + y * .8) for x, y in LAMP_S]      # the lamp's outline in the office picture
+def stand_far(a, t, moved):
+    """The clock and the camera moved to their places (`moved`: what each did to the wall and wood behind it), and the lamp stood beside them."""
+    from PIL import ImageDraw
+    from scipy import ndimage as nd
+    for sl, ratio, dx in moved: to = np.s_[sl[0], sl[1].start + dx:sl[1].stop + dx]; a[to] *= ratio
+    off = Image.open(f'{PUB}rooms/office-s-{t}.webp').convert('RGB'); m = Image.new('L', (W, H)); ImageDraw.Draw(m).polygon(LAMP_S, fill=255); k = .205
+    x0, y0, x1, y1 = 785, 540, 935, 825; w, h = round((x1 - x0) * k), round((y1 - y0) * k); c = np.asarray(off.crop((x0, y0, x1, y1)).resize((w, h), Image.LANCZOS)).astype(float); al = np.asarray(m.crop((x0, y0, x1, y1)).resize((w, h), Image.LANCZOS)).astype(float)[..., None] / 255
+    X, Y = round(1069 - (860 - x0) * k), round(553 - (809 - y0) * k); yy, xx = np.mgrid[:H, :W]; g = {'morning': 0, 'afternoon': .1, 'evening': .3, 'night': .34}[t]
+    glow = np.exp(-((xx - 1064) ** 2 / 700 + (yy - 540) ** 2 / 420)) * (xx < 1090) * g; a *= 1 + glow[..., None] * np.array([1, .72, .34])
+    sh = np.exp(-((xx - 1069) / 10) ** 2 - ((yy - 553.5) / 1.6) ** 2) * .45; a *= 1 - sh[..., None]          # it stands on the wood
+    a[Y:Y + h, X:X + w] = a[Y:Y + h, X:X + w] * (1 - al) + c * al
+def lift_far(a):
+    """Take the clock and the camera off the cabinet, leaving wall and wood; returns what each did to what is behind it."""
+    out = []
+    for x0, x1, y0, y1, dx in ((972, 1029, 520, 556, -19), (1058, 1089, 528, 557, -38)):
+        z = a[y0:y1, x0:x1].copy(); l, r = np.median(z[:, :4], 1), np.median(z[:, -(4 if dx == -19 else 2):], 1); u = np.linspace(0, 1, x1 - x0)[None, :, None]; bg = l[:, None] * (1 - u) + r[:, None] * u
+        n = x1 - x0; f = np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 3, 0, 1)[None, :, None] * np.clip(np.arange(y1 - y0) / 4, 0, 1)[:, None, None]; ratio = 1 + (z / np.maximum(bg, 1) - 1) * f
+        a[y0:y1, x0:x1] = bg + np.random.default_rng(x0).normal(0, .7, (y1 - y0, n, 1)); out.append(((slice(y0, y1), slice(x0, x1)), ratio, dx))
+    return out
+def shadow(shape, x, y, w, h, t, k=1.):
+    """A frame's shadow on the wall, drawn (lifted off the old picture it brought a strip of the neighbouring frame along, a dark bar
+    beside each. Robb): by day from the window at the right, so to the LEFT and down; at night from the ceiling, straight down."""
+    from scipy import ndimage as nd
+    dx, dy, soft, dark = (0, 9, 6, .5) if t == 'night' else (-7, 6, 5.5, .42 if t != 'morning' else .3)
+    def put(ox, oy, q): b = np.zeros((shape[0] + 80, shape[1] + 80)); b[round(40 + y + oy):round(40 + y + h + oy), round(40 + x + ox):round(40 + x + w + ox)] = 1; return nd.gaussian_filter(b, q)[40:-40, 40:-40]
+    return 1 - np.clip(dark * put(dx * k, dy * k, max(.7, soft * k)) + .22 * put(-1 * k, 1.5 * k, max(.5, 1.8 * k)), 0, .8)
+def rehang(a, t):
+    from scipy import ndimage as nd
+    wall = np.asarray(Image.open(f'{HERE}/views/wall-s-{t}.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float); G = lambda z, q: np.dstack([nd.gaussian_filter(z[..., c], q) for c in range(3)]); old = a.copy()
+    px = lambda b: [round(b[0] / 100 * W), round(32 + b[1] / 100 * 866), round(b[2] / 100 * W), round(b[3] / 100 * 866)]
+    M = np.zeros((H, W)); pad = 26
+    for o, _ in HANG: x, y, w, h = px(o); M[max(0, y - 20):y + h + pad, x - pad:x + w + pad] = 1
+    # the bare wall takes the picture's own tone, from round the frames
+    ring = (nd.binary_dilation(M > 0, iterations=26) & (M == 0)).astype(float); ring[:, 1290:] = 0; ring[:14] = 0; tone = (G(a * ring[..., None], 130) + 1e-4) / (G(wall * ring[..., None], 130) + 1e-4)      # (wide: a narrow one ran out half-way and left arcs)
+    bare = wall * tone.clip(.7, 1.4); m = nd.gaussian_filter(nd.binary_dilation(M > 0, iterations=30).astype(float), 15, mode='nearest')[..., None]; a[:] = a * (1 - m) + bare * m; clean = a.copy(); low = G(clean, 22)
+    # the lamp stands in front: what differs from the wall there, one solid piece, cut once, on the evening's picture (by day the
+    # sunlit plaster round it was taken along)
+    ev = np.asarray(Image.open(f'{HERE}/views/office-s-evening.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float); ry, rx = slice(520, 700), slice(770, 960)
+    z = ev[ry, rx]; ref = np.median(np.concatenate([z[:, :12], z[:, -12:]], 1), 1)[:, None]; q = np.abs(z - ref).max(2) > 34; q = nd.binary_fill_holes(nd.binary_closing(q, iterations=2)); q = nd.binary_opening(q, iterations=2); lab, k = nd.label(q); big = lab == (np.bincount(lab.ravel())[1:].argmax() + 1)
+    lamp = np.zeros((H, W)); lamp[ry, rx] = nd.gaussian_filter(nd.binary_erosion(big).astype(float), .8); hung = a.copy()
+    for o, (nx, ny) in HANG:
+        x, y, w, h = px(o); X, Y = round(nx / 100 * W), round(32 + ny / 100 * 866); g = 22; top = min(g, y); sl = np.s_[y - top:y + h + g, x - g:x + w + g]; to = np.s_[Y - top:Y + h + g, X - g:X + w + g]
+        P = old[sl]; oldlow = G(np.where(M[..., None] > 0, bare, old), 22)[sl]; lit = (low[to] / np.maximum(oldlow, 1)).clip(.55, 1.8)
+        inside = np.zeros(P.shape[:2]); inside[top:top + h, g:g + w] = 1; fr = np.clip(nd.gaussian_filter(nd.binary_erosion(inside > 0, iterations=1).astype(float), .6), 0, 1)[..., None]
+        sh = shadow(P.shape[:2], g, top, w, h, t)
+        hung[to] = hung[to] * sh[..., None] * (1 - fr) + P * lit * fr
+        L = lamp[to][..., None]; a[to] = (a[to] * sh[..., None] * (1 - fr) + P * lit * fr) * (1 - L) + old[to] * L
+    np.save(f'{HERE}/renders/hung-{t}.npy', hung.astype('float32'))                 # (without the lamp, for the view from the living room, which has none)
+def rehang_far(a, t):
+    """The same wall through the living room's doorway."""
+    from scipy import ndimage as nd
+    src = np.load(f'{HERE}/renders/hung-{t}.npy').astype(float); X = lambda u: (FAR[0] + (u - 15.7) * SMALL) / 100 * W; Y = lambda v: TOP + (FAR[1] + (v - 6.8) * SMALL) / 100 * 866
+    jamb = 1090; x0, x1, y0, y1 = round(X(10.2)), jamb, round(Y(1.5)), round(Y(39)); hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = True
+    # bare wall: carried across from round the hole (it is small, and smooth there)
+    z = a[y0 - 12:y1 + 12, x0 - 12:x1].copy(); hz = hole[y0 - 12:y1 + 12, x0 - 12:x1]; yy = np.linspace(0, 1, y1 - y0)[:, None, None]; z[12:-12, 12:] = z[4:11, 12:].mean(0)[None] * (1 - yy) + z[-11:-4, 12:].mean(0)[None] * yy
+    for _ in range(3): b = np.dstack([nd.gaussian_filter(z[..., c], 7) for c in range(3)]); z[hz] = b[hz]
+    z[hz] += np.random.default_rng(4).normal(0, .8, (hz.sum(), 1)); a[y0 - 12:y1 + 12, x0 - 12:x1] = z
+    edge = a[y0 - 16:y0 - 4, jamb - 1:jamb + 3].mean(0); a[y0 - 4:y1 + 4, jamb - 1:jamb + 3] = edge * (a[y0 - 4:y1 + 4, jamb - 9:jamb - 3].mean((1, 2)) / a[y0 - 16:y0 - 4, jamb - 9:jamb - 3].mean())[:, None, None]; near = a.copy()        # (a hair of the old third frame was left against the jamb)
+    moved = lift_far(a); FX = lambda u: farx(u) / 100 * W; FY = lambda v: TOP + fary(v) / 100 * 866; near = a.copy()
+    for o, (nx, ny) in HANG:
+        sx, sy, sw, sh = nx / 100 * W, 32 + ny / 100 * 866, o[2] / 100 * W, o[3] / 100 * 866; im = Image.fromarray(src.clip(0, 255).astype('uint8')).crop((round(sx), round(sy), round(sx + sw), round(sy + sh)))
+        w, h = round(sw * .24762), round(sh * .24762); p = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float); px, py = round(FX(nx)), round(FY(ny)); wallhere = near[py:py + h, px:min(px + w, jamb)].mean((0, 1)); wallsrc = src[int(sy + sh * .4):int(sy + sh * .6), int(HANG[0][1][0] / 100 * W - 60):int(HANG[0][1][0] / 100 * W - 20)].mean((0, 1)); k = (wallhere / np.maximum(wallsrc, 1)).clip(.4, 1.8); p = p * k * min(1, 226 / np.percentile((p * k).max(2), 90))
+        g = 6; sl = np.s_[py - g:py + h + g, px - g:min(px + w + g, jamb)]; a[sl] *= shadow((h + 2 * g, w + 2 * g), g, g, w, h, t, .3)[:, :a[sl].shape[1], None]; v = min(w, jamb - px); a[py:py + h, px:px + v] = p[:, :v]
+    stand_far(a, t, moved)
+def lamp_back(a, raw, t):
+    """living-n: the pendant hangs in FRONT of the photo's upper right corner; the mount was laid over it (Robb)."""
+    r = 3.5 if t == 'night' else 0          # (its glowing rim is a little wider)
+    pts = [(1230, 200), (1160, 200), (1141.8, 250), (1141.8, 261), (1142.4, 273), (1145.4, 286.5), (1150, 299.5), (1156.5 - r / 3, 309.6), (1164 - r, 316.5), (1167.6 - r, 318.8), (1174.5 - r, 321.6), (1188, 323.2), (1209, 323.2), (1230, 322)]
+    m = Image.new('L', (150 * 8, 140 * 8)); ImageDraw.Draw(m).polygon([((x - 1100) * 8, (y - 195) * 8) for x, y in pts], fill=255); m = np.asarray(m.resize((150, 140), Image.LANCZOS)).astype(float)[..., None] / 255
+    a[195:335, 1100:1250] = a[195:335, 1100:1250] * (1 - m) + raw[195:335, 1100:1250] * m
 if __name__ == '__main__':
     os.makedirs(PUB + 'rooms', exist_ok=True)
     for f in sorted(glob.glob(HERE + '/views/*.png')):
         n = os.path.basename(f)[:-4]; v = n.rsplit('-', 1)[0]
+        if v in ('pan', 'balcony', 'doors', 'living-w', 'bare', 'leaves', 'wall-s', 'wall'): continue                  # (make-outside.py)
         if len(sys.argv) > 1 and v not in sys.argv[1:]: continue
         a = np.asarray(Image.open(f).convert('RGB').resize((W, H), Image.LANCZOS)).astype(float).copy()
         day = np.asarray(Image.open(f'{HERE}/views/{v}-afternoon.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float)
-        got = [lay(a, steady(v, a, x[0], day), *x[1:]) for x in FILL.get(v, [])]
+        bare = a.copy(); got = [lay(a, steady(v, a, x[0], day), *x[1:]) for x in FILL.get(v, [])]
+        if v == 'living-n': lamp_back(a, bare, n.rsplit('-', 1)[1])
         deskwood.lay(a, v, n.rsplit('-', 1)[1])
         raw = a.copy()
         meet(a, v, n.rsplit('-', 1)[1])
         if v == 'office-n': seaview.lay(a, raw, n.rsplit('-', 1)[1])
+        if v == 'office-s': rehang(a, n.rsplit('-', 1)[1])
+        if v == 'living-s': rehang_far(a, n.rsplit('-', 1)[1])
         assert np.isfinite(a).all(), n      # (never write a black picture over a good one)
         im = Image.fromarray(a.clip(0, 255).astype('uint8'))      # whole: the rows above and below the view fill the corners in a turn
         im.save(f'{PUB}rooms/{n}.webp', 'webp', quality=86, method=6)

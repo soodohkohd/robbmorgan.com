@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, computed, effect, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild,
 } from '@angular/core';
+import { onOpenAir, openAir } from '../open-air';
 import { seasonalShown } from '../../seasonal';
 
 /**
@@ -190,6 +191,12 @@ let offstageTimer: ReturnType<typeof setInterval> | undefined;
 let heard: { t: number; boost?: number; fan?: number }[] = [];
 const ROOM = { level: SOUND_LEVEL, cutoff: 620 }, NEXT_ROOM = { level: SOUND_LEVEL * 0.55, cutoff: 360 };
 
+/** The balcony's doors (open-air.ts): shut, the closed window's dull thud; open, the same BOOM, rounder and clearer. The show
+ *  is across the bay: air has taken the hiss off it long before it gets here, so even outdoors little is left above ~2 kHz.
+ *  (Opened to 6.5 kHz with a burst of bright noise on every shell it was static, not fireworks. Robb: "so wrong!") */
+const throughDoors = (v: number) => ({ level: ROOM.level * (1 + 0.25 * v), cutoff: ROOM.cutoff * Math.pow(1900 / ROOM.cutoff, v) });
+onOpenAir(v => { if (!offstageTimer) acoustics(throughDoors(v)); });
+
 function acoustics(a: { level: number; cutoff: number }): void {
   if (!audio || !bus || !glass) return;
   const at = audio.currentTime;
@@ -204,7 +211,7 @@ function showTheme(): 'new-year' | 'july-4' | null {
 function enterRoom(): void {
   clearInterval(offstageTimer);
   offstageTimer = undefined;
-  acoustics(ROOM);
+  acoustics(throughDoors(openAir()));
 }
 
 /** The component is going. If that's because the visitor left the desk
@@ -238,6 +245,18 @@ function leaveRoom(): void {
  *  bounds: 230-718 x 0-501), the copy through the curtain (1-317 x 0-334), the reflection on the bay (385-516 x 215-334). */
 const MAIN = [220, 0, 510, 512] as const, THRU = [0, 0, 330, 346] as const, REFL = [372, 205, 156, 140] as const;
 const CQW = 100 / 1670;
+
+/** The show's two pictures (sky; its reflection on the water), for the balcony's window: the same shells, drawn once. Boxes in scene px. */
+export const fireworksShow = signal<{ main: HTMLCanvasElement; water: HTMLCanvasElement } | null>(null);
+/** From the balcony there is more sky above the bay than the desk's picture has, and no monitor or frame to its right: while
+ *  somebody looks from there the show is drawn on this larger piece of it (at the desk's size its glow and its highest stars
+ *  ended in a straight line. Robb). The desk is not on screen then. */
+const WIDE = [150, -100, 860, 612] as const;
+/** ... and its reflection the whole bay (the desk's window frame ends REFL at x 528; from the balcony the water runs on). */
+const WIDE_REFL = [290, 205, 660, 215] as const;
+let wide = false;
+export function showFromBalcony(on: boolean): void { wide = on; }
+export const SHOW_BOXES = { main: WIDE, water: WIDE_REFL };
 
 @Component({
   selector: 'app-fireworks',
@@ -317,6 +336,8 @@ export class Fireworks {
         muted = false;
       }
       this.running.set(true);
+      const main = this.canvas()?.nativeElement, water = this.reflection()?.nativeElement;
+      if (main && water) fireworksShow.set({ main, water });
     });
     // (only while there IS a show: the component is on the desk every night of the year, and an idle loop still had the
     //  browser do a whole frame's work on every refresh of the screen)
@@ -331,6 +352,7 @@ export class Fireworks {
       onCleanup(() => cancelAnimationFrame(this.raf));
     });
     destroyRef.onDestroy(() => {
+      fireworksShow.set(null);
       cancelAnimationFrame(this.raf);
       removeEventListener('pointerdown', this.wake);
       removeEventListener('keydown', this.wake);
@@ -366,6 +388,7 @@ export class Fireworks {
         glass.type = 'lowpass'; glass.frequency.value = 620; glass.Q.value = 0.5;
         const limit = ctx.createDynamicsCompressor();     // a finale must not get loud
         limit.threshold.value = -24; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.3;
+        const doors = throughDoors(openAir()); bus.gain.value = doors.level; glass.frequency.value = doors.cutoff;
         bus.connect(glass).connect(limit).connect(ctx.destination);
         const len = ctx.sampleRate * 2;
         noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -413,6 +436,12 @@ export class Fireworks {
     o.start(at); o.stop(at + 0.45);
     this.rumble(ctx, out, at, 0.55 * vol, 520, 90, rand(0.8, 1.2));               // its body
     this.rumble(ctx, out, at + rand(0.3, 0.45), 0.16 * vol, 240, 70, 1.3);        // rolling off the hills
+    // (doors open: the front of the boom, which the glass rounds off: the same low noise, a little higher, gone in a moment)
+    const v = openAir();
+    if (v > 0) {
+      this.rumble(ctx, out, at, 0.34 * v * vol, 1500, 170, 0.34);
+      this.rumble(ctx, out, at + rand(0.5, 0.75), 0.1 * v * vol, 700, 120, 1.6);     // and its roll along the shore
+    }
     if (crackle) {
       // a faint fizz of tiny pops as the stars burn out
       const src = ctx.createBufferSource();
@@ -422,6 +451,8 @@ export class Fireworks {
       const g = ctx.createGain();
       g.gain.setValueAtTime(0, at);
       for (let i = 0, t = at + 0.25; i < 34; i++, t += rand(0.012, 0.05)) {
+        // (doors open: a soft patter. Its bare clicks were made for the closed window to swallow, and are harsh without it)
+        if (v > 0) { g.gain.setTargetAtTime(rand(0.1, 0.32) * vol, t, 0.0015); g.gain.setTargetAtTime(0, t + 0.004, 0.005); continue; }
         g.gain.setValueAtTime(rand(0.5, 1.6) * vol, t);
         g.gain.setValueAtTime(0, t + 0.006);
       }
@@ -456,11 +487,13 @@ export class Fireworks {
 
     // size the canvas to its box (device pixels)
     const dpr = Math.min(2, devicePixelRatio || 1);
-    const w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
+    // (while the visitor looks elsewhere the desk is not laid out: its canvas keeps the size it had, or gets the view's)
+    const box = wide ? WIDE : MAIN, view = (el.closest('.stage')?.clientWidth ?? 0) * box[2] / 1670, cw = wide ? view : el.clientWidth || view;
+    const w = Math.round(cw * dpr), h = Math.round(cw * box[3] / box[2] * dpr);
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
     const ctx = el.getContext('2d');
     if (!ctx || !w) return;
-    const k = w / MAIN[2];                                // scene px -> canvas px
+    const k = w / box[2];                                // scene px -> canvas px
 
     while (heard.length && heard[0].t <= t) {              // the ones heard from the other page
       const h = heard.shift()!;
@@ -470,7 +503,7 @@ export class Fireworks {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.setTransform(1, 0, 0, 1, -MAIN[0] * k, -MAIN[1] * k);     // (everything below is drawn in scene px x k)
+    ctx.setTransform(1, 0, 0, 1, -box[0] * k, -box[1] * k);     // (everything below is drawn in scene px x k)
     ctx.globalCompositeOperation = 'lighter';
 
     // sky glow from each burst (NOT reflected: drawn before the stars, and the
@@ -576,7 +609,7 @@ export class Fireworks {
         // THE WEAVE bends the light: fine sideways ripples that change quickly down the fabric and slowly across it.
         // The copy is laid in thin level bands, each slid sideways by a fixed amount for its height (two unrelated
         // waves, +-4 scene px). It was an SVG turbulence + displacement filter; this is a few dozen copies of a strip.
-        const band = Math.max(2, Math.round(1.6 * k)), ox = (MAIN[0] - THRU[0]) * k, oy = (MAIN[1] - THRU[1]) * k;
+        const band = Math.max(2, Math.round(1.6 * k)), ox = (box[0] - THRU[0]) * k, oy = (box[1] - THRU[1]) * k;
         for (let y = 0; y < th; y += band) {
           const sy = y - oy;
           if (sy + band <= 0 || sy >= h) continue;
@@ -593,13 +626,13 @@ export class Fireworks {
     // the broad glow lit a visible patch of water).
     const rc = this.reflection()?.nativeElement;
     if (rc) {
-      const rw = Math.round(REFL[2] * k), rh = Math.round(REFL[3] * k);
+      const rb = wide ? WIDE_REFL : REFL, rw = Math.round(rb[2] * k), rh = Math.round(rb[3] * k);
       if (rc.width !== rw || rc.height !== rh) { rc.width = rw; rc.height = rh; }
       const r2 = rc.getContext('2d');
       if (r2) {
         r2.setTransform(1, 0, 0, 1, 0, 0);
         r2.clearRect(0, 0, rw, rh);
-        r2.setTransform(1, 0, 0, 1, -REFL[0] * k, -REFL[1] * k);
+        r2.setTransform(1, 0, 0, 1, -rb[0] * k, -rb[1] * k);
         r2.globalCompositeOperation = 'lighter';
         // each burst also throws a brief, faint wash of its colour over the
         // bay (wide and flat, so a shell over the town still touches the
@@ -627,7 +660,7 @@ export class Fireworks {
           // RIPPLING WATER: each reflection is nudged sideways and a little up and down by where it lies on the water
           // and by the time, on two slow waves (it was an animated SVG displacement filter, costly in Safari)
           const rx = s.x + 2.2 * Math.sin(ry * 0.9 + t * 0.0021 + s.x * 0.05) + 1.2 * Math.sin(ry * 2.1 - t * 0.0034), rj = 0.9 * Math.sin(s.x * 0.31 + t * 0.0027);
-          if (ry < WATER_Y || ry > FLOOR_Y + 12) continue;
+          if (ry < WATER_Y || ry > (wide ? WIDE_REFL[1] + WIDE_REFL[3] : FLOOR_Y + 12)) continue;
           const len = 3 + (ry - WATER_Y) * 0.14;            // scene px: 3 far out, ~18 near
           const sw = s.size * 1.3;
           r2.fillStyle = hexA(s.col, a * 0.34);             // the long faint smear

@@ -386,28 +386,27 @@
     <div
       class="bird-flight-area"
       [class.birds-flying]="birdsFlying()"
-      (animationend)="onBirdFlightEnd($event)"
       aria-hidden="true"
     >
       <img class="perched-bird"
            [class.is-hidden]="!leaderActive()"
            src="/bird.webp?v=8"
-           [style.--start-x]="leaderStart().x + 'cqw'"
-           [style.--start-y]="leaderStart().y + 'cqh'"
+           [style.--start-x]="birdAt(0, 0).x + 'cqw'" [style.--start-y]="birdAt(0, 0).y + 'cqh'"
+           [style.--end-x]="birdAt(0, 1).x + 'cqw'" [style.--end-y]="birdAt(0, 1).y + 'cqh'"
            [style.animation-delay]="birdAnimationDelay()"
            alt="" />
       <img class="perched-bird perched-bird--companion"
            [class.is-hidden]="!companionActive()"
            src="/bird2.webp?v=2"
-           [style.--start-x]="companionStart().x + 'cqw'"
-           [style.--start-y]="companionStart().y + 'cqh'"
+           [style.--start-x]="birdAt(1, 0).x + 'cqw'" [style.--start-y]="birdAt(1, 0).y + 'cqh'"
+           [style.--end-x]="birdAt(1, 1).x + 'cqw'" [style.--end-y]="birdAt(1, 1).y + 'cqh'"
            [style.animation-delay]="birdAnimationDelay()"
            alt="" />
       <img class="perched-bird perched-bird--companion-2"
            [class.is-hidden]="!companion2Active()"
            src="/bird3.webp?v=1"
-           [style.--start-x]="companion2Start().x + 'cqw'"
-           [style.--start-y]="companion2Start().y + 'cqh'"
+           [style.--start-x]="birdAt(2, 0).x + 'cqw'" [style.--start-y]="birdAt(2, 0).y + 'cqh'"
+           [style.--end-x]="birdAt(2, 1).x + 'cqw'" [style.--end-y]="birdAt(2, 1).y + 'cqh'"
            [style.animation-delay]="birdAnimationDelay()"
            alt="" />
     </div>
@@ -588,44 +587,27 @@
         type="button"
         class="hotspot"
         [attr.data-spot]="spot.key"
+        [style.left.%]="spot.shape?.box?.[0]" [style.top.%]="spot.shape?.box?.[1]"
+        [style.width.%]="spot.shape?.box?.[2]" [style.height.%]="spot.shape?.box?.[3]"
+        [style.clip-path]="spot.shape?.clip"
         [attr.aria-label]="'Open ' + spot.label"
         [class.show-label]="spot.key === 'not-me' && notMeRevealed()"
         [class.hint]="spot.key === 'sound' && radioHint()"
         (click)="onSpotClick(spot)"
       >
-        <span class="hotspot-label">{{ labelFor(spot) }}</span>
+        <span class="hotspot-label" [style.left.%]="labelAt(spot)[0]" [style.top.%]="labelAt(spot)[1]">{{ labelFor(spot) }}</span>
       </button>
-      @if (spot.polygon) {
+      @if (spot.shape; as o) {
         <svg
           class="hotspot-outline"
           [attr.data-spot]="spot.key"
+          [style.left.%]="o.box[0]" [style.top.%]="o.box[1]" [style.width.%]="o.box[2]" [style.height.%]="o.box[3]"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
           <polygon
-            [attr.points]="spot.polygon"
-            fill="none"
-            stroke="rgba(176, 136, 80, 0.85)"
-            stroke-width="2"
-            vector-effect="non-scaling-stroke"
-          />
-        </svg>
-      } @else if (spot.path) {
-        <svg
-          class="hotspot-outline"
-          [attr.data-spot]="spot.key"
-          viewBox="0 0 1 1"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <clipPath [attr.id]="spot.key + '-clip'" clipPathUnits="objectBoundingBox">
-              <path [attr.d]="spot.path" />
-            </clipPath>
-          </defs>
-          <path
-            [attr.d]="spot.path"
+            [attr.points]="o.points"
             fill="none"
             stroke="rgba(176, 136, 80, 0.85)"
             stroke-width="2"
@@ -808,12 +790,14 @@
       aria-hidden="true"
     ></div>
   </section>
-  <app-rooms [time]="activeTime()" [weather]="shownWeather()" [ready]="sceneReady()"
+  <app-rooms [stars]="pickerSelection()" [time]="activeTime()" [weather]="shownWeather()" [ready]="sceneReady()"
     [blocked]="pickerOpen() || terminalOpen() || debug()" (go)="open($event)" (scene)="openPicker()" />
     <!-- Time-of-day picker (opened by the Scene button, in any view). Floats
          centered at the bottom of the scene. Click-stop so picker
          interactions don't register as scene clicks during capture. -->
     @if (pickerOpen()) {
+      <!-- a click anywhere else closes it, as with the map (and does nothing else: no hotspot under it is set off) -->
+      <div class="picker-away" (click)="closePicker(); $event.stopPropagation()"></div>
       <div
         class="time-picker"
         role="dialog"

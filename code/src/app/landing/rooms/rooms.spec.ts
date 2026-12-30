@@ -23,7 +23,7 @@ describe('rooms', () => {
   it('only links to pages that exist, with every spot inside its view', () => {
     for (const l of all) for (const t of VIEWS[l.room][l.dir].things) {
       if (t.route) expect(routes.some(r => '/' + r.path === t.route!.split('?')[0])).toBe(true);
-      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut)).toBe(1);
+      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut) + Number(!!t.doors)).toBe(1);
       const [x, y, w, h] = t.box;
       expect(x >= 0 && y >= 0 && x + w <= 100.01 && y + h <= 100.01).toBe(true);
     }

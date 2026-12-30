@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
+import { SEA_T0, SWELL_S } from '../open-air';
 import { easeStep, onTick, steady } from '../scene-clock';
 
 /** The layer's box in scene px (x0, y0, x1, y1) and the horizon row: must
@@ -8,10 +9,19 @@ const BOX = [1076, 244, 1670, 476] as const;
 const HORIZON = 256;
 const W = BOX[2] - BOX[0], H = BOX[3] - BOX[1];
 const CQW = 100 / 1670;
+/** The same sea in other windows (landing/rooms/outside.ts; textures from artifacts/apartment/make-outside.py): `wide`, the
+ *  balcony's view, in desk-scene px; `pane`, the window beside the desk, in that view's own px. Box, and the row the
+ *  moving water begins. One clock (T0) and one storm for all of them. */
+export type SeaView = 'desk' | 'wide' | 'pane';
+const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number] }> = {
+  desk: { box: BOX, horizon: HORIZON, files: '' },
+  wide: { box: [290, 244, 1510, 476], horizon: 256, files: 'wide-' },
+  pane: { box: [-3, 381, 272, 562], horizon: 393, files: 'pane-', water: [1640, 244, 444, 310] },
+};
 
 /** Wall-clock origin of the flow, module scope: leaving the desk and coming
  *  back does not restart the water. */
-const T0 = typeof performance !== 'undefined' ? performance.now() : 0;
+const T0 = SEA_T0;
 
 const VERT = `
 attribute vec2 p;
@@ -47,6 +57,8 @@ uniform vec3 foamColor;
 uniform float foamTint;
 uniform float warm;
 uniform float storm;   // 0 calm .. 1 storm: bigger swells, more white water (Robb, Dec 21)
+uniform vec4 pane;       // the window beside the desk: its box (that view's px); 0 = not that window
+uniform vec4 tbox;       // where the water's picture lies, layer px: x, y, w, h
 uniform vec4 spr[3];   // storm sprays: x, y (layer px), age 0..1 (0 = none), seed
 varying vec2 uv;
 float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
@@ -56,6 +68,13 @@ float noise(vec2 q) {
 }
 void main() {
   vec2 px = uv * size;
+  // ROUND THE CORNER (Robb: "the waves do NOT line up"): the window beside the desk shows the desk's OWN sea past its right
+  // edge. Each point of that window is looked up on the desk's plane carried on (desk px; the eye at 835, 193, both planes
+  // 835 away), and from there on everything is the desk's: every front, its foam and its clock run on across the corner.
+  if (pane.z > 0.0) {
+    vec2 v = pane.xy + uv * pane.zw; float k = 835.0 / (835.0 - v.x);
+    px = vec2(835.0 + 835.0 * k, 193.0 + (v.y - 330.0) * k) - vec2(1076.0, 244.0);
+  }
   vec4 m = texture2D(mask, uv);
   float d = clamp((px.y - horizon) / (size.y - horizon - 46.0), 0.0, 1.0);
   float speed = mix(SPEED_FAR, SPEED_NEAR, pow(d, 1.3));        // scene px / s
@@ -63,17 +82,20 @@ void main() {
   float n = noise(px * vec2(0.010, 0.026)) + 0.5 * noise(px * vec2(0.023, 0.06) + 7.3);
   float p1 = fract(t / CYCLE + n), p2 = fract(p1 + 0.5);
   vec2 reach = dir * speed * CYCLE;
-  vec3 c1 = texture2D(tex, (px - reach * (p1 - 0.5)) / size).rgb;
-  vec3 c2 = texture2D(tex, (px - reach * (p2 - 0.5)) / size).rgb;
+  vec3 c1 = texture2D(tex, (px - reach * (p1 - 0.5) - tbox.xy) / tbox.zw).rgb;
+  vec3 c2 = texture2D(tex, (px - reach * (p2 - 0.5) - tbox.xy) / tbox.zw).rgb;
   vec3 c = mix(c1, c2, abs(2.0 * p1 - 1.0));
   // the same water with the photo's painted foam taken out (see below)
-  vec3 q = mix(texture2D(calm, (px - reach * (p1 - 0.5)) / size).rgb, texture2D(calm, (px - reach * (p2 - 0.5)) / size).rgb, abs(2.0 * p1 - 1.0));
+  vec3 q = mix(texture2D(calm, (px - reach * (p1 - 0.5) - tbox.xy) / tbox.zw).rgb, texture2D(calm, (px - reach * (p2 - 0.5) - tbox.xy) / tbox.zw).rgb, abs(2.0 * p1 - 1.0));
 
   // ---- swells running in to the shore ----
   // s: px from the water's edge. u stretches it so the far swells sit
   // closer together and travel slower (perspective). The fronts are bent
   // and broken along the shore by slow noise: never ruled lines.
-  float s = m.g * SHORE_RANGE;
+  // (stored in 255 steps, ~0.7 px each: read at one point, the fronts had little stairs in them. The mean of a few points round it is smooth)
+  vec2 e = 1.0 / size; float far = m.g;
+  if (pane.z <= 0.0) far = (m.g + texture2D(mask, uv + e * vec2(5.0, 0.4)).g + texture2D(mask, uv - e * vec2(5.0, 0.4)).g + texture2D(mask, uv + e * vec2(9.0, -1.3)).g + texture2D(mask, uv - e * vec2(9.0, -1.3)).g + texture2D(mask, uv + e * vec2(2.0, 1.7)).g + texture2D(mask, uv - e * vec2(2.0, 1.7)).g) / 7.0;
+  float s = far * SHORE_RANGE;
   float u = s + s * s / 260.0;
   float bend = 0.08 * noise(vec2(px.x * 0.006 + t * 0.01, 3.1)) + 0.03 * noise(vec2(px.x * 0.02, t * 0.03));   // (small: a bigger bend tilted stretches of a front against the photo's crests)
   // (a rough sea is NOT evenly spaced, straight fronts, Robb: in wind and storm the fronts wander, by up to ~0.4 of a
@@ -108,6 +130,9 @@ void main() {
   live = mix(0.12, 1.0, live);                     // (no per-wave strength here: it changes where f wraps, and showed as a cut)
   c = mix(q, c, mix(1.0, live, smoothstep(FOAM_ZONE, FOAM_ZONE * 0.7, s)));
   float patchy = smoothstep(0.25, 0.7, noise(vec2((px.x + t * PEEL) * 0.022 + k * 13.1, k * 1.7)) + 0.35 * strength);
+  // (near the beach in a rough sea the foam only THINS where it is patchy: gone altogether, the gap ran through the whole
+  //  broad band of white and stood in it as a wedge. Robb's red circles)
+  patchy = max(patchy, (0.62 + 0.3 * noise(vec2((px.x + t * PEEL) * 0.06 + k * 3.7, s * 0.12))) * storm * smoothstep(BREAK_AT * 1.9, BREAK_AT * 1.1, s));
   // (in a storm the waves break much further out, and never quite stop being broken: the swells read as larger)
   float brk = BREAK_AT * (1.0 + 1.0 * storm);
   // (out at sea only SCATTERED whitecaps, short stretches of some crests: white along every crest from edge to edge
@@ -176,7 +201,7 @@ void main() {
 const FLOW = {
   SPEED_FAR: 1.5, SPEED_NEAR: 4.4, DIR_X: -0.94, DIR_Y: 0.34, CYCLE: 2.2,
   /* swells + surf (px along the shore distance, seconds) */
-  SHORE_RANGE: 170, SWELL_GAP: 36, SWELL_PERIOD: 6.5, SWELL_LIGHT: 0.085, BREAK_AT: 52, FOAM: 0.9,
+  SHORE_RANGE: 170, SWELL_GAP: 36, SWELL_PERIOD: SWELL_S, SWELL_LIGHT: 0.085, BREAK_AT: 52, FOAM: 0.9,
   /* Everything ALONG a wave travels RIGHT -> LEFT (px / s): where it is breaking, the ragged foam, the lit
      stretches of a swell. A straight front only shows its motion square to itself (here mostly toward the
      viewer), and with part of the foam texture sliding the other way the surf read as coming in left to
@@ -250,7 +275,7 @@ let stormNow = 0;
   selector: 'app-ocean-flow',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<canvas #cv aria-hidden="true"></canvas><canvas #old class="old" aria-hidden="true"></canvas><canvas #gap class="old gap" aria-hidden="true"></canvas>`,
-  host: { '[class.on]': 'ready() && !hidden() && !waiting()' },
+  host: { '[class.on]': 'ready() && !hidden() && !waiting()', '[style.left.cqw]': 'sea().box[0] * CQW', '[style.top.cqw]': 'sea().box[1] * CQW', '[style.width.cqw]': '(sea().box[2] - sea().box[0]) * CQW', '[style.height.cqw]': '(sea().box[3] - sea().box[1]) * CQW' },
   styles: `
     :host {
       position: absolute;
@@ -284,6 +309,10 @@ export class OceanFlow {
   readonly storm = input(0);
   /** A real storm (not just wind): the evening's and night's white water goes paler, to show through the storm's dim grey view. */
   readonly grey = input(false);
+  /** Which window it is seen through. */
+  readonly view = input<SeaView>('desk');
+  protected readonly sea = computed(() => SEAS[this.view()]);
+  protected readonly CQW = CQW;
   readonly ready = signal(false);
   readonly waiting = signal(false);
 
@@ -315,8 +344,8 @@ export class OceanFlow {
       ro.observe(this.cv().nativeElement);
       const vis = () => (document.hidden ? this.stop() : this.start());
       document.addEventListener('visibilitychange', vis);
-      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); unmountLayer('ocean'); });
-      mountLayer('ocean');
+      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); if (this.view() === 'desk') unmountLayer('ocean'); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.gl = null; });
+      if (this.view() === 'desk') mountLayer('ocean');
       this.fetch(this.time());
     });
     // a new time of day: new water. Until it has loaded the layer is hidden
@@ -341,8 +370,12 @@ export class OceanFlow {
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(gl.getUniformLocation(prog, 'size'), W, H);
-    gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), HORIZON - BOX[1]);
+    // (the window beside the desk is drawn in the DESK's own measures: `pane` in the shader)
+    const { box: own, horizon: line, water } = this.sea(), box = water ? BOX : own, horizon = water ? HORIZON : line;
+    gl.uniform4fv(gl.getUniformLocation(prog, 'pane'), water ? [own[0], own[1], own[2] - own[0], own[3] - own[1]] : [0, 0, 0, 0]);
+    gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : [0, 0, box[2] - box[0], box[3] - box[1]]);
+    gl.uniform2f(gl.getUniformLocation(prog, 'size'), box[2] - box[0], box[3] - box[1]);
+    gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), horizon - box[1]);
     gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);
@@ -370,13 +403,15 @@ export class OceanFlow {
   /** The pictures of a time of day, loaded and decoded: all the layer needs to show it. */
   private load3(time: string): Promise<[HTMLImageElement, HTMLImageElement, HTMLImageElement]> {
     const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
-    return Promise.all([img(`/ocean/water-${time}.webp`), img(`/ocean/mask-${time}.png`), img(`/ocean/calm-${time}.webp`)]);
+    const f = this.sea().files;
+    return Promise.all([img(`/ocean/${f}water-${time}.webp`), img(f ? `/ocean/${f}mask.png` : `/ocean/mask-${time}.png`), img(`/ocean/${f}calm-${time}.webp`)]);
   }
+  private told(time: string): void { if (this.view() === 'desk') layerReady('ocean', time); }
   private held: { time: string; pics: [HTMLImageElement, HTMLImageElement, HTMLImageElement] } | null = null;
   /** The time of day that is COMING: its water is got ready out of sight, and Landing is told (scene-fade.ts). */
   private prepare(time: string): void {
-    if (this.held?.time === time) { layerReady('ocean', time); return; }
-    void this.load3(time).then(pics => { this.held = { time, pics }; layerReady('ocean', time); }, () => layerReady('ocean', time));
+    if (this.held?.time === time) { this.told(time); return; }
+    void this.load3(time).then(pics => { this.held = { time, pics }; this.told(time); }, () => this.told(time));
   }
 
   private fetch(time: string): void {
@@ -414,7 +449,7 @@ export class OceanFlow {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMask);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mask);
       this.shown = time;
-      if (!sprayMask) {
+      if (!sprayMask && this.view() === 'desk') {
         try {
           const c = document.createElement('canvas'); c.width = mask.naturalWidth; c.height = mask.naturalHeight;
           const g = c.getContext('2d', { willReadFrequently: true });
@@ -460,8 +495,8 @@ export class OceanFlow {
     const tint = FOAM_TINT[this.shown] ?? 0.1, rough = this.grey() ? Math.min(1, stormNow) : 0;
     gl.uniform3f(this.uFoam, (fc[0] + (sf[0] - fc[0]) * rough) / 255, (fc[1] + (sf[1] - fc[1]) * rough) / 255, (fc[2] + (sf[2] - fc[2]) * rough) / 255);
     gl.uniform1f(this.uTint, tint + ((STORM_TINT[this.shown] ?? tint) - tint) * rough);
-    // storm sprays: one to three in the air at any time
-    // storm sprays: one to three in the air at any time
+    // storm sprays: one to three in the air at any time (the desk's own water only)
+    if (this.view() !== 'desk') { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
     const now = performance.now();
     sprays = sprays.filter(s => now - s.born < s.life);
     if (!sprays.length) nextSprayAt = Math.min(nextSprayAt, now + 800);   // (never long with none)

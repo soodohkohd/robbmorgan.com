@@ -331,20 +331,7 @@
    enough opacity that the object beneath (paper, phone) still
    reads through clearly. The stroke and OUTER glow are drawn
    by the sibling .hotspot-outline SVG so they aren't clipped. */
-.hotspot:is(
-  [data-spot="resume"],
-  [data-spot="mobile-apps"],
-  [data-spot="web-apps"],
-  [data-spot="blog"],
-  [data-spot="novels"],
-  [data-spot="music"],
-  [data-spot="contact"],
-  [data-spot="terminal"],
-  [data-spot="desk"],
-  [data-spot="rocket"],
-  [data-spot="not-me"],
-  [data-spot="sound"]
-) {
+.hotspot[data-spot] {
   &:hover, &:focus-visible {
     box-shadow: none;
     filter: none;
@@ -369,128 +356,17 @@
   filter: drop-shadow(0 0 14px rgba(176, 136, 80, 0.55));
 }
 
-.hotspot-outline[data-spot="resume"] {
-  left: 8.7%;
-  top: 69.8%;
-  width: 29.5%;
-  height: 29.8%;
-}
-
-.hotspot-outline[data-spot="mobile-apps"] {
-  left: 60.0%;
-  top: 72.9%;
-  width: 11.6%;
-  height: 19.5%;
-}
-
-.hotspot-outline[data-spot="web-apps"] {
-  left: 34.8%;
-  top: 15.4%;
-  width: 28.9%;
-  height: 30.6%;
-}
-
-.hotspot-outline[data-spot="blog"] {
-  left: 75.1%;
-  top: 73.0%;
-  width: 23.8%;
-  height: 19.3%;
-}
-
-.hotspot-outline[data-spot="novels"] {
-  left: 66.3%;
-  top: 46.8%;
-  width: 21.4%;
-  height: 24.3%;
-}
-
-.hotspot-outline[data-spot="music"] {
-  left: 12%;
-  top: 39.3%;
-  width: 17.8%;
-  height: 8.4%;
-}
-
-.hotspot-outline[data-spot="contact"] {
-  left: 12.8%;
-  top: 49.8%;
-  width: 10.4%;
-  height: 19.5%;
-}
-
-.hotspot-outline[data-spot="sound"] {
-  left: 26.3%;
-  top: 49.4%;
-  width: 2.2%;
-  height: 4.1%;
-}
-
-.hotspot-outline[data-spot="desk"] {
-  left: 34.6%;
-  top: 47.5%;
-  width: 7.3%;
-  height: 8.7%;
-}
-
-.hotspot-outline[data-spot="rocket"] {
-  left: 46.4%;
-  top: 48.9%;
-  width: 5.5%;
-  height: 2.9%;
-}
-
-.hotspot-outline[data-spot="not-me"] {
-  left: 57.0%;
-  top: 47.0%;
-  width: 7.3%;
-  height: 8.8%;
-}
-
 .hotspot:hover + .hotspot-outline,
 .hotspot:focus-visible + .hotspot-outline {
   opacity: 1;
 }
 
-/* Hotspot positions — re-measured estimates.
-   Use ?debug=1 to verify and refine. */
-
-.hotspot[data-spot="web-apps"] {
-  /* Monitor, back-center. Near-rectangular, slight perspective.
-     Corners in image %:
-       TL (34.8, 15.5)   TR (63.7, 15.4)
-       BL (35.1, 46.0)   BR (63.7, 45.6) */
-  left: 34.8%;
-  top: 15.4%;
-  width: 28.9%;
-  height: 30.6%;
-  clip-path: polygon(
-    0%     0.3%,
-    100%   0%,
-    100%   98.7%,
-    1.0%   100%
-  );
-}
-.hotspot[data-spot="resume"] {
-  /* Resume paper, front-left. Corners in image %:
-       TL (8.7, 76.2)   TR (28.1, 69.8)
-       BL (14.9, 99.6)  BR (38.2, 89.0) */
-  left: 8.7%;
-  top: 69.8%;
-  width: 29.5%;
-  height: 29.8%;
-  clip-path: polygon(
-    0%     21.5%,
-    65.8%  0%,
-    100%   64.4%,
-    21.0%  100%
-  );
-
-  /* Place the hover label inside the polygon, biased up from the
-     centroid so the label sits on the upper part of the paper
-     (paper extends down-right at an angle). */
+/* Where each hotspot is, and its shape, come from its outline in landing.ts
+   (spots[].shape, see outline.ts), as inline styles: nothing to keep in
+   step here. The label stands inside the object. */
+.hotspot[data-spot] {
   .hotspot-label {
     bottom: auto;
-    top: 38%;
     transform: translate(-50%, calc(-50% + 4px));
   }
   &:hover .hotspot-label,
@@ -498,298 +374,33 @@
     transform: translate(-50%, -50%);
   }
 }
-.hotspot[data-spot="mobile-apps"] {
-  /* iPhone, tilted on the desk, rounded corners. Corners in image %:
-       TL (63.5, 72.9)   TR (71.6, 74.7)
-       BL (60.0, 89.6)   BR (69.5, 92.4)
-     Clip-path references the SVG <clipPath id="mobile-apps-clip">
-     emitted by the sibling .hotspot-outline element — so both the
-     fill (clip) and stroke share the exact same rounded shape. */
-  left: 60.0%;
-  top: 72.9%;
-  width: 11.6%;
-  height: 19.5%;
-  clip-path: url(#mobile-apps-clip);
 
-  /* Center the label on the polygon's visual middle (centroid of the
-     four corners ≈ 53.5%, 49% of the bbox — not 50/50, because the
-     phone is a skewed quad). Wrap onto two lines via max-width. */
-  .hotspot-label {
-    bottom: auto;
-    top: 49%;
-    left: 53.5%;
-    transform: translate(-50%, calc(-50% + 4px));
-    white-space: normal;
-    /* needs >= ~5.5em to fit "MOBILE" once side-padding is counted
-       under box-sizing: border-box; < ~10em keeps the wrap. */
-    max-width: 6.5em;
-    text-align: center;
-    line-height: 1.15;
-  }
-  &:hover .hotspot-label,
-  &:focus-visible .hotspot-label {
-    transform: translate(-50%, -50%);
-  }
-}
-.hotspot[data-spot="blog"] {
-  /* Journal with pen, lower-right. Corners in image %:
-       TL (75.1, 73.0)   TR (90.9, 73.5)
-       BL (81.0, 92.3)   BR (98.9, 91.2) */
-  left: 75.1%;
-  top: 73.0%;
-  width: 23.8%;
-  height: 19.3%;
-  clip-path: polygon(
-    0%     0%,
-    66.4%  2.6%,
-    100%   94.3%,
-    24.8%  100%
-  );
+/* Two lines, so it fits on the phone (>= ~5.5em or "MOBILE" is broken up). */
+.hotspot[data-spot="mobile-apps"] .hotspot-label {
+  white-space: normal;
+  max-width: 6.5em;
+  text-align: center;
+  line-height: 1.15;
 }
 
-.hotspot[data-spot="novels"] {
-  /* Full book-stack silhouette — top face of top book + front
-     faces of all three stacked books, joined along shared edges.
-     14 vertices walking the outer perimeter clockwise. Image-%
-     corners (top → bottom):
-       Top face:    (72, 46.8), (87.7, 49.4), (68.1, 50.5), (86.2, 53.7)
-       Book 1 front: (68.1, 50.5), (86.2, 53.7), (67.8, 55.3), (85.9, 58.9)
-       Book 2 front: (67.2, 55.9), (86.2, 59.6), (67, 61.2), (86.1, 64.9)
-       Book 3 front: (66.4, 61.6), (86.4, 66), (66.3, 66.6), (86.1, 71.1) */
-  left: 66.3%;
-  top: 46.8%;
-  width: 21.4%;
-  height: 24.3%;
-  clip-path: polygon(
-    26.6%  0%,
-    100%   10.7%,
-    93.0%  28.4%,
-    91.6%  49.8%,
-    93.0%  52.7%,
-    92.5%  74.5%,
-    93.9%  79.0%,
-    92.5%  100%,
-    0%     81.5%,
-    0.5%   60.9%,
-    3.3%   59.3%,
-    4.2%   37.4%,
-    7.0%   35.0%,
-    8.4%   15.2%
-  );
-}
-.hotspot[data-spot="mobile-apps"] {
-  /* iPhone, tilted on the desk, rounded corners. Corners in image %:
-       TL (63.5, 72.9)   TR (71.6, 74.7)
-       BL (60.0, 89.6)   BR (69.5, 92.4)
-     Clip-path references the SVG <clipPath id="mobile-apps-clip">
-     emitted by the sibling .hotspot-outline element — so both the
-     fill (clip) and stroke share the exact same rounded shape. */
-  left: 60.0%;
-  top: 72.9%;
-  width: 11.6%;
-  height: 19.5%;
-  clip-path: url(#mobile-apps-clip);
-
-  /* Center the label on the polygon's visual middle (centroid of the
-     four corners ≈ 53.5%, 49% of the bbox — not 50/50, because the
-     phone is a skewed quad). Wrap onto two lines via max-width. */
-  .hotspot-label {
-    bottom: auto;
-    top: 49%;
-    left: 53.5%;
-    transform: translate(-50%, calc(-50% + 4px));
-    white-space: normal;
-    /* needs >= ~5.5em to fit "MOBILE" once side-padding is counted
-       under box-sizing: border-box; < ~10em keeps the wrap. */
-    max-width: 6.5em;
-    text-align: center;
-    line-height: 1.15;
-  }
-  &:hover .hotspot-label,
-  &:focus-visible .hotspot-label {
-    transform: translate(-50%, -50%);
-  }
-}
-.hotspot[data-spot="blog"] {
-  /* Journal with pen, lower-right. Corners in image %:
-       TL (75.1, 73.0)   TR (90.9, 73.5)
-       BL (81.0, 92.3)   BR (98.9, 91.2) */
-  left: 75.1%;
-  top: 73.0%;
-  width: 23.8%;
-  height: 19.3%;
-  clip-path: polygon(
-    0%     0%,
-    66.4%  2.6%,
-    100%   94.3%,
-    24.8%  100%
-  );
+/* The radio's round dial: a label small enough to stand in it. */
+.hotspot[data-spot="sound"] .hotspot-label {
+  font-size: 0.55rem;
+  padding: 0.08rem 0.28rem;
+  letter-spacing: 0.04em;
 }
 
-/* Vintage radio — top corners rounded, bottom corners sharp. Corners
-   in image %:
-     TL (12.0, 42.1)   TR (29.5, 39.3)
-     BL (12.1, 47.7)   BR (29.8, 44.3)
-   Path is in objectBoundingBox 0-1 units; only the top corners use
-   Q curves. clip-path references the SVG <clipPath id="music-clip">. */
-.hotspot[data-spot="music"] {
-  left: 12%;
-  top: 39.3%;
-  width: 17.8%;
-  height: 8.4%;
-  clip-path: url(#music-clip);
-}
-
-/* Picture frame on the desk. Corners in image %:
-     TL (12.8, 51.8)   TR (21.1, 49.8)
-     BL (14.6, 69.3)   BR (23.2, 66.4) */
-.hotspot[data-spot="contact"] {
-  left: 12.8%;
-  top: 49.8%;
-  width: 10.4%;
-  height: 19.5%;
-  clip-path: polygon(
-    0%     10.3%,
-    79.8%  0%,
-    100%   85.1%,
-    17.3%  100%
-  );
-}
-
-/* .frame-photo styles live in global styles.scss to keep landing
-   under its per-component style budget. */
-
-/* Small round sound toggle on the desk (radio power/speaker
-   button). Click toggles ambient JSB playback. 16-vertex
-   circular polygon hugs the round button. */
-.hotspot[data-spot="sound"] {
-  left: 26.3%;
-  top: 49.4%;
-  width: 2.2%;
-  height: 4.1%;
-  clip-path: polygon(
-    50%   0%,
-    69.1% 3.8%,
-    85.4% 14.6%,
-    96.2% 30.9%,
-    100%  50%,
-    96.2% 69.1%,
-    85.4% 85.4%,
-    69.1% 96.2%,
-    50%   100%,
-    30.9% 96.2%,
-    14.6% 85.4%,
-    3.8%  69.1%,
-    0%    50%,
-    3.8%  30.9%,
-    14.6% 14.6%,
-    30.9% 3.8%
-  );
-
-  /* Hover-only label — centered inside the round button via the
-     centered-label :is() rule above. Shows the ACTION the click
-     will perform (OFF while playing, ON when paused). Tiny font
-     and minimal padding so "OFF" fits inside the small bbox. */
-  .hotspot-label {
-    font-size: 0.55rem;
-    padding: 0.08rem 0.28rem;
-    letter-spacing: 0.04em;
-  }
-}
-
-/* Easter-egg parallelogram on the desk surface near the keyboard.
-   No hover label; flashes "NOT ME!" briefly on click via the
-   .show-label class set by the component. Corners in image %:
-     1 (57.0, 47.3)   2 (64.0, 47.0)
-     3 (64.3, 55.4)   4 (57.1, 55.8) */
+/* Easter egg: no label on hover, "NOT ME!" for a moment on a click
+   (.show-label, set by the component). */
 .hotspot[data-spot="not-me"] {
-  left: 57.0%;
-  top: 47.0%;
-  width: 7.3%;
-  height: 8.8%;
-  clip-path: polygon(
-    0%     3.4%,
-    95.9%  0%,
-    100%   95.5%,
-    1.4%   100%
-  );
-
-  /* Suppress hover/focus label entirely — even though this hotspot
-     is in the centered-label :is() list below, the label only
-     becomes visible when .show-label is set by the click handler. */
   &:hover .hotspot-label,
   &:focus-visible .hotspot-label {
     opacity: 0;
   }
-
   &.show-label .hotspot-label {
     opacity: 1;
     transform: translate(-50%, -50%);
   }
-}
-
-/* Small parallelogram on the desk surface itself. Routes to the
-   behind-the-scenes story of how this site was built. Corners in
-   image %:
-     1 (34.6, 47.8)   2 (41.7, 47.5)
-     3 (41.9, 55.9)   4 (34.6, 56.2) */
-.hotspot[data-spot="desk"] {
-  left: 34.6%;
-  top: 47.5%;
-  width: 7.3%;
-  height: 8.7%;
-  clip-path: polygon(
-    0%     3.4%,
-    97.3%  0%,
-    100%   96.6%,
-    0%     100%
-  );
-}
-
-/* Tiny rectangular spot on the desk surface. Routes to the web port of
-   the Rocket: Asteroid Hunter arcade game. */
-.hotspot[data-spot="rocket"] {
-  left: 46.4%;
-  top: 48.9%;
-  width: 5.5%;
-  height: 2.9%;
-  clip-path: polygon(
-    0%     0%,
-    100%   0%,
-    100%   100%,
-    0%     100%
-  );
-}
-
-/* Centered hover labels for the polygon hotspots that should display
-   their label inside the object rather than floating above the bbox. */
-.hotspot:is(
-  [data-spot="web-apps"],
-  [data-spot="blog"],
-  [data-spot="novels"],
-  [data-spot="music"],
-  [data-spot="contact"],
-  [data-spot="terminal"],
-  [data-spot="desk"],
-  [data-spot="rocket"],
-  [data-spot="not-me"],
-  [data-spot="sound"]
-) {
-  .hotspot-label {
-    bottom: auto;
-    top: 50%;
-    transform: translate(-50%, calc(-50% + 4px));
-  }
-  &:hover .hotspot-label,
-  &:focus-visible .hotspot-label {
-    transform: translate(-50%, -50%);
-  }
-}
-
-/* Novels covers the full stack now — push the label down so it sits
-   on the MIDDLE book (book 2) rather than the geometric bbox center. */
-.hotspot[data-spot="novels"] .hotspot-label {
-  top: 56%;
 }
 
 /* Debug-mode styles (.scene.debug, .coord-readout), time-of-day

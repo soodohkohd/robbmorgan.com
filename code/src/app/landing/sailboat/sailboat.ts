@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, inject, input, isDevMode, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, input, isDevMode, signal, untracked } from '@angular/core';
 
 /**
  * A sailboat crossing the open ocean in the right windows: it comes out
@@ -60,13 +60,17 @@ const BACK_SHARE = 0.3;
 /** x of the boat's box at the two ends: wholly behind the monitor (at its
  *  biggest there), wholly past the window's edge. */
 const X_LEFT = MONITOR_EDGE - BOAT_W * (1 + LANE_GROW) - 4, X_RIGHT = 1682;
-/** One crossing, ms (~2.9 scene px / s). */
+/** The part of a crossing the desk sees, ms (~2.9 scene px / s). */
 const CROSS_MS = 210_000;
+/** ONE BOAT FOR EVERY WINDOW (Robb: it all has to line up). Its voyage is longer than what the desk shows of it: the
+ *  balcony also sees the water behind the monitor (it comes up out of the haze on the horizon, FAR), and the window
+ *  beside the desk the water past the desk's right edge (to OUT, scene px carried on). The desk's stretch is unchanged. */
+const FAR = { x: 575, y: 197, scale: 0.34 }, OUT = 2100, PRE_MS = 170_000, POST_MS = (OUT - 1682) / (1682 - 1059) * CROSS_MS, ALL_MS = PRE_MS + CROSS_MS + POST_MS;
 /** On a windy day it sails this much faster (Robb: about half again, "not a lot"). */
 const WIND_SPEED = 1.5;
 /** It sets sail when the page first loads (like the birds and the first
  *  jet), then again 5 to 7 minutes after each crossing ends (Robb). */
-const GAP: [number, number] = [300_000, 420_000];
+const GAP: [number, number] = [20_000, 110_000];   // (after the WHOLE voyage; seen from the desk it is still 5 to 7 minutes)
 
 /** A crossing: its lane (0..1), its direction, and how far along it is: `at`
  *  ms of the crossing done as of wall-clock `stamp`, moving on at `rate`
@@ -74,29 +78,54 @@ const GAP: [number, number] = [300_000, 420_000];
  *  never jumps). */
 interface Trip { lane: number; back: boolean; at: number; stamp: number; rate: number }
 const progress = (t: Trip) => t.at + (Date.now() - t.stamp) * t.rate;
-/** Wall-clock state, module scope (survives the desk being left). */
-let trip: Trip | null = null;   // the crossing under way
-let next = 0;                   // the next one sets off at (0 = not queued)
+/** Wall-clock state, module scope (survives the desk being left, and every window shows this one). */
+const trip = signal<Trip | null>(null);   // the voyage under way
+let next = 0, clock: ReturnType<typeof setTimeout> | undefined, begun = false;
 
 const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 const pos = (p: { x: number; y: number; scale: number }) =>
   `translate(${(p.x * CQW).toFixed(3)}cqw, ${((p.y - BOAT_H * WATERLINE) * CQW).toFixed(3)}cqw) scale(${p.scale.toFixed(3)})`;
-/** The two ends of a crossing as transforms, [from, to]. */
-function course(t: Trip): [string, string] {
-  const y = LANE_Y + t.lane * LANE_SPAN, k = 1 + t.lane * LANE_GROW;
-  const left = pos({ x: X_LEFT, y, scale: k });
-  const right = pos({ x: X_RIGHT, y: y + (X_RIGHT - X_LEFT) * laneSlope(t.lane), scale: k * GROW });
-  return t.back ? [right, left] : [left, right];
+/** The voyage as keyframes: out of the haze, the desk's stretch, on past its right edge (or all of it the other way). */
+function course(t: Trip): Keyframe[] {
+  const y = LANE_Y + t.lane * LANE_SPAN, k = 1 + t.lane * LANE_GROW, m = laneSlope(t.lane), on = (OUT - X_LEFT) / (X_RIGHT - X_LEFT);
+  const out: Keyframe[] = [
+    { transform: pos({ x: FAR.x, y: FAR.y + 4 * t.lane, scale: FAR.scale }), opacity: 0, offset: 0 },
+    { transform: pos({ x: FAR.x + 0.12 * (X_LEFT - FAR.x), y: FAR.y + 4 * t.lane + 0.12 * (y - FAR.y - 4 * t.lane), scale: FAR.scale + 0.12 * (k - FAR.scale) }), opacity: 1, offset: 0.12 * PRE_MS / ALL_MS },
+    { transform: pos({ x: X_LEFT, y, scale: k }), opacity: 1, offset: PRE_MS / ALL_MS },
+    { transform: pos({ x: OUT, y: y + (OUT - X_LEFT) * m, scale: k * (1 + (GROW - 1) * on) }), opacity: 1, offset: 1 },
+  ];
+  return t.back ? out.reverse().map(f => ({ ...f, offset: 1 - (f.offset as number) })) : out;
+}
+/** Sets the boat off, and brings it home, by the clock (not by an animation's end: a window nobody looks through runs none). */
+function run(): void {
+  clearTimeout(clock);
+  const now = Date.now(), t = trip();
+  if (t && progress(t) >= ALL_MS) { next = Math.max(now, t.stamp + (ALL_MS - t.at) / t.rate + rand(GAP)); trip.set(null); }
+  if (!trip() && now >= next) {
+    const back = Math.random() < BACK_SHARE;
+    // (on the first load it is just coming into the desk's view, as it always did)
+    trip.set({ lane: Math.random(), back, at: begun ? 0 : back ? POST_MS : PRE_MS, stamp: now, rate: windyNow ? WIND_SPEED : 1 });
+  }
+  begun = true;
+  const u = trip();
+  clock = setTimeout(run, Math.max(50, u ? (ALL_MS - progress(u)) / u.rate + 20 : next - now));
+}
+let windyNow = false;
+function setWind(windy: boolean): void {
+  windyNow = windy;
+  const t = untracked(trip), rate = windy ? WIND_SPEED : 1;
+  if (!t || t.rate === rate) return;
+  trip.set({ ...t, at: progress(t), stamp: Date.now(), rate }); run();
 }
 
 @Component({
   selector: 'app-sailboat',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[attr.data-time]': 'time()', '[class.away]': 'away()', '[class.windy]': 'windy()' },
+  host: { '[class.open]': 'open()', '[attr.data-time]': 'time()', '[class.away]': 'away()', '[class.windy]': 'windy()' },
   template: `
     <div class="area" aria-hidden="true">
       @if (sailing()) {
-        <div class="voyage" [style.--from]="ends()[0]" [style.--to]="ends()[1]" [style.animation-delay.ms]="-elapsed()" (animationend)="onEnd($event)">
+        <div class="voyage">
           <!-- a return trip: the whole boat mirrored, bow to the left -->
           <div class="way" [class.back]="back()" [style.--tilt]="tilt()">
           <!-- three motions on three clocks, so the boat never repeats itself:
@@ -156,6 +185,8 @@ function course(t: Trip): [string, string] {
       --mirror: 0.16;
       --sea: 1;               /* how hard it is being thrown about */
     }
+    /* the windows with no monitor or post of the desk's in front of the sea */
+    :host(.open) .area { -webkit-mask-image: none; mask-image: none; clip-path: none; }
     /* storm / fog: no boat out there (its schedule keeps running) */
     :host(.away) .area { opacity: 0; }
     :host(.windy) .area { --sea: 1.9; }
@@ -198,14 +229,8 @@ function course(t: Trip): [string, string] {
       width: ${BOAT_W * CQW}cqw;
       height: ${BOAT_H * CQW}cqw;
       transform-origin: 50% ${WATERLINE * 100}%;
-      /* --from / --to: the two ends of the course, bound from FROM / TO */
-      transform: var(--from);
-      animation: sailboat-cross ${CROSS_MS}ms linear both;
+      opacity: 0;                      /* (placed and moved by script: course()) */
       will-change: transform;
-    }
-    @keyframes sailboat-cross {
-      from { transform: var(--from); }
-      to   { transform: var(--to); }
     }
     .way, .heave, .pitch, .heel, .hull, .part { position: absolute; inset: 0; }
     /* The sails fill and ease (Robb: "like the wind is blowing it out a little"): everything above the foot of the
@@ -352,74 +377,36 @@ export class Sailboat {
   /** A windy day: it is thrown about more. */
   readonly windy = input(false);
 
-  readonly sailing = signal(false);
-  /** The two ends of this crossing (transforms) and whether it is a return trip. */
-  readonly ends = signal<[string, string]>(['none', 'none']);
-  readonly back = signal(false);
+  /** Another window's view of the same boat: nothing of the desk in front of it. */
+  readonly open = input(false);
+
+  readonly sailing = computed(() => trip() !== null);
+  readonly back = computed(() => trip()?.back ?? false);
   /** The lane's angle on the screen (down to the right). */
-  readonly tilt = signal('0deg');
-  /** ms already sailed when (re)mounting mid-crossing -> negative animation-delay. */
-  readonly elapsed = signal(0);
-  private timer?: number;
+  readonly tilt = computed(() => (Math.atan(laneSlope(trip()?.lane ?? 0)) * 180 / Math.PI).toFixed(2) + 'deg');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private anim?: Animation;
 
   constructor() {
     if (typeof window === 'undefined') return;
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
-    // wind: the same crossing, played faster (the animation's rate, so the boat does not jump)
-    afterRenderEffect(() => { const windy = this.windy(); if (this.sailing()) this.setRate(windy ? WIND_SPEED : 1); });
-    const now = Date.now();
-    // dev: ?boat=<seconds into the crossing>, &lane=<0..1>, &back
-    if (isDevMode() && !trip && !next) {
+    // dev: ?boat=<seconds into the desk's stretch>, &lane=<0..1>, &back
+    if (isDevMode() && !begun) {
       const q = new URLSearchParams(location.search);
       if (q.has('boat') || q.has('lane') || q.has('back')) {
-        const into = Math.min(Number(q.get('boat')) || 0, CROSS_MS / 1000 - 5) * 1000;
-        trip = { lane: q.has('lane') ? Math.min(1, Math.max(0, Number(q.get('lane')) || 0)) : Math.random(), back: q.has('back'), at: into, stamp: now, rate: 1 };
+        const back = q.has('back'), at = (Number(q.get('boat')) || 0) * 1000 + (back ? POST_MS : PRE_MS);
+        trip.set({ lane: q.has('lane') ? Math.min(1, Math.max(0, Number(q.get('lane')) || 0)) : Math.random(), back, at: Math.max(0, Math.min(ALL_MS - 5000, at)), stamp: Date.now(), rate: 1 });
       }
     }
-    if (trip && progress(trip) < CROSS_MS) {        // still out there: pick it up where it is by now
-      this.show(trip);
-      return;
-    }
-    if (trip) {                                     // it left the window while the desk was away
-      next = trip.stamp + (CROSS_MS - trip.at) / trip.rate + rand(GAP);
-      trip = null;
-    }
-    if (!next) next = now;                          // first load: straight away
-    this.schedule();
-  }
-
-  private show(t: Trip): void {
-    t.at = progress(t); t.stamp = Date.now(); t.rate = 1;     // the animation starts from here at rate 1; setRate() follows
-    this.ends.set(course(t));
-    this.back.set(t.back);
-    this.tilt.set((Math.atan(laneSlope(t.lane)) * 180 / Math.PI).toFixed(2) + 'deg');
-    this.elapsed.set(t.at);
-    this.sailing.set(true);
-  }
-
-  private setRate(rate: number): void {
-    const anim = this.host.nativeElement.querySelector('.voyage')?.getAnimations()[0];
-    if (!anim || !trip || (trip.rate === rate && anim.playbackRate === rate)) return;
-    trip.at = progress(trip); trip.stamp = Date.now(); trip.rate = rate;
-    anim.updatePlaybackRate(rate);
-  }
-
-  private schedule(): void {
-    clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => {
-      next = 0;
-      trip = { lane: Math.random(), back: Math.random() < BACK_SHARE, at: 0, stamp: Date.now(), rate: 1 };
-      this.show(trip);
-    }, Math.max(0, next - Date.now()));
-  }
-
-  /** The crossing is over (only `.voyage`'s own animation ends; the rest run on). */
-  onEnd(e: AnimationEvent): void {
-    if (e.target !== e.currentTarget) return;
-    this.sailing.set(false);
-    trip = null;
-    next = Date.now() + rand(GAP);
-    this.schedule();
+    if (!begun) run();
+    // wind: the same voyage, sailed faster (the animation's rate, so the boat does not jump)
+    effect(() => { const windy = this.windy(); if (!this.open()) untracked(() => setWind(windy)); });
+    afterRenderEffect(() => {
+      const t = trip(), el = this.host.nativeElement.querySelector('.voyage');
+      if (!t || !el) { this.anim = undefined; return; }
+      if (!this.anim || (this.anim.effect as KeyframeEffect).target !== el) this.anim = el.animate(course(t), { duration: ALL_MS, easing: 'linear', fill: 'both' });
+      this.anim.playbackRate = t.rate;
+      this.anim.currentTime = progress(t);
+    });
+    inject(DestroyRef).onDestroy(() => this.anim?.cancel());
   }
 }

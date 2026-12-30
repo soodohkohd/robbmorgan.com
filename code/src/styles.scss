@@ -619,7 +619,7 @@ app-landing .monitor-blackout {
 
 .bird-flight-area.birds-flying .perched-bird {
   visibility: visible;
-  animation: bird-soar 40s linear;
+  animation: bird-soar 60.8s linear;
 }
 
 /* Each bird's start position is supplied per-element via --start-x
@@ -628,7 +628,7 @@ app-landing .monitor-blackout {
    bird-path-6 by the end of the cycle. */
 @keyframes bird-soar {
   0%   { transform: translate(var(--start-x), var(--start-y)); }
-  100% { transform: translate(29.9cqw, 40.4cqh); }
+  100% { transform: translate(var(--end-x), var(--end-y)); }
 }
 
 /* Companion bird flying slightly above & behind the leader.
@@ -638,7 +638,7 @@ app-landing .monitor-blackout {
 }
 
 .bird-flight-area.birds-flying .perched-bird--companion {
-  animation: bird-soar-companion 40s linear;
+  animation: bird-soar-companion 60.8s linear;
 }
 
 /* Third bird, further behind + above + smaller still. Uses bird3.webp
@@ -649,17 +649,17 @@ app-landing .monitor-blackout {
 }
 
 .bird-flight-area.birds-flying .perched-bird--companion-2 {
-  animation: bird-soar-companion-2 40s linear;
+  animation: bird-soar-companion-2 60.8s linear;
 }
 
 @keyframes bird-soar-companion-2 {
   0%   { transform: translate(var(--start-x), var(--start-y)); }
-  100% { transform: translate(27cqw, 37.5cqh); }
+  100% { transform: translate(var(--end-x), var(--end-y)); }
 }
 
 @keyframes bird-soar-companion {
   0%   { transform: translate(var(--start-x), var(--start-y)); }
-  100% { transform: translate(29cqw, 38.6cqh); }
+  100% { transform: translate(var(--end-x), var(--end-y)); }
 }
 
 /* Inactive birds in a flight are completely removed so no animation
@@ -906,6 +906,7 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
    the per-component style budget.
    ============================================================ */
 
+.picker-away { position: fixed; inset: 0; z-index: 219; }   /* unseen: the scene stays clear while it is being changed */
 .time-picker {
   position: absolute;
   left: 50%;
@@ -2439,23 +2440,6 @@ app-landing app-palm-lights .palm-light-group {
 }
 
 /* ============================================================
-   LANDING — terminal hotspot (monitor input box)
-   Offloaded from code/src/app/landing/landing.scss to keep that file
-   under its per-component style budget. Bbox measured from the
-   .vsc-input box inside .monitor-code; opens the desk terminal.
-   ============================================================ */
-app-landing .hotspot-outline[data-spot="terminal"],
-app-landing .hotspot[data-spot="terminal"] {
-  left: 42.06%;
-  top: 39.21%;
-  width: 20.74%;
-  height: 5.19%;
-}
-app-landing .hotspot[data-spot="terminal"] {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-}
-
-/* ============================================================
    LANDING — wind (weather)
    Offloaded from landing.scss (budget). .scene.windy (wind / storm
    weather) scales the palm sway (--wind is read by the palm-sway
@@ -2883,3 +2867,13 @@ app-landing .scene::after { transition: opacity 260ms ease; }
 app-landing .scene.turning::after { opacity: 0; }
 app-landing .stage app-rooms { transition: opacity 230ms var(--ease-soft); }
 app-landing .landing.opening .stage app-rooms { opacity: 0; }
+
+/* ============================================================
+   WEATHER — the curtain in a storm, and what a strike lights
+   (landing/weather/weather.ts: kept here for its style budget)
+   ============================================================ */
+app-weather .curtain-true { position: absolute; left: 0; top: 0; width: 19.7605%; height: 54.1977%; background: 0 0 / 100% 100% no-repeat; animation: storm-true-in 1.2s ease both; }
+app-weather.storm-leaving .curtain-true { animation: storm-true-out 1.2s ease both; }
+@keyframes storm-true-in { from { opacity: 0; } }
+@keyframes storm-true-out { to { opacity: 0; } }
+app-weather .roomflash { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; mix-blend-mode: screen; }

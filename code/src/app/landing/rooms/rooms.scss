@@ -1,14 +1,22 @@
 /* Over the desk scene, the same box. At the desk only the two arrows take clicks; looking elsewhere, everything does. */
 :host { position: absolute; inset: 0; z-index: 210; pointer-events: none; container-type: inline-size; }
 :host(.away) { pointer-events: auto; }
-.faces { position: absolute; inset: 0; transition: filter 1.2s ease; }
-.faces.wet { filter: brightness(0.86) saturate(0.82); }
-.faces.storm { filter: brightness(0.68) saturate(0.7); }
-.faces.night.wet, .faces.night.storm { filter: brightness(0.92); }
+.faces { position: absolute; inset: 0; }
+/* (the ROOM only: the world outside its windows has weather of its own, outside.ts) */
+.face > img, .doors { transition: filter 1.2s ease; }
+/* the office stands as bright as the desk does then (measured: ROOM in air.data.ts) */
+.face[data-face^='office'] > img { filter: brightness(var(--lit, 1)); }
+.faces.storm .face[data-face^='office'] > img { filter: brightness(var(--lit, 1)) saturate(0.75); }
+.faces.night.storm .face[data-face^='office'] > img { filter: none; }
+.faces.wet .face[data-face^='living'] > :is(img, .doors, app-plants) { filter: brightness(0.86) saturate(0.82); }
+.faces.storm .face[data-face^='living'] > :is(img, .doors, app-plants) { filter: brightness(0.68) saturate(0.7); }
+.faces.dusk .face[data-face^='living'] > :is(img, .doors, app-plants) { filter: brightness(0.5) saturate(0.85) sepia(0.12); }
+.faces.dusk:not(.storm) .face[data-face^='living'] > :is(img, .doors, app-plants) { filter: sepia(0.42) saturate(1.25) brightness(0.62); }
+.faces.night:is(.wet, .storm) .face[data-face^='living'] > :is(img, .doors, app-plants) { filter: brightness(0.92); }
 /* (the picture is taller than the view, 1536 x 1024 for the 866 rows from 79 on: the rest shows in the corners of a turn) */
 .face { position: absolute; inset: 0; isolation: isolate; }
 /* (the office's pictures sit 35 of 941 rows up, not 86: see `level` in rooms.ts) */
-.face[data-face^='office'] img { top: -3.72%; height: 118.28%; }
+.face[data-face^='office'] > img { top: -3.72%; height: 118.28%; }
 /* The hour's light, as on the desk (landing.ts paintGrade): the room's over the picture, the outside's (b) over its window. */
 .face i { display: none; position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; pointer-events: none; }
 :host-context(.stage.graded) .face i { display: block; }
@@ -19,7 +27,15 @@
 .face .mul b { background: var(--mul-out); }
 .face .dodge b { background: var(--dodge-out); }
 .face[data-face='office-n'] b { display: block; clip-path: polygon(0 0, 16.29% 0, 16.29% 51.4%, 0 60.4%); }
-.face[data-face='living-w'] b { display: block; }
+/* (the balcony's picture is cut out: the room's light on the room only; the view behind it has its own, outside.scss) */
+.face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
+/* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
+.face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }
+.strike, .dark { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.strike { background: linear-gradient(to bottom, rgb(150, 168, 214), rgb(96, 112, 158)); mix-blend-mode: color-dodge; }
+.dark { background: rgb(4, 4, 8); }
+/* a lamp gone out: its own glass, unlit, and the glow round it taken off */
+.out { position: absolute; aspect-ratio: 1; translate: -50% -50%; opacity: 0; pointer-events: none; border-radius: 50%; mix-blend-mode: multiply; background: radial-gradient(closest-side, rgb(74, 68, 70) 0 72%, rgb(150, 142, 140) 82%, rgb(255, 255, 255) 100%); }
 /* The desk photo carried on upward, seen only in a turn. */
 .above { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .above::before { content: ''; position: absolute; left: 0; right: 0; bottom: 99.9%; height: 18%; 
@@ -30,8 +46,19 @@
    overrides this). Without it the coming view lay flat over the old one for an instant: a flash before each turn (Robb). */
 .face.coming { opacity: 0; will-change: transform, opacity; }
 /* (a hair wider than the view on both sides: in a turn a pale line showed between two sides) */
-.face img { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; animation: come 700ms ease both; }
-.face img:first-of-type { animation: none; }
+/* the balcony's sliding doors: two panels, each with its meeting stile and handle; open, they stand behind the outer posts.
+   (In the picture's own box, 1536 x 1024.) */
+.doors { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; pointer-events: none; }
+.doors s { position: absolute; top: 2.344%; height: 88.867%; width: 27.6%; background-repeat: no-repeat; transition: transform 1.5s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.doors .l { right: calc(100% - 56.77%); background-size: 11.32% 100%; background-position: 106.38% 0; clip-path: inset(0 -2px 0 0); box-shadow: 2px 0 0 #070605; }   /* (the shadow closes the hairline between the panels) */
+.doors .r { left: 56.77%; background-size: 11.32% 100%; background-position: -6.38% 0; clip-path: inset(0); }
+/* a breath of reflection on the glass, which goes with it */
+.doors s::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.05) 44%, rgba(255, 255, 255, 0.015) 56%, rgba(255, 255, 255, 0) 70%); }
+.doors.open .l { transform: translateX(-97.5%); }
+.doors.open .r { transform: translateX(97.5%); }
+.doors { clip-path: inset(0 11.2% 0 25.9%); }
+.face > img { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; animation: come 700ms ease both; }
+.face > img:first-of-type { animation: none; }
 @keyframes come { from { opacity: 0; } }
 /* the desk scene's own edge shadow; it belongs to the view, not to the walls, so it is off in a turn */
 .edge { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 300ms ease; box-shadow: inset 28px 0 38px -8px rgba(0, 0, 0, 0.6), inset -28px 0 38px -8px rgba(0, 0, 0, 0.6); }
@@ -49,6 +76,15 @@
 }
 .thing:is(:hover, :focus-visible) { outline: none; box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.85), 0 0 26px 2px rgba(242, 201, 120, 0.35); }
 .thing:is(:hover, :focus-visible) span { opacity: 1; }
+/* a thing with an outline of its own: only the thing itself is hovered and clicked, and it is what lights up */
+.thing.shaped { pointer-events: none; }
+.thing.shaped:is(:hover, :focus-visible) { box-shadow: none; }
+.thing svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.thing polygon { pointer-events: all; fill: transparent; stroke: rgba(242, 201, 120, 0.9); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-opacity: 0; transition: stroke-opacity 260ms ease, fill 260ms ease; }
+.thing.shaped:is(:hover, :focus-visible) polygon { stroke-opacity: 1; fill: rgba(242, 201, 120, 0.08); }
+.thing.shaped:is(:hover, :focus-visible) svg { filter: drop-shadow(0 0 7px rgba(242, 201, 120, 0.55)); }
+/* (the doors: only the words, no frame drawn in the open air) */
+.thing.bare:is(:hover, :focus-visible) { box-shadow: none; }
 .thing.shut { cursor: default; }
 .thing.shut:is(:hover, :focus-visible) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.3); }
 
@@ -72,4 +108,4 @@
 .turn.busy, .map.busy { opacity: 0; pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 759px) { :host { display: none; } }
-@media (prefers-reduced-motion: reduce) { .face img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .face > img { animation: none; } .doors s { transition: none; } }

@@ -1,0 +1,100 @@
+/* The desk scene's coordinates throughout: 1670 px = 100cqw (the view's own width). */
+:host { position: absolute; inset: 0; pointer-events: none; }
+.glass, .seen { position: absolute; inset: 0; }
+.world { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.347cqw; }
+
+/* ---- the balcony: the same direction, the horizon 202 px lower ---- */
+:host(.balcony) .glass { overflow: hidden; }
+:host(.balcony) .world { top: 12.108cqw; }
+/* (the balcony sees 83 px more sky above than the desk's picture has: the sky is drawn that much taller, from the horizon) */
+.sky { position: absolute; left: 0; top: 0; width: 100cqw; height: 11.98cqw; transform-origin: 0 11.557cqw; transform: scaleY(1.46); }
+.sky img { position: absolute; inset: 0; width: 100%; height: 100%; animation: come 700ms ease both; }
+.sky img:first-of-type { animation: none; }
+.plate { position: absolute; left: 16.766cqw; top: -5.389cqw; width: 74.251cqw; height: 38.922cqw; animation: come 700ms ease both; }
+.plate:first-of-type { animation: none; }
+@keyframes come { from { opacity: 0; } }
+
+/* ---- the window beside the desk: the desk's plane past its right edge, turned round the corner ---- */
+/* (from a hair LEFT of the view, as far as the room's own picture reaches: that sliver, without its weather, stood at the corner as a pale line) */
+:host(.pane) .glass { clip-path: polygon(-0.13% 0, 16.3% 0, 16.3% 57.1%, -0.13% 67.8%); }
+.copy { position: absolute; left: -0.15%; top: -3.72%; width: 100.3%; height: 118.28%; animation: come 700ms ease both; }
+.copy:first-of-type { animation: none; }
+/* (only the part past the edge is in the box: what lies behind the eye must never be drawn, WebKit turns it inside out) */
+.corner {
+  position: absolute; left: 100cqw; top: 0; width: 25.2cqw; height: 56.347cqw; overflow: hidden;
+  transform-origin: -50cqw 11.557cqw; transform: translateY(8.204cqw) perspective(50cqw) translateZ(50cqw) rotateY(90deg) translateZ(-50cqw);
+}
+.corner .world { left: -100cqw; }
+
+.show { position: absolute; mix-blend-mode: screen; }
+.show.wet { -webkit-mask: url(/rooms/bay-mask.png) 0 0 / 100% 100%; mask: url(/rooms/bay-mask.png) 0 0 / 100% 100%; }   /* on the water only, right along the beach */
+.birds { position: absolute; inset: 0; }
+.bird { position: absolute; left: 0; top: 0; height: auto; }
+
+/* ---- the palms ---- */
+.palm { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
+.tr {
+  position: absolute; left: 0; bottom: calc(100% - 0.06cqw); width: 0.72cqw; height: calc(var(--h) + 0.06cqw);
+  background-size: 100% 400%; background-repeat: no-repeat; transition: background-image 1.2s ease; transform-origin: 50% 100%;
+  animation: palm-sway var(--dur) ease-in-out var(--delay) infinite alternate;
+}
+.crown { position: absolute; left: 50%; top: 0; width: 9.581cqw; height: 11.138cqw; margin-left: -4.611cqw; margin-top: -8.862cqw; transform-origin: 48.1% 79.6%; }
+.palm > .tr { left: -0.36cqw; bottom: 0; }
+.branch {
+  position: absolute; inset: 0; background-size: 100% 100%; transform-origin: 48.1% 53.8%; transition: background-image 1.2s ease;
+  -webkit-mask: var(--wedge); mask: var(--wedge);
+  @extend %tossed;
+}
+%tossed {
+  animation: branch-sway calc(var(--dur) * var(--bspeed, 1)) ease-in-out var(--delay) infinite alternate, branch-flutter calc(var(--fdur) * var(--fspeed, 1)) ease-in-out var(--fdelay) infinite alternate;
+}
+/* the December lights on them (as palm-lights.ts): each bulb rides its branch, or its piece of trunk */
+.lights { position: absolute; inset: 0; transform-origin: 48.1% 53.8%; @extend %tossed; }
+.bulb {
+  position: absolute; width: max(1px, 0.12cqw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #fff8ea; opacity: var(--b);
+  box-shadow: 0 0 0.15cqw 0.036cqw rgba(255, 226, 170, 0.85), 0 0 0.36cqw 0.06cqw rgba(255, 210, 140, 0.35);
+  animation: bulb-a 3.1s ease-in-out infinite;
+  &.small { width: max(1px, 0.072cqw); box-shadow: 0 0 0.12cqw 0.02cqw rgba(255, 220, 168, 0.6); }
+  &.t1 { animation: bulb-b 4.3s ease-in-out infinite; }
+  &.t2 { animation-duration: 5.2s; }
+}
+@keyframes bulb-a { 0%, 100% { opacity: var(--b); } 40% { opacity: calc(var(--b) * 0.5); } 55% { opacity: calc(var(--b) * 0.9); } }
+@keyframes bulb-b { 0%, 100% { opacity: var(--b); } 25% { opacity: calc(var(--b) * 0.8); } 70% { opacity: calc(var(--b) * 0.45); } }
+.palm { --flut: 0.5deg; --fspeed: 2.4; }
+/* wind and storm: the desk's own numbers (styles.scss "LANDING — wind") */
+:host(.windy) .palm { --bamp: 2.4; --bspeed: 0.5; --blow: 10deg; --flut: 4deg; --fspeed: 0.55; --wind: 3; --back: -0.3; --gust: 3.6; }
+:host(.windy) .tr { animation: palm-sway 4.6s ease-in-out calc(-8s + var(--late)) infinite alternate, palm-gust 32s ease-in-out calc(-8s + var(--late)) infinite; }
+
+/* ---- weather. The view behind it is drained and softened (.seen), the air is laid over it ---- */
+.seen { transition: filter 1.2s ease; }
+:host([data-wx='rain']) .seen { filter: blur(0.08cqw) saturate(0.4); }
+:host([data-wx='storm']) .seen { filter: blur(0.09cqw) saturate(0.35); }
+:host([data-wx='fog']) .seen { filter: saturate(0.9); }
+.air { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.347cqw; }
+:host(.balcony) .air { top: 12.108cqw; }
+:host(.pane) .air { top: 8.204cqw; left: -0.3cqw; width: 100.3cqw; }
+.air > * { position: absolute; left: 0; right: 0; top: -12.2cqw; bottom: 0; width: 100%; height: auto; opacity: 0; transition: opacity 1.2s ease; }
+.air > canvas { height: 68.5cqw; }
+.air > .bolt { top: 0; height: 100%; }
+/* the air itself: AIR in air.data.ts, measured on the desk's own window */
+:host(:is([data-wx='rain'], [data-wx='storm'], [data-wx='fog'])) .tint { opacity: 1; }
+.clouds { background: url(/glass/storm-clouds-1.webp) 46% 0 / 100% 40% repeat-x, url(/glass/storm-clouds-2.webp) 22% 0 / 100% 33% repeat-x; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 38%); mask-image: linear-gradient(to bottom, #000 25%, transparent 38%); }
+:host([data-wx='storm']) .clouds { opacity: 0.4; }
+:host([data-wx='rain']) canvas, :host([data-wx='storm']) canvas { opacity: 1; }
+/* drops on the glass itself, in front of everything outside; the panes down to the sill */
+.drops { position: absolute; left: 0; top: 0; width: 16.287cqw; height: 38.323cqw; opacity: 0; transition: opacity 1.2s ease; clip-path: polygon(0 0, 99.6% 0, 99.6% 83.6%, 0 99.4%); }
+/* lightning */
+.glow {
+  background: radial-gradient(ellipse 42% 36% at var(--fx) calc(17.8% + var(--fy) * 0.82), rgba(216, 228, 255, 0.75), rgba(170, 190, 240, 0.3) 55%, rgba(170, 190, 240, 0) 100%), linear-gradient(to bottom, rgba(190, 205, 245, 0.34), rgba(190, 205, 245, 0) 62%);
+  mix-blend-mode: screen;
+}
+.lit { background: rgb(150, 164, 196); mix-blend-mode: color-dodge; }
+.air > .glow, .air > .lit, .air > .bolt { transition: none; }
+.bolt path { fill: none; stroke: #f4f7ff; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 0.25cqw rgba(170, 195, 255, 0.9)); }
+
+/* the hour's light on the balcony's view (the pane gets it with its room, rooms.scss) */
+.hour { display: none; position: absolute; inset: 0; }
+:host-context(.stage.graded) .hour { display: block; }
+.hour.mul { background: var(--mul-out); mix-blend-mode: multiply; }
+.hour.dodge { background: var(--dodge-out); mix-blend-mode: color-dodge; }
+@media (prefers-reduced-motion: reduce) {   .tr, .branch, .lights, .bulb { animation: none !important; } canvas { display: none; } }

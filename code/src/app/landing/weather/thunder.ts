@@ -1,3 +1,5 @@
+import { SEA_T0, SWELL_S, onOpenAir, openAir } from '../open-air';
+
 /**
  * Distant thunder for the storm's lightning (Robb, Dec 21 2026): a low rolling rumble a second or two after each
  * strike (sooner and louder when the bolt is seen: see thunder()), as heard from indoors. Synthesized live with Web Audio, nothing is loaded: brown noise
@@ -7,6 +9,8 @@
  */
 // (2.2: the first version, 0.55 with everything under ~230 Hz, could not be heard at all on laptop speakers. Robb)
 const LEVEL = 3.2;   // (raised with the muffling: a low-passed rumble carries far less level)
+/** The OPEN DOORS' path (open-air.ts): the top end the walls and glass keep out. Silent while they are shut. */
+let outdoors: GainNode | undefined;
 let ctx: AudioContext | undefined, bus: AudioNode | undefined, noise: AudioBuffer | undefined, armed = false, lastAt = 0;
 
 function wake(): void {
@@ -20,13 +24,19 @@ function wake(): void {
     const wallLimit = ctx.createDynamicsCompressor();
     wallLimit.threshold.value = -6; wallLimit.knee.value = 0; wallLimit.ratio.value = 20; wallLimit.attack.value = 0.001; wallLimit.release.value = 0.25;
     g.connect(limit).connect(wallLimit).connect(ctx.destination); bus = g;
+    // (its own path past the thunder's limiter, with a soft one of its own: sharp sounds must not duck the roll)
+    const out = ctx.createGain(), soft = ctx.createDynamicsCompressor(); out.gain.value = 0;
+    soft.threshold.value = -12; soft.ratio.value = 6; soft.attack.value = 0.002; soft.release.value = 0.2;
+    out.connect(soft).connect(ctx.destination); outdoors = out;
+    onOpenAir((v, s) => { if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, s / 3); });
+    onOpenAir(() => surf());
     // 4 s of brown noise (each sample a small step from the last: all low end)
     const n = ctx.sampleRate * 4, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
     let v = 0;
     for (let i = 0; i < n; i++) { v = (v + (Math.random() * 2 - 1) * 0.02) / 1.02; d[i] = v * 3.5; }
     noise = buf;
   }
-  if (ctx.state === 'suspended') void ctx.resume().then(() => { applyRain(); applyWind(); }); else { applyRain(); applyWind(); }
+  if (ctx.state === 'suspended') void ctx.resume().then(() => { applyRain(); applyWind(); surf(); }); else { applyRain(); applyWind(); }
 }
 
 /** Listen for the visitor's first click / key, after which thunder can be heard. */
@@ -75,6 +85,17 @@ export function thunder(bolt: boolean, x: number, near = false): void {
   g.gain.setValueAtTime(0, now); g.gain.setValueCurveAtTime(curve, t0, dur);
   src.connect(lp).connect(g).connect(pan);
   src.start(t0, Math.random() * 3); src.stop(t0 + dur + 0.1);
+  // DOORS OPEN: the same peal with its upper half back: the roll itself up to a few kHz (most of it at the start, as the
+  // near air lets it through), torn by its own quick unevenness. No separate crack (Robb had one removed): only clearer.
+  if (outdoors) {
+    const s2 = ctx.createBufferSource(); s2.buffer = noise; s2.loop = true; s2.playbackRate.value = 1.5 + Math.random() * 0.3;
+    const h2 = ctx.createBiquadFilter(); h2.type = 'highpass'; h2.frequency.value = 260;
+    const l2 = ctx.createBiquadFilter(); l2.type = 'lowpass'; l2.frequency.setValueAtTime(near ? 5200 : bolt ? 3200 : 900, t0); l2.frequency.exponentialRampToValueAtTime(bolt ? 420 : 300, t0 + dur * 0.8);
+    const g2 = ctx.createGain(), torn = curve.map((v, i) => v * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9 + p2))) * (near ? 5 : bolt ? 4.4 : 5));
+    g2.gain.setValueAtTime(0, now); g2.gain.setValueCurveAtTime(torn, t0, dur);
+    const pan2 = ctx.createStereoPanner(); pan2.pan.value = pan.pan.value * 1.4;
+    s2.connect(h2).connect(l2).connect(g2).connect(pan2).connect(outdoors); s2.start(t0, Math.random() * 3); s2.stop(t0 + dur + 0.1);
+  }
   if (bolt) {
     // ... and a rumble that is almost FELT (Robb): two very low tones under the roll, sinking in pitch, shaken by the
     // same uneven swells, plus a band of noise round 90 Hz that small speakers can still move. Only for a strike seen.
@@ -102,6 +123,7 @@ export function thunder(bolt: boolean, x: number, near = false): void {
 //  glass: no hiss, no bright ticks, a soft dull patter. 1.7 unmuffled was too loud and sounded like rain in the room.)
 const RAIN_LEVEL = 0.8;
 let rainWant = 0, rainOn = 0, rainBus: AudioNode | undefined, hiss: GainNode | undefined, white: AudioBuffer | undefined;
+let hissOpen: GainNode | undefined, dropsOpen: GainNode | undefined;
 let pane: GainNode | undefined, pane2: GainNode | undefined;
 
 /** 0 = none, 1 = rain, 2 = storm. */
@@ -128,7 +150,19 @@ function applyRain(): void {
     hiss = c.createGain(); hiss.gain.value = 0;
     src.connect(hp).connect(lp).connect(hiss).connect(rainBus); src.start();
   }
+  // DOORS OPEN: the rain out there as it is: the airy top of the hiss, and drops landing on the deck and the leaves
+  if (!hissOpen && outdoors) {
+    const src = c.createBufferSource(); src.buffer = white; src.loop = true;
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7500; lp.Q.value = 0.2;
+    hissOpen = c.createGain(); hissOpen.gain.value = 0; src.connect(hp).connect(lp).connect(hissOpen).connect(outdoors); src.start();
+    const d = c.createBufferSource(); d.buffer = paneBuffer(c); d.loop = true; d.playbackRate.value = 1.7;
+    const dh = c.createBiquadFilter(); dh.type = 'highpass'; dh.frequency.value = 700;
+    dropsOpen = c.createGain(); dropsOpen.gain.value = 0; d.connect(dh).connect(dropsOpen).connect(outdoors); d.start();
+  }
   rainOn = rainWant;
+  hissOpen?.gain.cancelScheduledValues(now); hissOpen?.gain.setTargetAtTime([0, 0.014, 0.034][rainOn], now, 0.5);
+  dropsOpen?.gain.cancelScheduledValues(now); dropsOpen?.gain.setTargetAtTime([0, 0.07, 0.15][rainOn], now, 0.5);
   hiss.gain.cancelScheduledValues(now); hiss.gain.setTargetAtTime(RAIN_LEVEL * [0, 0.03, 0.085][rainOn], now, 0.5);   // (rain mode softened again, Robb; the storm's left as it is)
   // RAIN HITTING THE WINDOW (Robb, second try; the first, a few bright ticks a second, each a ringing band of noise,
   // 'sounded like shit' and was removed). Rain on glass is not separate ticks: it is a DENSE patter, ~90 soft
@@ -156,6 +190,7 @@ function applyRain(): void {
    it rises and falls in gusts, never a steady hiss; then through a low-pass (the walls). A storm's is a little
    stronger and gustier. Fades in and out; silent until the visitor has clicked or typed. WIND_LEVEL 0 = off. */
 const WIND_LEVEL = 0.5;
+let windOpen: GainNode | undefined, windOpenBand: BiquadFilterNode | undefined;
 let windWant = 0, windOn = 0, windGain: GainNode | undefined, windBand: BiquadFilterNode | undefined, gusts = 0;
 
 /** 0 = none, 1 = wind, 2 = storm. */
@@ -175,6 +210,11 @@ function applyWind(): void {
     const wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 1100;
     windGain = c.createGain(); windGain.gain.value = 0;
     src.connect(windBand).connect(wall).connect(windGain).connect(c.destination); src.start();
+    if (outdoors) {      // doors open: the same gusts, with the air in them, and the palms' dry rustle on top
+      windOpenBand = c.createBiquadFilter(); windOpenBand.type = 'bandpass'; windOpenBand.frequency.value = 900; windOpenBand.Q.value = 0.6;
+      windOpen = c.createGain(); windOpen.gain.value = 0; src.connect(windOpenBand).connect(windOpen).connect(outdoors);
+      const rustle = c.createBiquadFilter(), rg = c.createGain(); rustle.type = 'highpass'; rustle.frequency.value = 3200; rg.gain.value = 0.16; src.connect(rustle).connect(rg).connect(windOpen);
+    }
   }
   windOn = windWant;
   clearInterval(gusts);
@@ -186,6 +226,8 @@ function applyWind(): void {
     windBand.frequency.setTargetAtTime(storm ? 260 + r * 520 : 340 + r * 110, t, storm ? 0.9 : 1.6);
     const lvl = storm ? 0.16 * (0.35 + 0.9 * r * r + 0.25 * Math.random()) : 0.15 * (0.92 + 0.1 * r);
     windGain.gain.setTargetAtTime(windOn ? WIND_LEVEL * lvl : 0, t, windOn ? 1.1 : 0.6);
+    windOpenBand?.frequency.setTargetAtTime(storm ? 620 + r * 1100 : 780 + r * 260, t, storm ? 0.9 : 1.6);
+    windOpen?.gain.setTargetAtTime(windOn ? WIND_LEVEL * lvl * 0.75 : 0, t, windOn ? 1.1 : 0.6);
   };
   gust();
   if (windOn) gusts = window.setInterval(gust, 1700);
@@ -214,4 +256,47 @@ function paneBuffer(c: AudioContext): AudioBuffer {
     for (let i = 0; i < n; i++) d[i] /= peak || 1;
   }
   return buf;
+}
+
+/* ---------- the surf (Robb: with the balcony's doors open one should hear the ocean, slightly) ----------
+   Only through the open doors, in any weather. Each wave is heard as it breaks on the beach in the picture (SEA_T0,
+   SWELL_S: the sea's own clock): a low roar building over a second or two, the break, and the wash hissing out up the sand
+   until the next one. No two alike in weight, length or place along the beach. SURF: how loud, by the sea's state. */
+const SURF = { calm: 0.05, fog: 0.036, rough: 0.085 };
+let sea: keyof typeof SURF = 'calm', seaClock: ReturnType<typeof setTimeout> | undefined;
+export function setSea(state: keyof typeof SURF): void { sea = state; }
+
+function surf(): void {
+  if (seaClock !== undefined || !ctx || !outdoors || ctx.state !== 'running' || !openAir()) return;
+  const next = () => {
+    seaClock = undefined;
+    if (!ctx || !openAir()) return;
+    // the next wave to break, by the picture's clock; it is begun 2 s ahead, while it is still building
+    const t = (performance.now() - SEA_T0) / 1000, at = Math.ceil((t + 2.05) / SWELL_S) * SWELL_S, wait = at - 2 - t;
+    seaClock = setTimeout(() => { if (!document.hidden) breaker(); next(); }, wait * 1000);
+  };
+  // (the doors have just opened: the last wave's wash is still going out)
+  breaker(true); next();
+}
+function breaker(late = false): void {
+  if (!ctx || !outdoors) return;
+  if (!white) {
+    const n = ctx.sampleRate * 2; white = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = white.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const now = ctx.currentTime + 0.02, size = SURF[sea] * (0.7 + 0.6 * Math.random()), len = 7.2 + Math.random() * 1.6, side = -0.5 + Math.random() * 0.8, N = 64;
+  const layer = (type: BiquadFilterType, f0: number, f1: number, q: number, level: number, shape: (s: number) => number, pan: number) => {
+    const src = ctx!.createBufferSource(), flt = ctx!.createBiquadFilter(), g = ctx!.createGain(), p = ctx!.createStereoPanner();
+    src.buffer = white!; src.loop = true; src.playbackRate.value = 0.9 + Math.random() * 0.2; flt.type = type; flt.Q.value = q; p.pan.value = pan;
+    flt.frequency.setValueAtTime(f0, now); flt.frequency.linearRampToValueAtTime(f1, now + len);
+    const curve = Float32Array.from({ length: N }, (_, i) => { const s = i / (N - 1) * len; return Math.max(0, shape(late ? s + 2.6 : s)) * level * size * Math.min(1, (len - s) / 1.2) * Math.min(1, s / 0.25); });
+    g.gain.setValueAtTime(0, now); g.gain.setValueCurveAtTime(curve, now, len);
+    src.connect(flt).connect(g).connect(p).connect(outdoors!); src.start(now, Math.random() * 1.5); src.stop(now + len + 0.1);
+  };
+  // (s: seconds from its start; it breaks at s = 2)
+  const swell = (s: number) => (s < 2 ? (s / 2) ** 2.2 : Math.exp(-(s - 2) / 1.5));
+  const wash = (s: number) => (s < 1.7 ? 0.08 * (s / 1.7) ** 2 : s < 2.5 ? 0.08 + 0.92 * ((s - 1.7) / 0.8) : Math.exp(-(s - 2.5) / 2.1));
+  layer('lowpass', 420, 260, 0.4, 1.6, swell, side * 0.5);
+  layer('bandpass', 900, 620, 0.5, 1, s => 0.5 * swell(s) + 0.5 * wash(s), side);
+  layer('bandpass', 3000, 4600, 0.4, 0.34, wash, side + 0.25);
 }

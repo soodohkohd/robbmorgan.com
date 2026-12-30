@@ -22,12 +22,13 @@ import { isDevMode, untracked,
  * Coordinates: the canvas is drawn in scene px (1670 x 941).
  */
 
+/** How strongly a strike lights the things in a room: most at night, and for a bolt that is seen; the close one most of all. */
+export const flashOn = (time: string, seen: boolean, near: boolean): number =>
+  ({ night: 0.85, evening: 0.75, afternoon: 0.62, morning: 0.55 }[time] ?? 0.6) * (near ? 1.15 : seen ? 1 : 0.6);
 export type Weather = 'clear' | 'rain' | 'storm' | 'fog' | 'wind';
+/** One strike as every window shows it: where (% of the desk scene), the bolt (scene px; empty = inside the clouds), and its flicker. */
+export interface WorldStrike { x: number; y: number; bolt: string[]; dur: number; beats: number[][]; power: number; seen: boolean; near: boolean; ground: boolean; again: boolean; }
 
-interface Drop { x: number; y: number; r: number; vy: number; sliding: boolean; wob: number; lastTrail: number; bottom: number; }
-interface Dot { x: number; y: number; r: number; }
-/** The wet streak a running drop leaves behind: one segment per frame, fading out. */
-interface Trail { x1: number; y1: number; x2: number; y2: number; w: number; age: number; }
 interface Streak { x: number; y: number; len: number; v: number; a: number; }
 
 /** Where the glass is (scene px), for spawning: [x0, y0, x1, y1]. */
@@ -137,7 +138,8 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
   return { x: (xa + xb) / 2, y: (ya + yb) / 2, paths };
 }
 
-import { armThunder, setRain, setWind, thunder } from './thunder';
+import { GlassDrops } from './glass-drops';
+import { armThunder, setRain, setSea, setWind, thunder } from './thunder';
 import { onTick, steady } from '../scene-clock';
 
 @Component({
@@ -197,6 +199,10 @@ import { onTick, steady } from '../scene-clock';
            the view outside, goes dark and comes back. Unseen until landing.ts sends 'desk-power-flicker'. -->
       <div class="room roomdark" #roomdark aria-hidden="true"></div>
       <div class="stormsky" aria-hidden="true"><i class="cl c1"></i><i class="cl c2"></i></div>
+      <!-- the sheer curtain hangs INSIDE: it keeps its cream (the left view's, Robb), not the storm sky's grey -->
+      <div class="curtain-true" #curtain [style.background-image]="'url(/glass/curtain-storm-' + time() + '.webp)'" aria-hidden="true"></div>
+      <!-- what a strike lights in the room: the things themselves (artifacts/apartment/make-flash.py) -->
+      <img class="roomflash" #roomflash src="/rooms/flash-desk.webp" alt="" />
       <div class="flash glow" #glow [style.--fx]="strike().x + '%'" [style.--fy]="strike().y + '%'" aria-hidden="true"></div>
       <div class="flash dodge" #dodge [style.--fx]="strike().x + '%'" [style.--fy]="strike().y + '%'" aria-hidden="true"></div>
       <!-- and the flash falls on the world below: palms, hills and water
@@ -431,6 +437,7 @@ import { onTick, steady } from '../scene-clock';
       -webkit-mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
       mask-image: var(--bglass), linear-gradient(to right, #000 30.6%, transparent 31.6%);
     }
+    /* (.curtain-true, .roomflash: styles.scss too) */
     .curtain-haze {
       --ch: 132, 138, 148;
       position: absolute; inset: 0;
@@ -644,6 +651,8 @@ export class WeatherFx {
   private lit = viewChild<ElementRef<HTMLElement>>('lit');
   private reveal = viewChild<ElementRef<HTMLElement>>('reveal');
   private roomlit = viewChild<ElementRef<HTMLElement>>('roomlit');
+  private curtain = viewChild<ElementRef<HTMLElement>>('curtain');
+  private roomflash = viewChild<ElementRef<HTMLElement>>('roomflash');
   private roomhi = viewChild<ElementRef<HTMLElement>>('roomhi');
   private roomdark = viewChild<ElementRef<HTMLElement>>('roomdark');
   private roomrim = viewChild<ElementRef<HTMLElement>>('roomrim');
@@ -659,10 +668,9 @@ export class WeatherFx {
   private rainTimer = 0;
   private halt?: () => void;
   private last = 0;
-  private drops: Drop[] = [];
-  private dots: Dot[] = [];
+  /** (Beside the radio, x 507-521, the glass runs on down to the desk.) */
+  private readonly glassDrops = new GlassDrops(PANES, 1, d => (d.x >= 507 && d.x <= 521 ? 500 : d.bottom));
   private streaks: Streak[] = [];
-  private trails: Trail[] = [];
 
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
@@ -674,6 +682,9 @@ export class WeatherFx {
       //  night the lamp is all there is)
       const dip = () => {
         const k = ({ night: 1, evening: 0.8, afternoon: 0.45, morning: 0.4 } as Record<string, number>)[this.time()] ?? 0.6;
+        // (the sheer curtain, drawn over the storm, hangs in that light too)
+        this.curtain()?.nativeElement.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) =>
+          ({ filter: `brightness(${(1 - o * k).toFixed(3)})`, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70, easing: 'linear' });
         this.roomdark()?.nativeElement.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) =>
           ({ opacity: o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70, easing: 'linear' });
       };
@@ -696,6 +707,8 @@ export class WeatherFx {
     effect(() => { if (this.part() === 'glass') setRain(this.kind() === 'storm' ? 2 : this.kind() === 'rain' ? 1 : 0); });
     // ... and a faint wind, in wind and storm
     effect(() => { if (this.part() === 'glass') setWind(this.kind() === 'storm' ? 2 : this.kind() === 'wind' ? 1 : 0); });
+    // ... and the surf, through the balcony's doors when they stand open
+    effect(() => { if (this.part() === 'glass') setSea(this.kind() === 'storm' || this.kind() === 'wind' ? 'rough' : this.kind() === 'fog' ? 'fog' : 'calm'); });
     this.destroyCbs.push(() => { if (this.part() === 'glass') { setRain(0); setWind(0); } });
     afterNextRender(() => {
       const ro = new ResizeObserver(() => this.size(host));
@@ -707,20 +720,11 @@ export class WeatherFx {
       const k = this.kind();
       const raining = (k === 'rain' || k === 'storm') && this.part() === 'glass';
       if (raining && !this.halt) {
-        // the glass is already beaded when you arrive
-        for (let i = 0; i < (this.kind() === 'storm' ? 500 : 160); i++) {
-          const [x0, y0, x1, y1] = this.pane();
-          this.dots.push({ x: rand(x0, x1), y: rand(y0, y1), r: rand(0.7, 2.2) });
-        }
-        for (let i = 0; i < (this.kind() === 'storm' ? 35 : 12); i++) {
-          const [x0, y0, x1, y1] = this.pane();
-          this.drops.push({ x: rand(x0, x1), y: rand(y0, y1 - 20), r: rand(2.4, 4.6), vy: 0, sliding: false,
-            wob: Math.random() * 6.28, lastTrail: 0, bottom: y1 });
-        }
+        this.glassDrops.wet(k === 'storm');
         this.last = performance.now();
         this.halt = onTick(t => this.frame(t), steady(60));
       }
-      if (!raining && this.halt) { this.halt(); this.halt = undefined; this.drops = []; this.dots = []; this.streaks = []; this.trails = []; this.clear(); }
+      if (!raining && this.halt) { this.halt(); this.halt = undefined; this.glassDrops.dry(); this.streaks = []; this.clear(); }
     });
     // storm: lightning now and then (the 'outside' part owns it)
     effect(() => {
@@ -824,6 +828,8 @@ export class WeatherFx {
     // (told to the desk: a bolt that is SEEN can make the monitor's power flicker; landing.ts listens)
     if (withBolt) window.dispatchEvent(new CustomEvent('desk-lightning', { detail: { near: !!at?.near } }));
     window.dispatchEvent(new CustomEvent('desk-strike', { detail: dur }));   // (landing.ts brings on the palms' silhouettes)
+    // (and to the other windows, whole: the same strike, the same flicker, at the same moment. landing/rooms/outside.ts)
+    window.dispatchEvent(new CustomEvent<WorldStrike>('world-strike', { detail: { ...this.strike(), dur, beats: beats.map(b => [b['offset'] as number, Number(b['opacity']) / power]), power, seen: withBolt, near: !!at?.near, ground: !crawl && withBolt, again } }));
     this.flashing.set(true);
     clearTimeout(this.flashOff);
     this.flashOff = window.setTimeout(() => this.flashing.set(false), dur + 120);
@@ -839,10 +845,12 @@ export class WeatherFx {
       const lift = beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * seen }));
       this.reveal()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
       this.roomlit()?.nativeElement.animate(lift, { duration: dur, easing: 'linear' });
+      const thing = 0.6 * flashOn(this.time(), withBolt, !!at?.near);      // (the desk has its own dodge and rim on top of this)
+      this.roomflash()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * thing })), { duration: dur, easing: 'linear' });
       // (only a bolt that is SEEN throws highlights into the room; the close strike of a barrage throws the most.
       //  A little less by day, when the room is already light.)
       if (withBolt) {
-        const hi = (at?.near ? 1 : 0.8) * (this.time() === 'night' ? 1 : this.time() === 'evening' ? 0.85 : 0.6);
+        const hi = (at?.near ? 1 : 0.8) * (this.time() === 'night' ? 0.42 : this.time() === 'evening' ? 0.42 : 0.4);      // (halved when .roomflash came: together they burnt the paper and the curtain white)
         const hk = beats.map(b => ({ ...b, opacity: Number(b['opacity']) / power * hi }));
         this.roomhi()?.nativeElement.animate(hk, { duration: dur, easing: 'linear' });
         this.roomrim()?.nativeElement.animate(hk, { duration: dur, easing: 'linear' });
@@ -887,14 +895,6 @@ export class WeatherFx {
     c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
   }
 
-  private pane(): [number, number, number, number] {
-    // weight panes by area so drops spread evenly
-    const areas = PANES.map(([a, b, c, d]) => (c - a) * (d - b));
-    let t = Math.random() * areas.reduce((s, v) => s + v, 0);
-    for (let i = 0; i < PANES.length; i++) { t -= areas[i]; if (t <= 0) return PANES[i]; }
-    return PANES[0];
-  }
-
   private frame(now: number): void {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
@@ -905,59 +905,12 @@ export class WeatherFx {
     const slant = storm ? 0.42 : 0.06;
 
     // --- spawn ---
-    if (this.dots.length < (storm ? 700 : 220)) {
-      for (let i = 0, n = (storm ? 100 : 25) * dt; i < n; i++) {
-        const [x0, y0, x1, y1] = this.pane();
-        this.dots.push({ x: rand(x0, x1), y: rand(y0, y1), r: rand(0.7, 2.2) });
-      }
-    }
-    if (Math.random() < (storm ? 5 : 1.4) * dt) {
-      const [x0, y0, x1, y1] = this.pane();
-      this.drops.push({ x: rand(x0, x1), y: rand(y0, y1 - 60), r: rand(2.4, 4.6), vy: 0, sliding: false,
-        wob: Math.random() * 6.28, lastTrail: 0, bottom: y1 });
-    }
     for (let i = 0, n = (storm ? 520 : 260) * dt; i < n; i++) {
       this.streaks.push({ x: rand(storm ? 0 : 200, storm ? 1600 : 1700), y: rand(-60, 300), len: rand(14, 30), v: rand(700, 1000), a: rand(0.08, 0.2) });
     }
 
     // --- update ---
-    for (const d of this.drops) {
-      if (!d.sliding) {
-        d.r += dt * rand(0, 0.5);
-        if (d.r > 4 && Math.random() < 0.7 * dt) d.sliding = true;
-        continue;
-      }
-      d.vy = Math.min(d.vy + 160 * dt, 60 + d.r * 22);
-      const px = d.x, py = d.y;
-      d.y += d.vy * dt;
-      d.wob += dt * 3;
-      d.x += Math.sin(d.wob) * (storm ? 3 : 6) * dt + slant * d.vy * dt * (storm ? 0.85 : 0.25);
-      // the streak starts at the teardrop's tail
-      this.trails.push({ x1: px, y1: py - d.r * 1.6, x2: d.x, y2: d.y - d.r * 1.6, w: d.r * 0.7, age: 0 });
-      if (d.y - d.lastTrail > 7 && Math.random() < 0.6) {
-        d.lastTrail = d.y;
-        this.dots.push({ x: d.x + rand(-0.6, 0.6), y: d.y - d.r * 1.2, r: rand(0.5, 1.1) });
-        d.r = Math.max(2.2, d.r - 0.04);
-      }
-    }
-    // a running drop wipes (and absorbs) the beads in its path
-    for (const d of this.drops) {
-      if (!d.sliding) continue;
-      const rr = (d.r + 1.5) ** 2;
-      for (let i = this.dots.length - 1; i >= 0; i--) {
-        const p = this.dots[i];
-        if (p.y > d.y - 1 && p.y < d.y + d.r + 2 && (p.x - d.x) ** 2 + (p.y - d.y) ** 2 < rr) {
-          this.dots.splice(i, 1);
-          d.r = Math.min(6.5, d.r + 0.05);
-        }
-      }
-    }
-    // where the glass ends under a drop depends on where it is NOW: beside the
-    // radio (x 502-521) the glass runs on down to the desk
-    this.drops = this.drops.filter(d => d.y < (d.x >= 507 && d.x <= 521 ? 500 : d.bottom) + 10).slice(-160);
-    for (const t of this.trails) t.age += dt;
-    this.trails = this.trails.filter(t => t.age < 4).slice(-6000);
-    if (this.dots.length > 2000) this.dots.splice(0, this.dots.length - 2000);
+    this.glassDrops.step(dt, storm);
     for (const s of this.streaks) { s.y += s.v * dt; s.x += s.v * dt * slant; }
     this.streaks = this.streaks.filter(s => s.y < 560);
 
@@ -982,62 +935,6 @@ export class WeatherFx {
     }
     ctx.globalAlpha = 1;
 
-    // beads on the glass: a dark rim and a bright lower lip (refraction)
-    for (const p of this.dots) {
-      ctx.fillStyle = `rgba(20,28,36,${0.3 * k})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y - p.r * 0.25, p.r, 0, 6.283); ctx.fill();
-      ctx.fillStyle = `rgba(235,242,250,${0.45 * k})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y + p.r * 0.2, p.r * 0.6, 0, 6.283); ctx.fill();
-    }
-    // wet trails: clear water. The rivulet doesn't tint the glass, only its
-    // two edges catch the light (bright on one side, a darker refraction on
-    // the other) with the view showing through the middle; drying over ~7 s
-    ctx.lineCap = 'butt';
-    ctx.lineWidth = 0.5;
-    for (const t of this.trails) {
-      const f = (1 - t.age / 4) * k;
-      const h = t.w / 2;
-      ctx.strokeStyle = `rgba(245,250,255,${0.1 * f})`;
-      ctx.beginPath(); ctx.moveTo(t.x1 + h, t.y1); ctx.lineTo(t.x2 + h, t.y2); ctx.stroke();
-      ctx.strokeStyle = `rgba(15,22,30,${0.05 * f})`;
-      ctx.beginPath(); ctx.moveTo(t.x1 - h, t.y1); ctx.lineTo(t.x2 - h, t.y2); ctx.stroke();
-    }
-
-    // the bigger drops: round beads at rest, TEARDROPS once they run
-    for (const d of this.drops) {
-      const r = d.r;
-      const tail = d.sliding ? Math.min(2.6, 1.3 + d.vy / 90) : 1;     // longer when faster
-      const g = ctx.createRadialGradient(d.x, d.y + r * 0.3, r * 0.1, d.x, d.y, r * 1.05);
-      g.addColorStop(0, `rgba(240,246,252,${0.4 * k})`);
-      g.addColorStop(0.55, `rgba(190,205,220,${0.12 * k})`);
-      g.addColorStop(0.85, `rgba(15,22,30,${0.34 * k})`);
-      g.addColorStop(1, 'rgba(15,22,30,0.05)');
-      ctx.fillStyle = g;
-      ctx.save();
-      if (d.sliding && storm) {          // the tail points back up-wind
-        ctx.translate(d.x, d.y); ctx.rotate(-Math.atan(slant * 0.85)); ctx.translate(-d.x, -d.y);
-      }
-      ctx.beginPath();
-      if (d.sliding) {
-        const top = d.y - r * tail;
-        ctx.moveTo(d.x, top);
-        ctx.bezierCurveTo(d.x + r * 0.3, top + r * 0.6, d.x + r, d.y - r * 0.7, d.x + r, d.y);
-        ctx.arc(d.x, d.y, r, 0, Math.PI);
-        ctx.bezierCurveTo(d.x - r, d.y - r * 0.7, d.x - r * 0.3, top + r * 0.6, d.x, top);
-      } else {
-        ctx.arc(d.x, d.y, r, 0, 6.283);
-      }
-      ctx.fill();
-      ctx.restore();
-      // dark rim on top, bright lip at the bottom (it refracts the sky)
-      ctx.strokeStyle = `rgba(15,22,30,${0.25 * k})`;
-      ctx.lineWidth = Math.max(0.5, r * 0.18);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(245,250,255,${0.45 * k})`;
-      ctx.lineWidth = Math.max(0.5, r * 0.22);
-      ctx.beginPath(); ctx.arc(d.x, d.y, r * 0.78, 0.35, Math.PI - 0.35); ctx.stroke();
-      ctx.fillStyle = `rgba(255,255,255,${0.6 * k})`;
-      ctx.beginPath(); ctx.arc(d.x - r * 0.35, d.y - r * 0.35, Math.max(0.5, r * 0.2), 0, 6.283); ctx.fill();
-    }
+    this.glassDrops.draw(ctx, storm, k);
   }
 }

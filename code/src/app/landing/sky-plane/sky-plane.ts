@@ -1,11 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
+  computed,
   effect,
-  inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 
 /**
@@ -63,25 +63,34 @@ interface Route {
      page load -> EAST right away (big, L->R, 2 min), like the birds
      EAST ends -> 23-33 s -> WEST (small, R->L, higher, 5 min)
      WEST ends -> 1.5-2.5 min -> EAST ... */
+/* Both routes run on past the desk's RIGHT edge, by 26% of its width: that piece of sky is in the window beside the desk
+   (landing/rooms/outside.ts). Same speed, so the flights are that much longer (EAST, WEST); the desk's part is unchanged. */
+const EAST = 156 / 130, WEST = 149 / 123;
 const ROUTES: Record<string, Route> = {
   east: {
-    dir: 'ltr', ms: 120_000, first: [0, 0],
-    then: { route: 'west', after: [23_000, 33_000] },
+    dir: 'ltr', ms: 120_000 * EAST, first: [0, 0],
+    then: { route: 'west', after: [0, 9_000] },
     top: '3.6%', plane: '1cqw', len: '26cqw', trailH: '0.55cqw', fade: 1,
   },
   west: {
-    dir: 'rtl', ms: 300_000,
+    dir: 'rtl', ms: 300_000 * WEST,
     then: { route: 'east', after: [90_000, 150_000] },
     top: '1.8%', plane: '0.7cqw', len: '19cqw', trailH: '0.4cqw', fade: 0.7,
   },
 };
 
-/** Per-route wall-clock state: current flight start (0 = none) and the
- *  next scheduled flight. Module scope = survives component remounts. */
-const STATE: Record<string, { started: number; next: number }> = {};
-
-/** Live instances, so a leader's take-off can queue its followers. */
-const INSTANCES = new Set<SkyPlane>();
+/** THE plane in the sky (one at a time), for every window. Wall-clock, module scope: it flies on while the visitor is on
+ *  another page, and is brought to its end by a timer (a window nobody looks through ends no animations). */
+const flight = signal<{ route: string; started: number } | null>(null);
+let flightClock: ReturnType<typeof setTimeout> | undefined;
+function takeOff(route: string, at: number): void {
+  clearTimeout(flightClock);
+  flightClock = setTimeout(() => {
+    flight.set({ route, started: Date.now() });
+    flightClock = setTimeout(() => { flight.set(null); takeOff(ROUTES[route].then.route, Date.now() + rand(ROUTES[route].then.after)); }, ROUTES[route].ms);
+  }, Math.max(0, at - Date.now()));
+}
+function begin(): void { if (flightClock === undefined) takeOff('east', Date.now()); }
 
 const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 
@@ -89,7 +98,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
   selector: 'app-sky-plane',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (route() === 'east') {
+    @if (route() === 'east' && !open()) {
     <!-- Shared defs, rendered once (by the 'east' instance) so the two
          planes don't emit duplicate ids. -->
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -119,7 +128,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
          delay): "curtain" is visible only behind the sheer curtain, blurred
          and faded; "clear" only in open sky. They cross-fade over the
          curtain's soft edge, so the jet comes into focus as it clears it. -->
-    @for (layer of layers; track layer) {
+    @for (layer of open() ? ['open'] : layers; track layer) {
       <div class="sky-plane-area" [class]="'sky-plane-area is-' + layer"
            [attr.data-time]="time()" [attr.data-storm]="storm() ? '1' : null" aria-hidden="true">
         @if (flying()) {
@@ -130,8 +139,7 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
                [style.--len]="cfg.len"
                [style.--plane-w]="cfg.plane"
                [style.--trail-h]="cfg.trailH"
-               [style.--fade]="cfg.fade"
-               (animationend)="layer === 'clear' && onFlightEnd()">
+               [style.--fade]="cfg.fade">
             <!-- .craft is mirrored for right-to-left so the trail stays
                  behind the jet and the jet faces its direction of travel. -->
             <div class="craft">
@@ -212,13 +220,13 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
     }
     @keyframes sky-plane-fly {
       from { transform: translate(calc(-1 * var(--len) - 2cqw), 1.1cqw) rotate(-0.9deg); }
-      to   { transform: translate(102cqw, -0.4cqw) rotate(-0.9deg); }
+      to   { transform: translate(128cqw, -0.7cqw) rotate(-0.9deg); }
     }
     /* Right to left: enter past the right edge, exit past the left (behind
        the curtain), climbing gently as it goes. */
     .flight.rtl { animation-name: sky-plane-fly-rtl; }
     @keyframes sky-plane-fly-rtl {
-      from { transform: translate(102cqw, 0.5cqw) rotate(0.5deg); }
+      from { transform: translate(128cqw, 0.67cqw) rotate(0.5deg); }
       to   { transform: translate(calc(-1 * var(--len) - 2cqw), -0.3cqw) rotate(0.5deg); }
     }
     .craft { position: absolute; inset: 0; }
@@ -275,8 +283,10 @@ export class SkyPlane {
   /** Which route this instance flies: 'east' (L->R) or 'west' (R->L). */
   readonly route = input<string>('east');
   readonly layers = ['curtain', 'clear'] as const;
+  /** Another window's view of the same plane: no monitor, frames or curtain of the desk's in front of it. */
+  readonly open = input(false);
 
-  readonly flying = signal(false);
+  readonly flying = computed(() => flight()?.route === this.route());
   /** ms already flown when (re)mounting mid-flight → negative animation-delay. */
   readonly elapsed = signal(0);
   /** Which nav light is on: each flashes for 168 ms every 1.4 s, the white one half-way between the red one's flashes.
@@ -294,73 +304,12 @@ export class SkyPlane {
     turn();
     onCleanup(() => clearTimeout(id));
   });
-  cfg: Route = ROUTES['east'];
-  private st = { started: 0, next: 0 };
-  private timer?: number;
+  get cfg(): Route { return ROUTES[this.route()] ?? ROUTES['east']; }
 
   constructor() {
     if (typeof window === 'undefined') return;
-    // Inputs aren't available in the constructor; start on the next tick.
-    queueMicrotask(() => this.init());
-    INSTANCES.add(this);
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.timer);
-      INSTANCES.delete(this);
-    });
-  }
-
-  private init(): void {
-    const key = this.route();
-    this.cfg = ROUTES[key] ?? ROUTES['east'];
-    this.st = STATE[key] ??= { started: 0, next: 0 };
-    const now = Date.now();
-    if (this.st.started) {
-      if (now - this.st.started < this.cfg.ms) {
-        this.elapsed.set(now - this.st.started);    // resume mid-flight
-        this.flying.set(true);
-        return;
-      }
-      // Ended while the desk wasn't mounted: settle it as of when it ended.
-      this.finish(this.st.started + this.cfg.ms);
-      return;
-    }
-    if (this.st.next) {
-      this.schedule();                              // already queued
-    } else if (this.cfg.first && !Object.values(STATE).some(v => v.started || v.next)) {
-      this.st.next = now + rand(this.cfg.first);    // opens the cycle
-      this.schedule();
-    }
-  }
-
-  /** Queue this route to take off at `at` (wall-clock ms). */
-  private queueAt(at: number): void {
-    clearTimeout(this.timer);
-    this.st.next = at;
-    this.schedule();
-  }
-
-  private schedule(): void {
-    this.timer = window.setTimeout(() => {
-      this.st.next = 0;
-      this.st.started = Date.now();
-      this.elapsed.set(0);
-      this.flying.set(true);
-    }, Math.max(0, this.st.next - Date.now()));
-  }
-
-  onFlightEnd(): void {
-    this.finish(Date.now());
-  }
-
-  /** This flight is over (at `endedAt`): hand off to the other route. */
-  private finish(endedAt: number): void {
-    this.flying.set(false);
-    this.st.started = 0;
-    this.st.next = 0;
-    const { route, after } = this.cfg.then;
-    const at = endedAt + rand(after);
-    const target = [...INSTANCES].find(i => i.route() === route);
-    if (target) target.queueAt(at);
-    else (STATE[route] ??= { started: 0, next: 0 }).next = at;   // picked up by its init()
+    begin();
+    // (how far along it is, read once, when it comes into this window)
+    effect(() => { if (this.flying()) this.elapsed.set(Date.now() - untracked(flight)!.started); });
   }
 }

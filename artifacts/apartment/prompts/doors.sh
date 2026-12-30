@@ -1,0 +1,9 @@
+#!/bin/zsh
+S=${0:A:h}; V=/Users/robbmorgan/WorkSpace/GitHub/robbmorgan.com/artifacts/apartment/views; cd $S
+echo "The change: the tall black steel windows become large SLIDING GLASS DOORS of the same slim black steel. The two outer uprights (at about 27% and 87% of the width) stay as they are. The slim upright in the middle (at 57% of the width) becomes the two meeting stiles of two sliding door panels, closed: two slim black vertical stiles side by side with a fine dark seam between them, same total width and place as the upright there now, each with a long slim vertical black pull handle at waist height. Along the floor under the doors a low double sliding track of dark metal with two fine grooves; a matching slim head track at the top. Clean clear glass." | ./gen.sh doors doors-closed balcony-day.png
+cp gen/run-doors-closed/out.png $V/doors-closed.png; cp gen/run-doors-closed/out.png gen/doors-closed.png
+echo "The change: the two middle door panels have been slid fully OPEN, out of sight behind the two outer uprights: the two slim meeting stiles with their handles in the middle (at 57% of the width) are GONE, completely, leaving one wide clear opening between the outer uprights, with the sea, the railing with its cables, the shrubs, the wooden deck and the ceiling running on unbroken where the stiles stood. The floor track and the head track stay." | ./gen.sh doors doors-open doors-closed.png
+cp gen/run-doors-open/out.png $V/living-w-afternoon.png; cp gen/run-doors-open/out.png gen/living-w-day.png
+echo "" | ./gen.sh key balcony-key2 living-w-day.png && cp gen/run-balcony-key2/out.png $V/balcony-key.png &
+sed 's/^one() .*/one() { v=$1; t=$2; echo "$L[$t]" | $S\/gen.sh time living-w-$t-c living-w-day.png desk-$t.png >\/dev\/null; cp $S\/gen\/run-living-w-$t-c\/out.png $V\/living-w-$t.png \&\& echo ok $v $t; }/' times2.sh > times3.sh; chmod +x times3.sh; ./times3.sh w
+wait; echo ALLDONE

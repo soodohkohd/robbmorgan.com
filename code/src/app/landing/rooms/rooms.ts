@@ -1,9 +1,14 @@
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, isDevMode, output, signal, untracked } from '@angular/core';
+import { AmbientAudioService } from '../../ambient-audio.service';
 import { Analytics } from '../../analytics.service';
 import type { TimeOfDay } from '../landing';
-import type { Weather } from '../weather/weather';
+import { flashOn, type Weather, type WorldStrike } from '../weather/weather';
+import { doorsOpen, setOpenAir } from '../open-air';
+import { ROOM } from './air.data';
 import { HouseMap } from './house-map';
-import { VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
+import { Outside } from './outside';
+import { Plants } from './plants';
+import { LAMPS, VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
 
 /* Look round from the desk, and walk through the open doors.
  *
@@ -16,6 +21,8 @@ import { VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing
 const look = signal<Look>(devLook() ?? { room: 'office', dir: 'w' });
 /** Is the visitor at the desk itself (not looking elsewhere, not on the way)? The desk's own keys and taps ask this. */
 export const atDesk = computed(() => isDesk(look()));
+/** In the office at all, whichever way they look: what lies on the desk is heard there and nowhere else. */
+export const inOffice = computed(() => look().room === 'office');
 /** The map lies over everything: the desk's keys are off. */
 export const mapOpen = signal(false);
 
@@ -34,19 +41,31 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 @Component({
   selector: 'app-rooms',
-  imports: [HouseMap],
+  imports: [HouseMap, Outside, Plants],
   template: `
-    <div class="above" [style.--strip]="'url(/rooms/desk-above-' + time() + '.webp)'"></div>
-    <div class="faces" [class.wet]="weather() === 'rain' || weather() === 'fog'" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
+    <div class="above" [style.--strip]="above()"></div>
+    <div class="faces" [style.--lit]="lit()" [class.wet]="weather() === 'rain' || weather() === 'fog'" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'" [class.dusk]="dull() && time() === 'evening'">
       @for (f of faces(); track f.id) {
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
+          <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
+          @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
+          @if (f.id === 'office-n') { <app-outside view="pane" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'living-w') {
+            <app-plants [time]="dull() ? 'morning' : time()" [windy]="weather() === 'wind' || weather() === 'storm'" />
+            <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s></div>
+          }
           <i class="mul"><b></b></i><i class="dodge"><b></b></i>
+          <u class="strike"></u><u class="dark"></u>
+          @if (weather() === 'storm') { @for (l of lamps(f.id); track $index) { <em class="out" [style.left.%]="l[0]" [style.top.%]="l[1]" [style.width.%]="l[2]"></em> } }
+          <!-- a strike: this view's own things lit by it, through its real windows, with their shadows (make-flash.py) -->
+          @if (weather() === 'storm') { <img class="flash" [src]="'/rooms/flash-' + f.id + '.webp'" alt="" /> }
           @if (!busy()) {
             @for (t of f.things; track t.key) {
-              <button type="button" class="thing" [class.shut]="t.shut" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : '')"
+              <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : '')"
                 [style.left.%]="t.box[0]" [style.top.%]="t.box[1]" [style.width.%]="t.box[2]" [style.height.%]="t.box[3]" (click)="use(t)">
-                <span>{{ t.label }}</span>
+                @if (t.shape) { <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="t.shape" /></svg> }
+                <span>{{ t.doors ? (doorsOpen() ? 'Close the doors' : 'Open the doors') : t.label }}</span>
               </button>
             }
           }
@@ -77,6 +96,8 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 export class Rooms {
   time = input.required<TimeOfDay>();
   weather = input.required<Weather>();
+  /** The picker's time (minutes) or null = live, for the stars. */
+  stars = input<number | null>(null);
   /** The desk has loaded: the arrows may show, and the views beside it can be fetched. */
   ready = input(false);
   /** Something of the desk's own is open on top (picker, terminal, debug tools). */
@@ -89,8 +110,10 @@ export class Rooms {
   private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private analytics = inject(Analytics);
   private cdr = inject(ChangeDetectorRef);
+  private radio = inject(AmbientAudioService);
   protected atDesk = atDesk;
   protected mapOpen = mapOpen;
+  protected doorsOpen = doorsOpen;
   protected here = look.asReadonly();
   protected busy = signal(false);
   protected said = signal('');
@@ -120,21 +143,49 @@ export class Rooms {
   constructor() {
     // While looking elsewhere the desk is not drawn (its clocks run on, so nothing falls out of step).
     effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); });
+    // The radio stands in the office: from the living room it is music through an open door (clearest facing that door).
+    effect(() => { const l = look(), on = this.radio.playing(); untracked(() => this.radio.setDistance(l.room === 'office' ? null : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 })); void on; });
+    // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
+    effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
     // The views either side of this one, ready before they are asked for.
     let t: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
-      const l = look(), time = this.time(); if (!this.ready()) return;
+      const l = look(), time = this.time(); this.dull(); if (!this.ready()) return;
       clearTimeout(t);
       t = setTimeout(() => untracked(() => {
         const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
-        for (const n of next) if (!isDesk(n)) void this.fetch(this.src(n, time));
+        for (const n of next) if (!isDesk(n)) { void this.fetch(this.src(n, time)); if (n.room === 'living' && n.dir === 'w') void this.fetch(`/rooms/out-${time}.webp`); }
       }), isDesk(l) ? 2500 : 200);
     });
-    inject(DestroyRef).onDestroy(() => { clearTimeout(t); mapOpen.set(false); });
+    // A storm reaches every room: the flash comes in through the windows, and when the power dips the lights do too. The
+    // strikes are the desk's own (weather.ts), and so is the thunder, which is heard everywhere at the same moment.
+    const strike = (e: Event) => {
+      const s = (e as CustomEvent<WorldStrike>).detail;
+      this.host.querySelectorAll<HTMLElement>('.face').forEach(f => {
+        const on = (sel: string, k: number) => f.querySelector(sel)?.animate(s.beats.map(([offset, o]) => ({ offset, opacity: Math.min(1, o * k) })), { duration: s.dur });
+        const k = flashOn(this.time(), s.seen, s.near);
+        on('.flash', k); on('.strike', k * 0.16);
+        // (the two plants on the balcony are drawn over the room's picture: their leaves flare with it)
+        const p = f.querySelector('app-plants'); if (p) { const own = getComputedStyle(p).filter, was = own === 'none' ? '' : own; p.animate(s.beats.map(([offset, o]) => ({ offset, filter: `${was} brightness(${(1 + 0.7 * o * k).toFixed(3)})` })), { duration: s.dur }); }
+      });
+    };
+    const dip = () => {
+      const k = { night: 1, evening: 0.8, afternoon: 0.3, morning: 0.3 }[this.time()];
+      // (the lamps themselves go right out, whatever the hour; the room by how much of its light was theirs)
+      this.host.querySelectorAll('.dark, .out').forEach(el => el.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) => ({ opacity: el.classList.contains('out') ? Math.min(1, o * 1.35) : o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70 }));
+    };
+    window.addEventListener('world-strike', strike); window.addEventListener('desk-power-flicker', dip);
+    inject(DestroyRef).onDestroy(() => { setOpenAir(0, 0.4); this.radio.setDistance(null); window.removeEventListener('world-strike', strike); window.removeEventListener('desk-power-flicker', dip); clearTimeout(t); mapOpen.set(false); });
   }
 
   private desk(): HTMLElement | null { return this.host.parentElement?.querySelector<HTMLElement>('.scene') ?? null; }
-  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${time}.webp`; }
+  /** The living room under a grey sky: no patches of sun on its walls and deck, so by day the morning's soft light (dimmed, rooms.scss). */
+  protected lamps(id: string) { const l = LAMPS[id]; return l?.lit.includes(this.time()) ? l.at : []; }
+  /** The sky carried on above the desk's picture (seen as a turn lifts the view), in the weather it stands in. */
+  protected above = computed(() => { const w = this.weather(); return `url(/rooms/desk-above-${w === 'rain' || w === 'storm' || w === 'fog' ? w + '-' : ''}${this.time()}.webp)`; });
+  protected lit = computed(() => ROOM[`${this.weather()}-${this.time()}`] ?? 1);
+  protected dull = computed(() => (this.time() === 'afternoon' || this.time() === 'evening') && (this.weather() === 'rain' || this.weather() === 'storm' || this.weather() === 'fog'));
+  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${l.room === 'living' && this.dull() ? 'morning' : time}.webp`; }
   private got = new Map<string, Promise<unknown>>();
   private fetch(src: string): Promise<unknown> {
     let p = this.got.get(src);
@@ -150,6 +201,8 @@ export class Rooms {
     this.coming.set(to);
     if (to.some(isDesk)) this.desk()?.classList.remove('looked-away');       // (from room to room it stays away: it must not show behind them)
     await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
+    // (the world outside a window takes a moment to be there: its sea and sky are drawn)
+    for (let i = 0; i < 40 && [...this.host.querySelectorAll('.face.coming app-outside app-ocean-flow')].some(o => !o.classList.contains('on')); i++) await wait(30);
     const shown = pics.map(l => this.el(l)?.querySelector('img')?.decode().catch(() => undefined));
     await Promise.race([Promise.all(shown), wait(1500)]);
   }
@@ -277,6 +330,7 @@ export class Rooms {
   protected use(t: Thing): void {
     this.analytics.track('room_click', { thing: t.key });
     if (t.to) void this.walk(t, t.to);
+    else if (t.doors) { doorsOpen.update(v => !v); this.said.set(doorsOpen() ? 'The doors are open' : 'The doors are closed'); }
     else if (t.route) this.go.emit(t.route);
     else if (t.href) window.open(t.href, '_blank', 'noopener');
     else {

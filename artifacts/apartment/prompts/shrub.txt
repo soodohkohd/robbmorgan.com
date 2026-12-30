@@ -1,0 +1,4 @@
+Use your built-in image generation tool to make ONE image by editing the attached image. Do not write code to make the image, and do not browse.
+The image is an enlarged, blurry crop of a small shrub in a terracotta pot. Make a sharp, completely real close-up photograph of ONLY the shrub: its brown stems and branches and its fresh green leaves, at the same place and size in the frame, with the same overall outline (narrow top, wider in the middle), the stem's foot at the same spot where it leaves the soil. Leaves solid and opaque, natural mid green, sunlit from the right, some yellow-green where the light comes through, darker on the left.
+Everything else is one flat, uniform, pure blue (0, 0, 255), as in a chroma key: no pot, no soil, no railing, no sea, no shadow, no gradient. The blue shows through every gap between leaves. No blue tint on the leaves.
+Size 1024x1024, square.

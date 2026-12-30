@@ -229,7 +229,37 @@ export class AmbientAudioService {
     for (const [t, m] of cut) setTimeout(() => { if (this.audio === audio) audio.muted = m; }, t);
   }
 
+  /* ---------- the radio from another room (Robb: "softer / muffled if I'm not in the office") ----------
+     The music goes through a low-pass and a gain, as walls and an open door take the top end and the level off. The graph is
+     made the first time the visitor leaves the office with the radio on (a click or a key, so sound is allowed), and only
+     once its context is RUNNING: from then on the element is heard through it alone, and a suspended one would be silence. */
+  private walls?: { ctx: AudioContext; lp: BiquadFilterNode; g: GainNode };
+  private far: { cut: number; level: number } | null = null;
+  /** null: in the room with it; else how much of it comes through. */
+  setDistance(far: { cut: number; level: number } | null): void {
+    this.far = far;
+    if (far) this.wall();
+    if (this.walls) {
+      const { ctx, lp, g } = this.walls, t = ctx.currentTime;
+      lp.frequency.setTargetAtTime(far?.cut ?? 20_000, t, 0.22); g.gain.setTargetAtTime(far?.level ?? 1, t, 0.22);
+    }
+  }
+  private wall(): void {
+    const audio = this.audio;
+    if (this.walls || !audio || !this.playing() || typeof AudioContext === 'undefined') return;
+    const ctx = new AudioContext();
+    void ctx.resume().catch(() => undefined).then(() => {
+      if (ctx.state !== 'running' || this.walls || this.audio !== audio) { void ctx.close(); return; }
+      const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 20_000; lp.Q.value = 0.4;
+      ctx.createMediaElementSource(audio).connect(lp).connect(g).connect(ctx.destination);
+      this.walls = { ctx, lp, g };
+      ctx.addEventListener('statechange', () => { if (ctx.state !== 'running' && this.playing()) void ctx.resume().catch(() => undefined); });
+      this.setDistance(this.far);
+    });
+  }
+
   toggle(): void {
+    if (this.walls?.ctx.state === 'suspended') void this.walls.ctx.resume();
     this.ensure();
     if (!this.audio) return;
     if (this.playing()) {

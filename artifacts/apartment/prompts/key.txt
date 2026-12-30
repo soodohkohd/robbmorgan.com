@@ -1,0 +1,4 @@
+Use your built-in image generation tool to make ONE image by editing the attached image. Do not write code to make the image, and do not browse.
+Edit: replace EVERYTHING that is outdoors beyond the balcony (the sky, the sea, the beach, the shrubs and the palm trees) with one flat, uniform, pure magenta colour (255, 0, 255), exactly as in a chroma key. The magenta must also show through every gap: between the railing's posts and thin horizontal cables, between the leaves of the potted plants, between the slats and legs of the table and chairs. No gradient, no shading, no glow, no reflections of magenta on anything.
+Everything on this side stays EXACTLY as it is, pixel for pixel in the same place, size and shape: window frames, curtain, walls, ceiling, wooden deck, railing, posts, all the thin horizontal cables, potted plants, table, chairs, and the plant in front. Do not remove the cables.
+Size 1536x1024, landscape.
