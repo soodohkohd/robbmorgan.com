@@ -40,22 +40,37 @@ def plates(P_):
     for t in T:
         rgba = np.dstack([P_[t], m * 255])[y0:y1]; Image.fromarray(rgba.clip(0, 255).astype('uint8'), 'RGBA').save(f'{P}rooms/out-{t}.webp', 'webp', quality=86, method=6)
 COVE = [(560, 216), (530, 220), (497, 226.5), (470, 230), (447, 234.5), (425, 239.5), (407, 246), (394, 253), (387.5, 260), (388, 267), (393, 273), (407, 280.5), (437, 290), (467, 299), (513, 312.5), (567, 326), (633, 341), (700, 356)]
-def cove(x0, y0, H_, W_, shore, show, hz):
+def fronts(points, x0, y0, H_, n):
     """The far end of the bay, where the beach bends round (Robb: the waves go on round the bend and a little way up the far beach, smaller, slowly, and in an
     organic curve). NOT the distance to the nearest shore: between two arms so close together that comes to a point, and the point races. Each front is the
     SHORE'S OWN CURVE moved out into the bay: at the bend straight out and not far (it is far off: narrow gaps, slow), along the near beach more and more up
     the picture, until it is the plain distance. -> how far out each point is, where the layer shows, and where the fronts cast no shade (the mask's blue)."""
     from scipy.interpolate import splprep, splev, griddata, PchipInterpolator
     from PIL import ImageDraw
-    p = np.array([*COVE, (760, 368.5), (820, 379)], float); tck, _ = splprep(p.T, s=14); q = np.array(splev(np.linspace(0, 1, 260), tck)); n = 420; Y, X = np.mgrid[y0:y0 + H_, x0:x0 + n].astype(float)
+    p = np.array(points, float); tck, _ = splprep(p.T, s=14); q = np.array(splev(np.linspace(0, 1, 260), tck)); Y, X = np.mgrid[y0:y0 + H_, x0:x0 + n].astype(float)
     nose = int(q[0].argmin()); along = np.where(np.arange(260) < nose, -(q[0] - q[0].min()), q[0] - q[0].min())             # px along x from the bend: < 0 the far beach, > 0 the near one
     dx = PchipInterpolator([-190, -60, 0, 50, 130, 250, 340, 450], [.46, .5, .52, .46, .3, .1, 0, 0])(along); dy = PchipInterpolator([-190, -60, 0, 50, 130, 250, 340, 450], [.05, .07, -.02, -.17, -.36, -.8, -1, -1])(along)
     out = np.arange(-24, 186, 3.); px = (q[0][None] + dx[None] * out[:, None]).ravel(); py = (q[1][None] + dy[None] * out[:, None]).ravel(); field = griddata((px, py), np.repeat(out, 260), (X, Y), 'linear')
     field = np.where(np.isfinite(field), field, 185); im = Image.new('L', (n * 4, H_ * 4)); ImageDraw.Draw(im).polygon([((u - x0) * 4, (v - y0) * 4) for u, v in [*q.T, (820, 150), (560, 150)]], fill=255); inside = np.asarray(im.resize((n, H_), Image.BOX)) / 255.
-    ease = lambda v, a, b: (lambda z: z * z * (3 - 2 * z))(np.clip((v - a) / (b - a), 0, 1)); field = g(np.pad(field, 20, 'edge'), 2.2)[20:-20, 20:-20].clip(0, 185); t = ease(X, 610, 700)
+    return g(np.pad(field, 20, 'edge'), 2.2)[20:-20, 20:-20].clip(0, 185), inside
+ease = lambda v, a, b: (lambda z: z * z * (3 - 2 * z))(np.clip((v - a) / (b - a), 0, 1))
+def cove(x0, y0, H_, W_, shore, show, hz):
+    n = 420; field, inside = fronts([*COVE, (760, 368.5), (820, 379)], x0, y0, H_, n); Y, X = np.mgrid[y0:y0 + H_, x0:x0 + n].astype(float); t = ease(X, 610, 700)
     shore = shore.astype(float); shore[:, :n] = (field * 255 / flow.SHORE_RANGE).clip(0, 255) * (1 - t) + shore[:, :n] * t
     own = inside * np.clip(field / 6, 0, 1) * ease(Y, y0 + 5, y0 + 16) * (1 - ease(X, 445, 520) * (1 - ease(Y, 250, 272))) * (1 - ease(X, 480, 548)); show = show.copy(); show[:, :n] = np.maximum(own, show[:, :n] * ease(X, 440, 500))
     return shore, show, 1 - ease(np.arange(x0, x0 + W_), 580, 800)[None].repeat(H_, 0)
+# the same bay in the desk's left window: it is the same picture, only the near water's edge lies a little lower there
+DESK_COVE = [*COVE[:11], (407, 282.5), (437, 295.5), (467, 307.5), (500, 318.5), (519, 324.5), (567, 339), (633, 354), (700, 369), (760, 381), (820, 392)]
+def desk():
+    """ocean/cove-water-<t>.webp, cove-mask.png: the sea in the DESK'S LEFT WINDOW (Robb: as good as from the balcony and the bedroom). The desk's own calm water
+    (desk-scene-<t>.webp: its still surf was painted out by make-calm-shore.py), the balcony's fronts and clock. Box: SEAS.cove in ocean-flow.ts."""
+    x0, y0, x1, y1 = 378, 206, 530, 346; H_, n = y1 - y0, x1 - x0; field, inside = fronts(DESK_COVE, x0, y0, H_, n); Y, X = np.mgrid[y0:y1, x0:x1].astype(float)
+    a = op(f'{P}desk-scene-afternoon.webp')[y0:y1, x0:x1]; pane = np.asarray(Image.open(f'{P}night/fireworks-mask.png').getchannel('A'))[y0:y1, x0:x1] / 255.
+    palm = np.clip((132 - a.mean(2)) / 22, 0, 1) * np.clip((34 - (a[..., 2] - a[..., 0])) / 16, 0, 1) * (Y > 283) * (X < 512); palm = np.clip(g(palm, .6) * 1.5, 0, 1)      # (the little palms on the beach stand in front)
+    show = inside * np.clip(field / 6, 0, 1) * ease(Y, y0 + 5, y0 + 16) * (1 - ease(X, 455, 530) * (1 - ease(Y, 250, 272))) * pane * (1 - palm)
+    Image.fromarray(np.dstack([show * 255, (field * 255 / flow.SHORE_RANGE).clip(0, 255), np.full_like(show, 255)]).astype('uint8'), 'RGB').save(f'{P}ocean/cove-mask.png', optimize=True)
+    keep = (inside > .5) & (pane > .95) & (palm < .05); keep = flow.shrink(keep, 2)
+    for t in T: im8(flow.paint_out(op(f'{P}desk-scene-{t}.webp')[y0:y1, x0:x1], keep)).save(f'{P}ocean/cove-water-{t}.webp', 'webp', quality=92, method=6)
 def bend(x0, y0, H_, W_):
     """The water inside the bend, for the moving water's own picture."""
     from PIL import ImageDraw
@@ -224,11 +239,12 @@ def skies():
             for c in range(3): out[y, :, c] = np.interp(x, q, a[y, q, c])
         low = np.dstack([g(out[..., c], 7) for c in range(3)]); w = g(good.astype(float), 6)[..., None]; w = np.clip(w * 2 - 1, 0, 1); im8(a * w + low * (1 - w)).save(f'{P}sky/open-{t}.webp', 'webp', quality=92, method=6)
 if __name__ == '__main__':
-    do = sys.argv[1:] or ['skies', 'pan', 'pane', 'balcony', 'palms']
+    do = sys.argv[1:] or ['skies', 'pan', 'pane', 'desk', 'balcony', 'palms']
     if 'pan' in do:
         P_ = pans(); PAN.update(P_); plates(P_); b = (290, 212, 1510, 476)      # (ocean-flow.ts has the same box)
         water('wide', b, 256, lambda t: np.asarray(im8(P_[t]).resize((1240, 827), Image.LANCZOS)).astype(float)[b[1] + 150:b[3] + 150, b[0] - X0:b[2] - X0], 3)
     if 'pane' in do: pane()
+    if 'desk' in do: desk()
     if 'skies' in do: skies()
     if 'balcony' in do: balcony()
     if 'palms' in do: palms()

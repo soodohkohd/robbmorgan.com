@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
-import { followScene, layerReady, mountLayer, unmountLayer } from '../scene-fade';
+import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
 import { SEA_T0, SWELL_S } from '../open-air';
 import { easeStep, onTick, steady } from '../scene-clock';
 
@@ -11,12 +11,14 @@ const W = BOX[2] - BOX[0], H = BOX[3] - BOX[1];
 const CQW = 100 / 1670;
 /** The same sea in other windows (landing/rooms/outside.ts; textures from artifacts/apartment/make-outside.py): `wide`, the
  *  balcony's view, in desk-scene px; `pane`, the window beside the desk, in that view's own px. Box, and the row the
- *  moving water begins. One clock (T0) and one storm for all of them. */
-export type SeaView = 'desk' | 'wide' | 'pane';
-const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number] }> = {
+ *   moving water begins. One clock (T0) and one storm for all of them. `cove`: the DESK'S LEFT WINDOW, a piece of the wide sea's plane (`of`): the
+ *  same fronts at the same moment as from the balcony, on the desk picture's own calm water. */
+export type SeaView = 'desk' | 'wide' | 'pane' | 'cove';
+const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number]; of?: readonly [number, number, number, number] }> = {
   desk: { box: BOX, horizon: HORIZON, files: '' },
   wide: { box: [290, 212, 1510, 476], horizon: 256, files: 'wide-' },
   pane: { box: [-3, 381, 272, 562], horizon: 393, files: 'pane-', water: [1640, 244, 444, 310] },
+  cove: { box: [378, 206, 530, 346], horizon: 256, files: 'cove-', of: [290, 212, 1510, 476] },
 };
 
 /** Wall-clock origin of the flow, module scope: leaving the desk and coming
@@ -52,6 +54,8 @@ precision highp float;
 uniform sampler2D tex, mask, calm;
 uniform float t;
 uniform vec2 size;
+uniform vec2 orig;       // where this window's corner lies on its sea's plane, and how tall that plane is
+uniform float tall;
 uniform float horizon;
 uniform float bay;       // 1: the wide sea, whose mask says in blue where fronts cast no shade (the far end of the bay: a dark band ran before each wave. Robb)
 uniform vec3 foamColor;
@@ -68,7 +72,7 @@ float noise(vec2 q) {
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main() {
-  vec2 px = uv * size;
+  vec2 px = uv * size + orig;
   // ROUND THE CORNER (Robb: "the waves do NOT line up"): the window beside the desk shows the desk's OWN sea past its right
   // edge. Each point of that window is looked up on the desk's plane carried on (desk px; the eye at 835, 193, both planes
   // 835 away), and from there on everything is the desk's: every front, its foam and its clock run on across the corner.
@@ -77,7 +81,7 @@ void main() {
     px = vec2(835.0 + 835.0 * k, 193.0 + (v.y - 330.0) * k) - vec2(1076.0, 244.0);
   }
   vec4 m = texture2D(mask, uv);
-  float d = clamp((px.y - horizon) / (size.y - horizon - 46.0), 0.0, 1.0);
+  float d = clamp((px.y - horizon) / (tall - horizon - 46.0), 0.0, 1.0);
   float speed = mix(SPEED_FAR, SPEED_NEAR, pow(d, 1.3));        // scene px / s
   vec2 dir = vec2(DIR_X, DIR_Y);
   float n = noise(px * vec2(0.010, 0.026)) + 0.5 * noise(px * vec2(0.023, 0.06) + 7.3);
@@ -179,7 +183,7 @@ void main() {
     vec4 sp = spr[i];
     float age = sp.z;
     if (age <= 0.0 || age >= 1.0) continue;
-    float sc = mix(0.62, 1.0, clamp((sp.y - horizon) / (size.y - horizon - 46.0), 0.0, 1.0));
+    float sc = mix(0.62, 1.0, clamp((sp.y - horizon) / (tall - horizon - 46.0), 0.0, 1.0));
     vec2 dp = (px - sp.xy) / sc;
     float up = -dp.y;                                               // px above the crest
     // along the crest, measured from the plume's middle: the higher, the further it has been carried left
@@ -296,7 +300,7 @@ let stormNow = 0;
   selector: 'app-ocean-flow',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<canvas #cv aria-hidden="true"></canvas><canvas #old class="old" aria-hidden="true"></canvas><canvas #gap class="old gap" aria-hidden="true"></canvas>`,
-  host: { '[class.on]': 'ready() && !hidden() && !waiting()', '[style.left.cqw]': 'sea().box[0] * CQW', '[style.top.cqw]': 'sea().box[1] * CQW', '[style.width.cqw]': '(sea().box[2] - sea().box[0]) * CQW', '[style.height.cqw]': '(sea().box[3] - sea().box[1]) * CQW' },
+  host: { '[class.cove]': "view() === 'cove'", '[class.on]': 'ready() && !hidden() && !waiting()', '[style.left.cqw]': 'sea().box[0] * CQW', '[style.top.cqw]': 'sea().box[1] * CQW', '[style.width.cqw]': '(sea().box[2] - sea().box[0]) * CQW', '[style.height.cqw]': '(sea().box[3] - sea().box[1]) * CQW' },
   styles: `
     :host {
       position: absolute;
@@ -315,6 +319,8 @@ let stormNow = 0;
     canvas { display: block; width: 100%; height: 100%; }
     /* the last frame of the OLD time's water, faded out over the new, moving water: the ocean never stops for a swap */
     .old { position: absolute; inset: 0; opacity: 0; }
+    :host(.cove) { isolation: isolate; }
+    :host(.cove) .old { mix-blend-mode: plus-lighter; }
     /* (soft-edged: the cut-out's own outline is stepped, and sharp it showed as a block while it came in) */
     .gap { filter: blur(0.55cqw); }
     @media (prefers-reduced-motion: reduce) { :host { display: none; } }
@@ -365,8 +371,8 @@ export class OceanFlow {
       ro.observe(this.cv().nativeElement);
       const vis = () => (document.hidden ? this.stop() : this.start());
       document.addEventListener('visibilitychange', vis);
-      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); if (this.view() === 'desk') unmountLayer('ocean'); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.gl = null; });
-      if (this.view() === 'desk') mountLayer('ocean');
+      destroyRef.onDestroy(() => { ro.disconnect(); document.removeEventListener('visibilitychange', vis); this.stop(); if (this.part()) unmountLayer(this.part()); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.gl = null; });
+      if (this.part()) mountLayer(this.part());
       this.fetch(this.time());
     });
     // a new time of day: new water. Until it has loaded the layer is hidden
@@ -392,12 +398,14 @@ export class OceanFlow {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     // (the window beside the desk is drawn in the DESK's own measures: `pane` in the shader)
-    const { box: own, horizon: line, water } = this.sea(), box = water ? BOX : own, horizon = water ? HORIZON : line;
+    const { box: own, horizon: line, water, of } = this.sea(), box = water ? BOX : own, horizon = water ? HORIZON : line;
     gl.uniform4fv(gl.getUniformLocation(prog, 'pane'), water ? [own[0], own[1], own[2] - own[0], own[3] - own[1]] : [0, 0, 0, 0]);
-    gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : [0, 0, box[2] - box[0], box[3] - box[1]]);
+    gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : of ? [box[0] - of[0], box[1] - of[1], box[2] - box[0], box[3] - box[1]] : [0, 0, box[2] - box[0], box[3] - box[1]]);
+    gl.uniform2f(gl.getUniformLocation(prog, 'orig'), of ? box[0] - of[0] : 0, of ? box[1] - of[1] : 0);
+    gl.uniform1f(gl.getUniformLocation(prog, 'tall'), of ? of[3] - of[1] : box[3] - box[1]);
     gl.uniform2f(gl.getUniformLocation(prog, 'size'), box[2] - box[0], box[3] - box[1]);
-    gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), horizon - box[1]);
-    gl.uniform1f(gl.getUniformLocation(prog, 'bay'), this.view() === 'wide' ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), horizon - (of ?? box)[1]);
+    gl.uniform1f(gl.getUniformLocation(prog, 'bay'), this.view() === 'wide' || of ? 1 : 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);
@@ -426,9 +434,11 @@ export class OceanFlow {
   private load3(time: string): Promise<[HTMLImageElement, HTMLImageElement, HTMLImageElement]> {
     const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
     const f = this.sea().files;
-    return Promise.all([img(`/ocean/${f}water-${time}.webp`), img(f ? `/ocean/${f}mask.png` : `/ocean/mask-${time}.png`), img(`/ocean/${f}calm-${time}.webp`)]);
+    return Promise.all([img(`/ocean/${f}water-${time}.webp`), img(f ? `/ocean/${f}mask.png` : `/ocean/mask-${time}.png`), img(`/ocean/${f}${this.view() === 'cove' ? 'water' : 'calm'}-${time}.webp`)]);      // (the desk's cove has no painted foam)
   }
-  private told(time: string): void { if (this.view() === 'desk') layerReady('ocean', time); }
+  /** Its name in the desk's change of scene (scene-fade.ts). */
+  private part(): string { return this.view() === 'desk' ? 'ocean' : this.view() === 'cove' ? 'cove' : ''; }
+  private told(time: string): void { if (this.part()) layerReady(this.part(), time); }
   private held: { time: string; pics: [HTMLImageElement, HTMLImageElement, HTMLImageElement] } | null = null;
   /** The time of day that is COMING: its water is got ready out of sight, and Landing is told (scene-fade.ts). */
   private prepare(time: string): void {
@@ -489,6 +499,9 @@ export class OceanFlow {
         // for a few frames, a block of still sea flashing in the right window, with a line down its edge. Robb.)
         this.unfollow?.();
         this.unfollow = followScene(o, time);
+        // (the cove's edges are wide and soft: there the new water, whole under the old, came through too soon, a pale smudge by the
+        //  window's post. Old and new are ADDED there, each by its share: exact at any edge)
+        if (this.view() === 'cove') { const off = onSceneMix(() => { cv.style.opacity = String(sceneShare(time)); }), un = this.unfollow; cv.style.opacity = String(sceneShare(time)); this.unfollow = () => { off(); un(); cv.style.opacity = ''; }; }
       }
       this.ready.set(true);
       this.waiting.set(false);
@@ -510,8 +523,9 @@ export class OceanFlow {
     gl.uniform1f(this.uT, (performance.now() - T0) / 1000);
     // (eased in and out over a few seconds, so the sea builds and settles with the weather)
     const at = performance.now(), sec = this.drawnAt ? Math.min(0.25, (at - this.drawnAt) / 1000) : 0; this.drawnAt = at;
-    stormNow += (this.storm() - stormNow) * easeStep(0.02, sec);
-    gl.uniform1f(this.uStorm, stormNow);
+    // (the cove lies beside the desk's open water, which builds the storm for both; it takes the wide sea's measure of it)
+    const cove = this.view() === 'cove'; if (!cove) stormNow += (this.storm() - stormNow) * easeStep(0.02, sec);
+    gl.uniform1f(this.uStorm, cove ? stormNow * 0.4 : stormNow);
     // the white water's colour: paler in a storm in the evening and at night, so it is seen (STORM_FOAM)
     const fc = FOAM_COLOR[this.shown] ?? FOAM_COLOR['afternoon'], sf = STORM_FOAM[this.shown] ?? fc;
     const tint = FOAM_TINT[this.shown] ?? 0.1, rough = this.grey() ? Math.min(1, stormNow) : 0;

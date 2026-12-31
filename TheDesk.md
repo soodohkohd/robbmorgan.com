@@ -462,8 +462,8 @@ the palms, foam dissolving into the beach, in the right light for the time
 of day — I sat back and just watched it loop. It got it. Some things are
 worth the fight.
 
-The four baked loops (one per time of day) are about a megabyte each, so
-they're served from Azure Blob storage rather than bundled into the site —
+The four baked loops (one per time of day) were about a megabyte each, so
+they were served from Azure Blob storage rather than bundled into the site —
 the same place the video files live.
 
 ### The wave that didn't make it
@@ -505,10 +505,39 @@ Then we tried pictures instead: new images of the cove in calm and in wind,
 with their lines of surf carried in toward the beach. The calm one was
 nearly there. The windy one turned into stripes.
 
-The original loop is back, the one I sat and watched in June. In wind and
-storms its white water gets heavier. The experiments are in a folder with a
-note explaining why each one failed, so that next time we at least fail at
-something new.
+So the original loop came back, the one I sat and watched in June, with a
+note explaining why each attempt failed, so that next time we'd at least
+fail at something new.
+
+### The third time
+
+The third try started in another room. By the end of December the apartment
+had a balcony and a bedroom, and both look out over the same bay. This time
+I looked at the waves the way I'd look at the real thing, and said what was
+wrong with them one screenshot at a time. The far end ran straight on where
+the beach bends away. It moved too fast. A dark shadow ran ahead of it. It
+came to a point. And it was too big:
+
+> Robb: "i don't want some thin line or anything, just think about how far
+> it is, the buildings in that area. we need to size the wave appropriately"
+
+That turned out to be the answer. The houses on the far shore are about
+fourteen pixels tall, so a wave beside them can only be a few pixels deep.
+Things that far away also move slowly. And every wave takes the shape of the
+beach it is heading for, so instead of drawing curves, Claude traced the
+shoreline and moved that line out into the water.
+
+Then I looked back at the desk:
+
+> Robb: "you did such an amazing job on the balcony and bedroom waves. why
+> can't we do that for the office?"
+
+It was the same bay, so the same waves fit. The baked loop from June is
+retired, along with its four megabytes. Now there is one sea outside every
+window: a wave that breaks in the office is breaking at the same moment on
+the balcony and in the bedroom, and wind and storms make all of them
+rougher. I told Claude to ship it in words I mostly won't repeat here. One
+of them was "finally."
 
 ---
 
@@ -1195,7 +1224,7 @@ browser for a frame, the browser goes over every running animation as well,
 and there are well over a hundred on the palms alone. The sky, the ocean,
 the surf and the rain were each asking for a frame on every refresh of the
 screen, 120 times a second on my laptop. The sky only draws 15 times a
-second. The surf has 12 pictures a second.
+second. The surf, back then, had 12 pictures a second.
 
 Now they share one clock. Each layer says when it next has something to
 draw, and in between nobody asks for anything.
@@ -1246,8 +1275,9 @@ window. Safari's image decoder was handing back every frame of the waves
 with the see-through parts filled in solid black. The test browser that
 stands in for Safari couldn't show it, because it doesn't have that decoder
 at all. The page now asks, once, whether the browser keeps the see-through
-parts. If it doesn't, the waves play as an ordinary moving picture, and
-Safari shows that perfectly well.
+parts. If it didn't, the waves played as an ordinary moving picture, and
+Safari showed that perfectly well. (Those waves have since been replaced,
+and the workaround went with them.)
 
 ---
 
@@ -2351,10 +2381,11 @@ problem was a screenshot with the problem circled. "The rain stops just
 above the radio handle" plus a circle got fixed in one round. The same
 sentence without the picture took three.
 
-**Know when to quit.** The back wave (twice), the dust in the sunbeam, the
-glints on the water, the banner plane, the party hats, the falling leaves.
-Each got real effort and each got cut. The desk is better for what isn't on
-it.
+**Know when to quit.** The dust in the sunbeam, the glints on the water, the
+banner plane, the party hats, the falling leaves. Each got real effort and
+each got cut. The desk is better for what isn't on it. The waves in the cove
+were on this list too, twice, until they weren't. So write down why
+something failed. Sometimes quitting is only for now.
 
 **Trust your eye over the test.** Measurements found waste I could never
 have seen. But the dove, the flashes when the scene changed, and the black

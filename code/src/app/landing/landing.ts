@@ -584,6 +584,8 @@ export class Landing {
   /** The surf is played by <app-beach-wave> on one clock for every time of day (it keeps its place through a scene
    *  swap). False where the browser cannot do that, or a surf file could not be read: then the CSS image is used. */
   waveCanvas = signal(WAVE_CANVAS);
+  /** The left window's surf is the wide sea's own (ocean-flow `cove`, Dec 31 2026). Dev only: ?oldsurf shows the baked loop it replaced. */
+  readonly newCove = !(isDevMode() && typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldsurf'));
 
   /* ---------- Crossfade scene swap ----------
      Two stacked <img> elements. When sceneSrc() changes, the new
@@ -695,7 +697,7 @@ export class Landing {
         // does the one crossfade start, with every layer already in hand.
         const tm = this.activeTime();
         // (the left surf's loop too: it comes from blob storage and is not an image the preloader can fetch)
-        const surf = Promise.race([prepareSurf(tm), new Promise<void>(ok => setTimeout(ok, 6000))]);
+        const surf = Promise.race([this.newCove ? Promise.resolve() : prepareSurf(tm), new Promise<void>(ok => setTimeout(ok, 6000))]);
         void Promise.all([this.preload([newSrc, ...sceneAssets(tm), ...weatherAssets(tm, this.weather())]), surf]).then(() => {
           if (this.sceneSrc() !== newSrc) return;
           // ... and the layers that hold their own picture of the scene (sky, ocean, surf) get the new time READY, out of
@@ -732,7 +734,7 @@ export class Landing {
     if (typeof Image !== 'undefined') {
       effect(() => {
         const src = this.waveSrc();
-        if (this.waveCanvas()) { this.waveReady.set(true); return; }   // (the canvas surf loads its own files)
+        if (this.newCove || this.waveCanvas()) { this.waveReady.set(true); return; }   // (the canvas surf loads its own files)
         this.waveReady.set(false);
         const img = new Image();
         img.onload = () => {

@@ -434,7 +434,7 @@ export class TheDesk implements AfterViewInit {
         <p>A single wave washing in and out is a loop with a dead beat — the moment it's fully receded, before the next one starts. Real surf never has that gap. The final move was to composite <em>two</em> wave instances, half a cycle apart: as one recedes and dissolves, the other forms and advances, the two crossing at the midway point — the outgoing one fully gone, the incoming one fully formed and drawn on top. Because the instances are identical and offset by exactly half a period, the whole thing repeats every half-cycle, which let me bake half as many frames for the same motion.</p>
         <p>Two final touches: the incoming wave starts <em>moving</em> the instant it begins fading in (linear motion, not eased — easing made it linger), and the cross-fade uses smoothstep so it never stutters.</p>
         <p>When it finally rolled — two waves chasing each other up the sand, behind the palms, foam dissolving into the beach, in the right light for the time of day — I sat back and just watched it loop. It got it. Some things are worth the fight.</p>
-        <p>The four baked loops (one per time of day) are about a megabyte each, so they're served from Azure Blob storage rather than bundled into the site — the same place the video files live.</p>
+        <p>The four baked loops (one per time of day) were about a megabyte each, so they were served from Azure Blob storage rather than bundled into the site — the same place the video files live.</p>
 
         <h3>The wave that didn't make it</h3>
         <p>Months later I went back for more. Behind the surf there's a second wave line painted into the bay, a dark ridge of swell that never moves. I wanted it in the animation too: crest white, fold down into the blue, and drift toward the shore in step with the front waves, fizzling out halfway as they recede, then quietly reform in its original spot as the new set comes in.</p>
@@ -448,7 +448,19 @@ export class TheDesk implements AfterViewInit {
         <h3>The second time it didn't make it</h3>
         <p>In December I tried again. If the ocean on the right could have several waves coming in, surely the cove on the left could. We spent an evening drawing them: first copies of the existing foam, then waves made from a formula. I called the results three arcs moving together, hard-shaped lines, and an object being dragged across the screen.</p>
         <p>Then we tried pictures instead: new images of the cove in calm and in wind, with their lines of surf carried in toward the beach. The calm one was nearly there. The windy one turned into stripes.</p>
-        <p>The original loop is back, the one I sat and watched in June. In wind and storms its white water gets heavier. The experiments are in a folder with a note explaining why each one failed, so that next time we at least fail at something new.</p>
+        <p>So the original loop came back, the one I sat and watched in June, with a note explaining why each attempt failed, so that next time we'd at least fail at something new.</p>
+
+        <h3>The third time</h3>
+        <p>The third try started in another room. By the end of December the apartment had a balcony and a bedroom, and both look out over the same bay. This time I looked at the waves the way I'd look at the real thing, and said what was wrong with them one screenshot at a time. The far end ran straight on where the beach bends away. It moved too fast. A dark shadow ran ahead of it. It came to a point. And it was too big:</p>
+        <blockquote>
+          <p>Robb: "i don't want some thin line or anything, just think about how far it is, the buildings in that area. we need to size the wave appropriately"</p>
+        </blockquote>
+        <p>That turned out to be the answer. The houses on the far shore are about fourteen pixels tall, so a wave beside them can only be a few pixels deep. Things that far away also move slowly. And every wave takes the shape of the beach it is heading for, so instead of drawing curves, Claude traced the shoreline and moved that line out into the water.</p>
+        <p>Then I looked back at the desk:</p>
+        <blockquote>
+          <p>Robb: "you did such an amazing job on the balcony and bedroom waves. why can't we do that for the office?"</p>
+        </blockquote>
+        <p>It was the same bay, so the same waves fit. The baked loop from June is retired, along with its four megabytes. Now there is one sea outside every window: a wave that breaks in the office is breaking at the same moment on the balcony and in the bedroom, and wind and storms make all of them rougher. I told Claude to ship it in words I mostly won't repeat here. One of them was "finally."</p>
       `,
     },
     {
@@ -835,7 +847,7 @@ export class TheDesk implements AfterViewInit {
 
         <h3>Measure first</h3>
         <p>The answer was no, not too many, but some of them were wasting a great deal of work. So before anything was changed, everything was measured, with each layer switched off in turn to see what it cost.</p>
-        <p>The surprise was <em>where</em> the cost was. The palms' motion is handed to the graphics card, which is why it's smooth. But every time any script asks the browser for a frame, the browser goes over every running animation as well, and there are well over a hundred on the palms alone. The sky, the ocean, the surf and the rain were each asking for a frame on every refresh of the screen, 120 times a second on my laptop. The sky only draws 15 times a second. The surf has 12 pictures a second.</p>
+        <p>The surprise was <em>where</em> the cost was. The palms' motion is handed to the graphics card, which is why it's smooth. But every time any script asks the browser for a frame, the browser goes over every running animation as well, and there are well over a hundred on the palms alone. The sky, the ocean, the surf and the rain were each asking for a frame on every refresh of the screen, 120 times a second on my laptop. The sky only draws 15 times a second. The surf, back then, had 12 pictures a second.</p>
         <p>Now they share one clock. Each layer says when it next has something to draw, and in between nobody asks for anything.</p>
         <p>A few of the other finds were almost funny. The plane's two blinking lights, a pair of dots, were making the browser redo the page on every refresh, all night. The fireworks were running every night of the year, with no fireworks. The black palms that appear for half a second of lightning were being animated through the entire storm.</p>
         <p>With those fixed, the browser's main thread does about half the work it did in Chrome: from 32 percent of a processor core to 16 on a clear day, and from 95 to 54 in the middle of a storm.</p>
@@ -851,7 +863,7 @@ export class TheDesk implements AfterViewInit {
         <h3>Safari</h3>
         <p>For most of this project the checking was done in Chrome. Then I opened the desk in Safari. The dove sat in front of the books instead of behind them. The fireworks dragged the whole scene down to a few frames a second. The jumping spider was a blur.</p>
         <p>None of those were mistakes, exactly. They were three things Safari does differently: it ignores a certain kind of mask, it works out certain filters on the processor instead of the graphics card, and it draws a small picture once and then stretches it. Each needed its own way around. The spider, for example, is now drawn at its full, terrible size and shrunk down to sit on its web.</p>
-        <p>The last one was the strangest: a black box around the surf in the left window. Safari's image decoder was handing back every frame of the waves with the see-through parts filled in solid black. The test browser that stands in for Safari couldn't show it, because it doesn't have that decoder at all. The page now asks, once, whether the browser keeps the see-through parts. If it doesn't, the waves play as an ordinary moving picture, and Safari shows that perfectly well.</p>
+        <p>The last one was the strangest: a black box around the surf in the left window. Safari's image decoder was handing back every frame of the waves with the see-through parts filled in solid black. The test browser that stands in for Safari couldn't show it, because it doesn't have that decoder at all. The page now asks, once, whether the browser keeps the see-through parts. If it didn't, the waves played as an ordinary moving picture, and Safari showed that perfectly well. (Those waves have since been replaced, and the workaround went with them.)</p>
       `,
     },
     {
@@ -941,7 +953,7 @@ export class TheDesk implements AfterViewInit {
 
         <p><strong>Real beats drawn.</strong> The seagull, the bats, the web, the spider, the flag, the party hats: every drawn version failed, and every real photo or video clip that replaced it worked. On a scene built from a photographic render, anything drawn looks like a sticker. Find the footage.</p>
         <p><strong>A red circle beats a paragraph.</strong> The fastest way to describe a visual problem was a screenshot with the problem circled. "The rain stops just above the radio handle" plus a circle got fixed in one round. The same sentence without the picture took three.</p>
-        <p><strong>Know when to quit.</strong> The back wave (twice), the dust in the sunbeam, the glints on the water, the banner plane, the party hats, the falling leaves. Each got real effort and each got cut. The desk is better for what isn't on it.</p>
+        <p><strong>Know when to quit.</strong> The dust in the sunbeam, the glints on the water, the banner plane, the party hats, the falling leaves. Each got real effort and each got cut. The desk is better for what isn't on it. The waves in the cove were on this list too, twice, until they weren't. So write down why something failed. Sometimes quitting is only for now.</p>
         <p><strong>Trust your eye over the test.</strong> Measurements found waste I could never have seen. But the dove, the flashes when the scene changed, and the black box in Safari all passed every check before I looked at the screen and said something was off. Measure everything, then look at it anyway, in the browser other people use.</p>
 
         <h3>Tools</h3>
