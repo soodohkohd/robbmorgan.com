@@ -136,6 +136,8 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
             <div class="corner left"><app-sky-sprites view="before" [time]="time()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div>
             @for (src of plates(); track src) { <img class="along land" [src]="src" alt="" /> }
           }
+          <!-- (the fireworks' far left and its glow, round that corner) -->
+          @if (show()) { <div class="corner left lights"><canvas #fire class="show"></canvas></div> }
           @if (view() === 'north') {
             <app-ocean-flow view="railn" [time]="time()" [storm]="rough() * 0.4" [grey]="weather() === 'storm'" />
             <div class="corner"><div class="world">
@@ -257,7 +259,7 @@ export class Outside {
   protected readonly palmLights = computed(() => this.time() === 'night' && seasonalShown('palm-lights'));
 
   /** Fireworks over the bay: the desk's own show, copied frame by frame (its launch site is far off: the same place from here). */
-  protected readonly show = computed(() => (this.west() && showTheme() ? fireworksShow() : null));
+  protected readonly show = computed(() => ((this.west() || this.view() === 'hillside') && showTheme() ? fireworksShow() : null));
   private readonly fire = viewChild<ElementRef<HTMLCanvasElement>>('fire');
   private readonly water = viewChild<ElementRef<HTMLCanvasElement>>('water');
   /** The palms' two pictures, as they look through the air between here and them. */
@@ -290,15 +292,15 @@ export class Outside {
       });
     });
     effect(stop => {
-      const s = this.show(), f = this.fire()?.nativeElement, w = this.water()?.nativeElement; if (!s || !f || !w) return;
+      const s = this.show(), f = this.fire()?.nativeElement, w = this.water()?.nativeElement; if (!s || !f) return; const [ox, oy] = this.view() === 'hillside' ? [520, 206] : [0, 0];      // (that plane's own corner)
       const copy = (from: HTMLCanvasElement, to: HTMLCanvasElement) => {
         if (!from.width) return;
         if (to.width !== from.width || to.height !== from.height) { to.width = from.width; to.height = from.height; }
         const g = to.getContext('2d')!; g.clearRect(0, 0, to.width, to.height); g.drawImage(from, 0, 0);
       };
-      for (const [el, b] of [[f, SHOW_BOXES.main], [w, SHOW_BOXES.water]] as const) Object.assign(el.style, { left: `${b[0] * PX}cqw`, top: `${b[1] * PX}cqw`, width: `${b[2] * PX}cqw`, height: `${b[3] * PX}cqw` });
+      for (const [el, b] of [[f, SHOW_BOXES.main], [w, SHOW_BOXES.water]] as const) if (el) Object.assign(el.style, { left: `${(b[0] + ox) * PX}cqw`, top: `${(b[1] + oy) * PX}cqw`, width: `${b[2] * PX}cqw`, height: `${b[3] * PX}cqw` });
       showFromBalcony(true);
-      const halt = onTick(() => { copy(s.main, f); copy(s.water, w); }, steady(60));
+      const halt = onTick(() => { copy(s.main, f); if (w) copy(s.water, w); }, steady(60));
       stop(() => { halt(); showFromBalcony(false); });
     });
     // lightning: the desk's strikes (weather.ts), here at the same moment, from the same place, with the same flicker

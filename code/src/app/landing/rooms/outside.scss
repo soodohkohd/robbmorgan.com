@@ -41,6 +41,7 @@
 :host(.north) app-ocean-flow { margin-top: 12.108cqw; }
 :host(.north) .corner { transform: translateY(12.108cqw) perspective(50cqw) translateZ(50cqw) rotateY(90deg) translateZ(-50cqw); }
 :host(:is(.north, .hillside)) .air { top: 12.108cqw; }
+:host(.hillside) .corner.left.lights { overflow: hidden; -webkit-mask: none; mask: none; }
 .along.land { -webkit-mask: url(/rooms/coast-south-mask.png) 0 0 / 100% 100%; mask: url(/rooms/coast-south-mask.png) 0 0 / 100% 100%; animation: none; }
 /* (the desk's plane before its left edge, turned round that corner; far along the hillside the clouds thin away) */
 :host(.hillside) .corner.left {

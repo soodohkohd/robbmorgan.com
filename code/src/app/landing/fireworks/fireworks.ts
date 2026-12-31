@@ -252,20 +252,27 @@ function leaveRoom(): void {
 }
 
 /** The part of the scene each canvas covers, scene px [x, y, w, h]: the show in the open left pane (its mask's
- *  bounds: 230-718 x 0-501), the copy through the curtain (1-317 x 0-334), the reflection on the bay (385-516 x 215-334). */
-const MAIN = [220, 0, 510, 512] as const, THRU = [0, 0, 330, 346] as const, REFL = [372, 205, 156, 140] as const;
+ *  bounds: 230-718 x 0-501; drawn from x 0 on, because the curtain's copy is taken from it: begun at 220, what burst further left was cut off behind the fabric), the copy through the curtain (1-317 x 0-334), the reflection on the bay (385-516 x 215-334). */
+const MAIN = [0, 0, 730, 512] as const, THRU = [0, 0, 330, 346] as const, REFL = [372, 205, 156, 140] as const;
 const CQW = 100 / 1670;
 
 /** The show's two pictures (sky; its reflection on the water), for the balcony's window: the same shells, drawn once. Boxes in scene px. */
 export const fireworksShow = signal<{ main: HTMLCanvasElement; water: HTMLCanvasElement } | null>(null);
 /** From the balcony there is more sky above the bay than the desk's picture has, and no monitor or frame to its right: while
- *  somebody looks from there the show is drawn on this larger piece of it (at the desk's size its glow and its highest stars
- *  ended in a straight line. Robb). The desk is not on screen then. */
-const WIDE = [150, -100, 860, 612] as const;
+ *  somebody looks from there (or from the bedroom, the kitchen, the balcony's rail) the show is drawn on this larger piece of it (at the desk's size its glow and its highest stars
+ *  ended in a straight line. Robb). The desk is not on screen then.)
+ *  NOTHING OF THE SHOW MAY EVER BE CUT OFF, FROM ANY VIEW (Robb, his rule, Dec 31 2026: from the rail its glow ended in a line at x 150). So this is as far as
+ *  it can reach: a shell bursts at most DRIFT_LEFT / 215 px either side of LAUNCH, and its glow goes GLOW_REACH further (a test holds the two together);
+ *  upward to the top of the highest view (y -202: the rail has no roof). */
+export const GLOW_REACH = 275;
+const WIDE = [-130, -210, 980, 722] as const;
 /** ... and its reflection the whole bay (the desk's window frame ends REFL at x 528; from the balcony the water runs on). */
 const WIDE_REFL = [290, 205, 660, 215] as const;
-let wide = false;
-export function showFromBalcony(on: boolean): void { wide = on; }
+/** How many windows show it (two while one walks or turns from one to the next: the one left behind must not take it from the other). */
+let windows = 0;
+export function showFromBalcony(on: boolean): void { windows = Math.max(0, windows + (on ? 1 : -1)); }
+/** Farthest left, right, top a burst's light can go, scene px. */
+export const SHOW_REACH = (): [number, number, number] => [LAUNCH[0] - 3 - DRIFT_LEFT - GLOW_REACH, LAUNCH[0] + 3 + 215 + GLOW_REACH, 68 - GLOW_REACH];
 export const SHOW_BOXES = { main: WIDE, water: WIDE_REFL };
 
 @Component({
@@ -331,6 +338,14 @@ export class Fireworks {
   private muzzles: Muzzle[] = [];
   private raf = 0;
   private last = 0;
+  private wasWide = false;
+  /** The desk's own canvases stand where their picture is, whichever piece of the sky is on them (seen as one comes back to the desk). */
+  private lay(wide: boolean): void {
+    this.wasWide = wide;
+    for (const [c, b] of [[this.canvas()?.nativeElement, wide ? WIDE : MAIN], [this.reflection()?.nativeElement, wide ? WIDE_REFL : REFL]] as const) if (c) {
+      const [x, y, w, h] = b.map(v => v * CQW), at = `${-x}cqw ${-y}cqw`; Object.assign(c.style, { left: `${x}cqw`, top: `${y}cqw`, width: `${w}cqw`, height: `${h}cqw`, maskPosition: at, webkitMaskPosition: at });
+    }
+  }
   private readonly running = signal(false);
 
   constructor() {
@@ -499,9 +514,10 @@ export class Fireworks {
     if (document.hidden) return;
 
     // size the canvas to its box (device pixels)
+    const wide = windows > 0; if (wide !== this.wasWide) this.lay(wide);
     const dpr = Math.min(2, devicePixelRatio || 1);
     // (while the visitor looks elsewhere the desk is not laid out: its canvas keeps the size it had, or gets the view's)
-    const box = wide ? WIDE : MAIN, view = (el.closest('.stage')?.clientWidth ?? 0) * box[2] / 1670, cw = wide ? view : el.clientWidth || view;
+    const box = wide ? WIDE : MAIN, view = (el.closest('.stage')?.clientWidth ?? 0) * box[2] / 1670, cw = el.clientWidth || view;
     const w = Math.round(cw * dpr), h = Math.round(cw * box[3] / box[2] * dpr);
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
     const ctx = el.getContext('2d');
