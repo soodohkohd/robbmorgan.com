@@ -8,6 +8,7 @@ import { OceanFlow } from '../ocean-flow/ocean-flow';
 import { Sailboat } from '../sailboat/sailboat';
 import { onTick, steady } from '../scene-clock';
 import { seasonalShown } from '../../seasonal';
+import { HillTrees } from './hill-trees';
 import { SkyPlane } from '../sky-plane/sky-plane';
 import { SkySprites } from '../sky-sprites/sky-sprites';
 import { GlassDrops } from '../weather/glass-drops';
@@ -19,7 +20,7 @@ import type { Weather, WorldStrike } from '../weather/weather';
  * components keep it, on wall-clock time at module scope, whether or not anybody looks. This component is another WINDOW
  * onto it, in the desk scene's coordinates (1670 px = 90 degrees, horizon at row 193), placed where it is seen from there:
  *
- *  south    the music room's window looks along the hillside: a still picture (the room's own), with the desk's
+ *  south    the music room's window looks along the hillside: the room's own picture, two of its trees moving, with the desk's
  *           clouds over the ridge, on their way to its window, and the weather on it.
  *  balcony  the living room looks the same way as the desk, 16 ft further along the wall. What is far away (sea, boat, plane,
  *           sky, coast) stands at the SAME place against the horizon; what is near moves to the left: the three palms and
@@ -101,7 +102,7 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
 
 @Component({
   selector: 'app-outside',
-  imports: [NgTemplateOutlet, OceanFlow, Sailboat, SkyPlane, SkySprites],
+  imports: [HillTrees, NgTemplateOutlet, OceanFlow, Sailboat, SkyPlane, SkySprites],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class]': 'view()', '[attr.data-time]': 'time()', '[attr.data-wx]': 'weather()', '[class.windy]': "weather() === 'wind' || weather() === 'storm'" },
   template: `
@@ -121,6 +122,8 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
           <!-- the music room's window: the hillside, still, in the same air -->
           @for (src of plates(); track src) { <img class="copy" [src]="src" alt="" /> }
           @if (time() !== 'night') { <div class="over-hill"><app-sky-sprites view="south" [time]="time()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div> }
+          <!-- its palm and its big tree, in the wind -->
+          <app-hill-trees [time]="time()" [windy]="weather() === 'wind' || weather() === 'storm'" />
         } @else {
           @for (src of plates(); track src) { <img class="copy" [src]="src" alt="" /> }
           <app-ocean-flow view="pane" [time]="time()" [storm]="rough()" [grey]="weather() === 'storm'" />
@@ -221,7 +224,7 @@ export class Outside {
   protected readonly palmLights = computed(() => this.time() === 'night' && seasonalShown('palm-lights'));
 
   /** Fireworks over the bay: the desk's own show, copied frame by frame (its launch site is far off: the same place from here). */
-  protected readonly show = computed(() => (this.view() === 'balcony' && this.time() === 'night' && showTheme() ? fireworksShow() : null));
+  protected readonly show = computed(() => (this.view() === 'balcony' && showTheme() ? fireworksShow() : null));
   private readonly fire = viewChild<ElementRef<HTMLCanvasElement>>('fire');
   private readonly water = viewChild<ElementRef<HTMLCanvasElement>>('water');
   /** The palms' two pictures, as they look through the air between here and them. */

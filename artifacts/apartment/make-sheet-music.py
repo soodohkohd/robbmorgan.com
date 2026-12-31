@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""music/sheet-1.png, sheet-2.png: the two pages on the piano, "Careless Whisper" (Robb). Title and credit are the song's; the
-NOTES ARE NOT: the score is under copyright, so this is made-up piano writing (fixed seed) in the same key and measure, there to look
+"""music/sheet-1.png, sheet-2.png: the two pages on the piano, "Kissing a Fool" (Robb; it was "Careless Whisper"). Title and credit are the song's; the
+NOTES ARE NOT: the score is under copyright, so this is made-up piano writing (fixed seed) there to look
 like sheet music. finish.py lays them on the blank pages (FILL['music-s'])."""
 import os, random
 from PIL import Image, ImageDraw, ImageFont
@@ -10,8 +10,8 @@ r = random.Random(84)
 def page(no):
     im = Image.new('RGB', (W, HH), (246, 244, 238)); d = ImageDraw.Draw(im); L, R = 70, W - 60; mid = lambda y, t, f: d.text((W / 2, y), t, INK, f, anchor='mm')
     if no == 1:
-        mid(82, 'Careless Whisper', F('Supplemental/Times New Roman Bold.ttf', 104)); mid(152, 'George Michael', F('Supplemental/Times New Roman Italic.ttf', 46))
-        d.text((R, 192), 'Words and Music by George Michael and Andrew Ridgeley', INK, F('Supplemental/Times New Roman.ttf', 22), anchor='rm'); ys = [250, 470, 690, 910]
+        mid(82, 'Kissing a Fool', F('Supplemental/Times New Roman Bold.ttf', 104)); mid(152, 'George Michael', F('Supplemental/Times New Roman Italic.ttf', 46))
+        d.text((R, 192), 'Words and Music by George Michael', INK, F('Supplemental/Times New Roman.ttf', 22), anchor='rm'); ys = [250, 470, 690, 910]
     else: ys = [70, 280, 490, 700, 910]
     g, sym = 11, F('Apple Symbols.ttf', 104)
     for n, y in enumerate(ys):

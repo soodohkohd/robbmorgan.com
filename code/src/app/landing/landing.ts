@@ -11,7 +11,6 @@ import { HolidayLights } from './holiday-lights/holiday-lights';
 import { NightStars } from './night-stars/night-stars';
 import { NightSky } from './night-sky/night-sky';
 import { Fireworks } from './fireworks/fireworks';
-import { Bunting } from './bunting/bunting';
 import { DeskFlag } from './desk-flag/desk-flag';
 import { Tinsel } from './tinsel/tinsel';
 import { NyBanner } from './ny-banner/ny-banner';
@@ -303,7 +302,7 @@ function weatherAssets(time: string, weather: string): string[] {
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, BeachWave, HolidayLights, Bunting, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, PhoneScreen, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx, Rooms],
+  imports: [RouterLink, BeachWave, HolidayLights, DeskFlag, Tinsel, NyBanner, NyBalloons, NyScreenFireworks, ShamrockClings, Thanksgiving, Halloween, NightStars, NightSky, Fireworks, PalmLights, PalmTrunkLights, PhoneScreen, OceanFlow, SkyClouds, SkySprites, SkyPlane, Sailboat, DeskTerminal, Seagull, WeatherFx, Rooms],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
   host: { '(document:keydown)': 'onDocKey($event)' },
@@ -1542,7 +1541,7 @@ The monitor should show a typing session now. Hot reload picks it up.
       // key stays 'blog' for analytics continuity — see the 'web-apps' note above.
       route: '/thoughts',
       // cover, spine, elastic, pages and back cover
-      shape: outline('74.8,73.1 87.5,72.95 87.7,72.7 88.6,72.7 88.8,73.0 90.75,73.0 91.2,73.3 98.6,89.9 99.1,91.2 99.1,92.2 98.6,92.5 98.45,94.9 98.85,95.6 98.8,96.2 98.5,96.9 80.9,97.0 80.5,96.2 80.5,93.0 80.2,92.2 74.7,77.1 74.3,75.6 74.25,74.6 74.4,73.7'),
+      shape: outline('74.8,73.1 87.5,72.95 87.7,72.7 88.6,72.7 88.8,73.0 90.75,73.0 91.2,73.3 98.6,89.9 99.1,91.2 99.1,92.2 98.6,92.5 98.45,94.9 98.85,95.6 98.8,96.2 98.5,96.9 80.9,97.0 80.4,96.6 74.75,77.3 74.35,75.8 74.25,74.6 74.4,73.7'),
     },
     // (was the radio on the desk, whose dial still turns the music on and off; the desktop has the music room)
     { key: 'music', label: 'Music', route: '/music', phoneOnly: true },

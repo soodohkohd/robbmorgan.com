@@ -98,7 +98,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'july-4-bunting': {
-    label: 'Red, white and blue fabric bunting draped across the full width of the window top (landing/bunting)',
+    label: 'Red, white and blue fabric bunting along the outside of the balcony roof (landing/rooms/roof-garland)',
     theme: 'july-4',
     mode: 'auto',
   },
@@ -113,7 +113,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'halloween-lights': {
-    label: 'The monitor light strand in orange and purple (landing/holiday-lights)',
+    label: 'The monitor light strand in orange and purple, on the balcony railing too (landing/holiday-lights)',
     theme: 'halloween',
     mode: 'auto',
   },
@@ -123,7 +123,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'thanksgiving-garland': {
-    label: 'A garland of real autumn leaves in swags across the top of the window, like the July 4th bunting (landing/thanksgiving)',
+    label: 'A garland of real autumn leaves in swags along the outside of the balcony roof (landing/rooms/roof-garland)',
     theme: 'thanksgiving',
     mode: 'auto',
   },
@@ -138,7 +138,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'halloween-bat-clings': {
-    label: 'Black vinyl bat window clings above the monitor (landing/halloween)',
+    label: 'Black vinyl bat window clings on the sliding doors of the balcony (landing/rooms/door-halloween)',
     theme: 'halloween',
     mode: 'auto',
   },
@@ -148,7 +148,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'halloween-boo': {
-    label: 'A "BOO!" ghost window cling in the left window (landing/halloween)',
+    label: 'A "BOO!" ghost window cling on the left sliding door of the balcony (landing/rooms/door-halloween)',
     theme: 'halloween',
     mode: 'auto',
   },
@@ -158,7 +158,7 @@ export const SEASONAL = {
     mode: 'auto',
   },
   'st-patricks-clings': {
-    label: 'Green vinyl shamrock stickers on the window glass (landing/shamrock-clings)',
+    label: 'Green vinyl shamrock stickers on the office window and the balcony sliding doors (landing/shamrock-clings)',
     theme: 'st-patricks',
     mode: 'auto',
   },

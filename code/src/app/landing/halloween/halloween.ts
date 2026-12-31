@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { seasonalShown } from '../../seasonal';
 
 /**
- * Halloween SPIDER WEB + a WALKING SPIDER (tag `halloween-web`) and a
- * "BOO!" ghost cling (tag `halloween-boo`):
+ * Halloween SPIDER WEB + a WALKING SPIDER (tag `halloween-web`).
+ * (The bats and the "BOO!" ghost are on the balcony's doors: rooms/door-halloween.ts.)
  *  - a big real dew-covered orb web on the right side of the right window
  *    (halloween/web-1.png, faded edges + anchor threads; a second web was
  *    tried and removed), keyed by artifacts/make-halloween-web.py;
@@ -54,173 +54,8 @@ const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
         </div>
       }
     }
-    @if (batClingsOn()) {
-      <!-- bat window clings: black vinyl silhouettes, the strip above the monitor -->
-      <svg class="bat-clings" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true"
-           [class.gone]="batsFlying()" [class.back-in]="batsBack()">
-        <defs>
-          <linearGradient id="bc-gloss" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fff" stop-opacity="0.22" />
-            <stop offset="0.45" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        @for (b of batClings; track $index) {
-          <g class="bat" [attr.transform]="'translate(' + b.x + ' ' + b.y + ') rotate(' + b.r + ') scale(' + b.s + ')'">
-            <path class="bat-vinyl" [attr.d]="batPath" />
-            <path fill="url(#bc-gloss)" [attr.d]="batPath" />
-          </g>
-        }
-      </svg>
-      @if (batsFlying()) {
-        <!-- double-click any bat: they ALL peel off the glass, flapping, and
-             fly at the viewer, fanning out, growing, fading as they pass -->
-        <div class="bats-fly" aria-hidden="true">
-          <svg class="bat-defs" width="0" height="0">
-            <clipPath id="bat-wl"><rect x="-50" y="-30" width="47" height="60" /></clipPath>
-            <clipPath id="bat-wr"><rect x="3" y="-30" width="47" height="60" /></clipPath>
-            <clipPath id="bat-bd"><rect x="-5" y="-30" width="10" height="60" /></clipPath>
-          </svg>
-          @for (f of batFlights; track $index) {
-            <div class="bat-fly"
-                 [style.left.cqw]="f.x * px" [style.top.cqw]="f.y * px"
-                 [style.--w]="96 * f.s * px + 'cqw'" [style.--h]="40 * f.s * px + 'cqw'"
-                 [style.--tx]="f.tx * px + 'cqw'" [style.--ty]="f.ty * px + 'cqw'" [style.--end]="f.end"
-                 [style.--r0]="f.r + 'deg'" [style.--r1]="f.r1 + 'deg'"
-                 [style.animation-duration]="f.dur + 's'" [style.animation-delay]="f.delay + 's'">
-              <svg viewBox="-48 -22 96 40">
-                <g class="wing wl" [style.animation-delay]="f.phase + 's'"><path class="bat-vinyl" [attr.d]="batPath" clip-path="url(#bat-wl)" /></g>
-                <g class="wing wr" [style.animation-delay]="f.phase + 's'"><path class="bat-vinyl" [attr.d]="batPath" clip-path="url(#bat-wr)" /></g>
-                <path class="bat-vinyl" [attr.d]="batPath" clip-path="url(#bat-bd)" />
-              </svg>
-            </div>
-          }
-        </div>
-      }
-    }
-    @if (booOn()) {
-      <!-- "BOO!" ghost window cling: white vinyl, slightly see-through -->
-      <svg class="boo" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <radialGradient id="boo-body" cx="0.42" cy="0.3" r="0.8">
-            <stop offset="0" stop-color="#ffffff" />
-            <stop offset="0.7" stop-color="#eef0f3" />
-            <stop offset="1" stop-color="#d4d8de" />
-          </radialGradient>
-          <linearGradient id="boo-gloss" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fff" stop-opacity="0.7" />
-            <stop offset="0.4" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <!-- the ghost leaves the glass when double-clicked (the BOO! stays) -->
-        <g #ghost class="ghost-cling" [class.gone]="ghostFlying()" [class.back-in]="ghostBack()"
-           transform="translate(418 128) rotate(6)">
-          <path class="ghost" d="M-30,62 L-30,6 C-30,-22 -14,-38 0,-38 C14,-38 30,-22 30,6 L30,62 C24,54 18,54 13,62 C8,54 2,54 -3,62 C-8,54 -14,54 -19,62 C-23,55 -27,56 -30,62 Z" />
-          <path class="ghost-arm" d="M-29,14 C-40,10 -46,2 -44,-6 C-40,0 -34,4 -29,4 Z" />
-          <path class="ghost-arm" d="M29,14 C40,8 44,0 42,-8 C38,-2 33,2 29,4 Z" />
-          <path fill="url(#boo-gloss)" d="M-30,62 L-30,6 C-30,-22 -14,-38 0,-38 C14,-38 30,-22 30,6 L30,62 Z" />
-          <ellipse class="face" cx="-10" cy="-6" rx="5" ry="7.5" />
-          <ellipse class="face" cx="10" cy="-6" rx="5" ry="7.5" />
-          <ellipse class="face" cx="0" cy="14" rx="7" ry="9.5" />
-          <circle fill="#fff" cx="-8.5" cy="-9" r="1.4" /><circle fill="#fff" cx="11.5" cy="-9" r="1.4" />
-        </g>
-        <text class="boo-text" x="336" y="128" transform="rotate(-8 336 128)">BOO!</text>
-      </svg>
-      @if (ghostFlying()) {
-        <!-- double-click the ghost: it peels off the glass and comes AT you,
-             howling, swelling as it nears, and fades away without stopping -->
-        <div class="ghost-fly-grade">
-          <svg class="ghost-fly" viewBox="-50 -45 100 112" aria-hidden="true"
-               (animationend)="$event.animationName.includes('ghost-move') && ghostDone()">
-            <g>
-              <path class="ghost" d="M-30,62 L-30,6 C-30,-22 -14,-38 0,-38 C14,-38 30,-22 30,6 L30,62 C24,54 18,54 13,62 C8,54 2,54 -3,62 C-8,54 -14,54 -19,62 C-23,55 -27,56 -30,62 Z" />
-              <path class="ghost-arm" d="M-29,14 C-40,10 -46,2 -44,-6 C-40,0 -34,4 -29,4 Z" />
-              <path class="ghost-arm" d="M29,14 C40,8 44,0 42,-8 C38,-2 33,2 29,4 Z" />
-              <path fill="url(#boo-gloss)" d="M-30,62 L-30,6 C-30,-22 -14,-38 0,-38 C14,-38 30,-22 30,6 L30,62 Z" />
-              <ellipse class="face" cx="-10" cy="-6" rx="5" ry="7.5" />
-              <ellipse class="face" cx="10" cy="-6" rx="5" ry="7.5" />
-              <ellipse class="face" cx="0" cy="14" rx="7" ry="9.5" />
-              <circle fill="#fff" cx="-8.5" cy="-9" r="1.4" /><circle fill="#fff" cx="11.5" cy="-9" r="1.4" />
-            </g>
-          </svg>
-        </div>
-      }
-    }
   `,
   styles: `
-    .bat-clings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.92; }
-    .bat-vinyl { fill: #141113; stroke: #2a2528; stroke-width: 0.6; }
-    :host([data-time='night']) .bat-clings { opacity: 0.75; }
-    .bat-clings.gone { opacity: 0; transition: opacity 0.1s; }
-    .bat-clings.back-in { animation: bats-back-in 1.2s ease-out; }
-    @keyframes bats-back-in { from { opacity: 0; } }
-    .bats-fly { position: absolute; inset: 0; pointer-events: none; z-index: 150; }
-    .bat-defs { position: absolute; }
-    /* one bat: centred on its cling, same size + tilt, then off the glass and
-       at the viewer -- path, growth and fade each ONE smooth animation */
-    .bat-fly {
-      position: absolute;
-      width: var(--w); height: var(--h);
-      margin-left: calc(var(--w) / -2); margin-top: calc(var(--h) / -2);
-      rotate: var(--r0);
-      animation-name: bat-move, bat-grow, bat-fade, bat-tilt;
-      animation-timing-function: cubic-bezier(0.3, 0, 0.7, 0.6), linear, linear, ease-in-out;
-      animation-fill-mode: both;
-    }
-    .bat-fly svg { width: 100%; height: 100%; overflow: visible; }
-    @keyframes bat-move { from { translate: 0 0; } to { translate: var(--tx) var(--ty); } }
-    /* solid black until it reaches full size (85%), THEN it fades, still flying */
-    @keyframes bat-grow { 0% { scale: 1; animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35); } 85%, 100% { scale: var(--end); } }
-    @keyframes bat-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
-    @keyframes bat-tilt { from { rotate: var(--r0); } to { rotate: var(--r1); } }
-    /* the wings flap at the shoulders, fast */
-    .wing { transform-box: view-box; transform-origin: 0 -6px; animation: 0.11s ease-in-out infinite alternate; }
-    .wl { animation-name: bat-flap-l; }
-    .wr { animation-name: bat-flap-r; }
-    @keyframes bat-flap-l { from { rotate: 28deg; } to { rotate: -34deg; } }
-    @keyframes bat-flap-r { from { rotate: -28deg; } to { rotate: 34deg; } }
-    .boo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.88; }
-    .ghost, .ghost-arm { fill: url(#boo-body); stroke: #b9bec6; stroke-width: 1; }
-    .face { fill: #1c1a1e; }
-    .boo-text {
-      font: 900 30px 'Arial Rounded MT Bold', 'Trebuchet MS', var(--sans);
-      fill: #ff7a12; stroke: #fff; stroke-width: 3px; paint-order: stroke; letter-spacing: 1px;
-    }
-    :host([data-time='evening']) .boo { filter: sepia(0.75) saturate(1.9) hue-rotate(-22deg) brightness(0.82); }
-    :host([data-time='night']) .boo { filter: brightness(0.45) saturate(0.8); opacity: 0.8; }
-    .ghost-cling { transition: opacity 0.12s; }
-    .ghost-cling.gone { opacity: 0; }
-    .ghost-cling.back-in { animation: ghost-back-in 1s ease-out; }
-    @keyframes ghost-back-in { from { opacity: 0; } to { opacity: 1; } }
-    /* the flying ghost: 100 x 112 scene px box on the cling (418, 128), off
-       the glass and into the room toward the viewer (down and right, to the
-       middle of the screen), growing ~13x, swaying, see-through and glowing,
-       fading out as it passes; never stops */
-    .ghost-fly-grade { position: absolute; inset: 0; pointer-events: none; z-index: 150; }
-    .ghost-fly {
-      position: absolute;
-      left: calc(368 * 0.05988cqw); top: calc(83 * 0.05988cqw);
-      width: calc(100 * 0.05988cqw); height: calc(112 * 0.05988cqw);
-      overflow: visible;
-      transform-origin: 50% 40%;
-      filter: drop-shadow(0 0 0.25cqw rgba(225, 235, 255, 0.85));
-      /* SMOOTH: path, growth and fade are each ONE continuous animation (no
-         intermediate keyframes, which eased to a halt at every stop) */
-      animation:
-        ghost-move 1.9s cubic-bezier(0.35, 0, 0.75, 0.55) forwards,
-        ghost-grow 1.9s cubic-bezier(0.55, 0, 0.85, 0.35) forwards,
-        ghost-fade 1.9s cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
-    }
-    @keyframes ghost-move { from { translate: 0 0; } to { translate: calc(400 * 0.05988cqw) calc(400 * 0.05988cqw); } }
-    @keyframes ghost-grow { from { scale: 1; } to { scale: 14; } }
-    @keyframes ghost-fade { from { opacity: 0.95; } to { opacity: 0; } }
-    /* a gentle, continuous sway (sine-paced, never holding at the ends) */
-    .ghost-fly g { animation: ghost-sway 1.1s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; transform-origin: 0 10px; transform-box: view-box; }
-    @keyframes ghost-sway { from { rotate: 6deg; } to { rotate: -5deg; } }   /* starts at the cling's 6 deg tilt */
-    /* the dark face fades out AHEAD of the body (it read as floating blobs) */
-    .ghost-fly .face { animation: ghost-face-fade 1.9s linear forwards; }
-    @keyframes ghost-face-fade { 0%, 45% { opacity: 1; } 75%, 100% { opacity: 0; } }
-    :host([data-time='evening']) .ghost-fly-grade { filter: sepia(0.35) saturate(1.3) hue-rotate(-15deg) brightness(0.95); }
-    :host([data-time='night']) .ghost-fly-grade { filter: brightness(0.8) saturate(0.7) hue-rotate(180deg) sepia(0.15); }
     :host { display: contents; }
     img { position: absolute; pointer-events: none; }
     /* 1278 x 2130 at 0.2 = 256 x 426 scene px (fades out softly; anchor
@@ -295,33 +130,6 @@ export class Halloween {
   readonly time = input<string>('afternoon');
   readonly px = 100 / 1670;
   readonly webOn = computed(() => seasonalShown('halloween-web'));
-  readonly booOn = computed(() => seasonalShown('halloween-boo'));
-  readonly batClingsOn = computed(() => seasonalShown('halloween-bat-clings'));
-  /** Classic bat silhouette, centred, ~92 x 34 units, scalloped wings. */
-  readonly batPath = 'M0,-9 L2.6,-14.5 L4.2,-8 C9,-8 14,-13 20,-20 C26,-16 34,-14 46,-16 C40,-10 40,-4 42,2 C36,-2 30,0 27,6 C23,1 17,1 13,6 C10,2 6,1 4,4 C3,9 1.5,12 0,14 C-1.5,12 -3,9 -4,4 C-6,1 -10,2 -13,6 C-17,1 -23,1 -27,6 C-30,0 -36,-2 -42,2 C-40,-4 -40,-10 -46,-16 C-34,-14 -26,-16 -20,-20 C-14,-13 -9,-8 -4.2,-8 L-2.6,-14.5 Z';
-  /** Scene px, the strip of window above the monitor (clear of the lights). */
-  readonly batClings = [
-    { x: 640, y: 48, s: 0.9, r: -14 },
-    { x: 735, y: 82, s: 0.55, r: 10 },
-    { x: 842, y: 36, s: 0.7, r: -6 },
-    { x: 940, y: 70, s: 1.05, r: 12 },
-    { x: 1030, y: 30, s: 0.5, r: -18 },
-  ];
-  /** The bats' flight at the viewer (scene px): each from its cling, fanning
-   *  out and down past the camera; staggered, slightly different speeds. */
-  readonly batFlights = this.batClings.map((b, i) => ({
-    x: b.x, y: b.y, s: b.s, r: b.r,
-    tx: (b.x - 835) * 1.4 + [-120, 60, -40, 150, 90][i],
-    ty: [520, 640, 470, 600, 540][i],
-    end: [11, 13, 10, 14, 12][i] / b.s * 0.9,
-    r1: b.r * -0.6 + [-12, 10, -6, 14, -10][i],
-    dur: [1.7, 1.9, 1.6, 2.0, 1.8][i],
-    delay: [0.05, 0.18, 0, 0.12, 0.26][i],
-    phase: [-0.02, -0.07, -0.04, 0, -0.09][i],
-  }));
-  readonly batsFlying = signal(false);
-  readonly batsBack = signal(false);
-  private lastBatTap = 0;
   private readonly host = inject(ElementRef).nativeElement as HTMLElement;
   readonly phase = signal<Phase>('hub');
   /** The jump comes OUT at the viewer from the web and DOWN, ending centred on
@@ -343,13 +151,7 @@ export class Halloween {
     { n: 'r4', hx: 57.0, hy: 46.9, swing: -10, delay: 0 },
   ];
   private scream?: HTMLAudioElement;
-  private howl?: HTMLAudioElement;
-  private batSound?: HTMLAudioElement;
   private lastTap = 0;
-  private lastGhostTap = 0;
-  readonly ghostFlying = signal(false);
-  readonly ghostBack = signal(false);
-  private readonly ghostEl = viewChild<ElementRef<SVGGElement>>('ghost');
   private readonly spiderEl = viewChild<ElementRef<HTMLImageElement>>('spider');
   private readonly n = signal(0);
   readonly pos = computed<[number, number]>(() => {
@@ -385,55 +187,8 @@ export class Halloween {
   /** Two taps / clicks within 450 ms on the spider: it jumps at you. Caught
    *  at the document (the glass under it still gets them and knocks). */
   onDocPointer(ev: PointerEvent): void {
-    this.ghostTap(ev);
-    this.batTap(ev);
+    if (this.host.closest('.looked-away')) return;          // (looking at another room: the desk's window is not there to be tapped)
     this.spiderTap(ev);
-  }
-
-  /** Two taps within 450 ms on the BOO ghost cling: it flies at you, howling. */
-  private ghostTap(ev: PointerEvent): void {
-    const g = this.ghostEl()?.nativeElement;
-    if (!g || this.ghostFlying()) return;
-    const r = g.getBoundingClientRect();
-    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) { this.lastGhostTap = 0; return; }
-    const now = performance.now();
-    if (now - this.lastGhostTap < 450) {
-      this.lastGhostTap = 0;
-      this.ghostBack.set(false);
-      this.ghostFlying.set(true);
-      // a synthesized howl (artifacts/halloween/make-ghost-howl.py)
-      this.howl ??= new Audio('/halloween/ghost-howl.mp3');
-      this.howl.currentTime = 0;
-      this.howl.volume = 0.8;
-      void this.howl.play().catch(() => { /* blocked: silent */ });
-    } else this.lastGhostTap = now;
-  }
-
-  /** Two taps within 450 ms on ANY bat cling: all of them fly at you. */
-  private batTap(ev: PointerEvent): void {
-    if (this.batsFlying()) return;
-    const hit = Array.from(this.host.querySelectorAll('.bat-clings g.bat'))
-      .some(g => { const r = g.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; });
-    if (!hit) { this.lastBatTap = 0; return; }
-    const now = performance.now();
-    if (now - this.lastBatTap < 450) {
-      this.lastBatTap = 0;
-      this.batsBack.set(false);
-      this.batsFlying.set(true);
-      // squeaks + wing flutter (synthesized, artifacts/halloween/make-bat-sounds.py)
-      this.batSound ??= new Audio('/halloween/bat-sounds.mp3');
-      this.batSound.currentTime = 0;
-      this.batSound.volume = 0.8;
-      void this.batSound.play().catch(() => { /* blocked: silent */ });
-      const end = Math.max(...this.batFlights.map(f => f.dur + f.delay)) * 1000;
-      setTimeout(() => { this.batsFlying.set(false); this.batsBack.set(true); }, end + 50);
-    } else this.lastBatTap = now;
-  }
-
-  /** It has faded away past you; the cling is back on the glass. */
-  ghostDone(): void {
-    this.ghostFlying.set(false);
-    this.ghostBack.set(true);
   }
 
   private spiderTap(ev: PointerEvent): void {

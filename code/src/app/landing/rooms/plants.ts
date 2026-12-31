@@ -24,6 +24,15 @@ void main() { vec2 c = (p - area.xy) / area.zw; uv = vec3(q.xy / size, q.z); gl_
 const FRAG = `precision mediump float; varying vec3 uv; uniform sampler2D a, b; uniform float fade;
 void main() { vec4 c = mix(texture2D(a, uv.xy), texture2D(b, uv.xy), fade); gl_FragColor = vec4(min(c.rgb * uv.z, c.a), c.a); }`;
 
+/** The wind on the balcony at x, t: always from the left, never steady; a gust reaches what stands on the left first.
+ *  `v`: 0 an ordinary day .. 1 wind or storm. (Also the garlands' on the roof.) */
+export function blow(x: number, t: number, v: number): number {
+  const u = t - x / 260, s = Math.sin;
+  const gust = Math.max(0, 0.4 + 0.34 * s(u * 0.47) + 0.26 * s(u * 0.83 + 1.7) + 0.2 * s(u * 1.51 + 0.6) + 0.12 * s(u * 2.9 + 2.2));
+  const air = 0.09 + 0.07 * s(u * 0.61 + 0.4) + 0.05 * s(u * 1.27 + 2);
+  return air * (1 - v) + (0.4 + 1.6 * gust) * v;
+}
+
 @Component({
   selector: 'app-plants',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -112,24 +121,16 @@ export class Plants {
     this.draw();
   }
 
-  /** The wind at x, t: always from the left, never steady; a gust reaches the leaves on the left first. */
-  private blow(x: number, t: number): number {
-    const u = t - x / 260, s = Math.sin, v = this.wind;
-    const gust = Math.max(0, 0.4 + 0.34 * s(u * 0.47) + 0.26 * s(u * 0.83 + 1.7) + 0.2 * s(u * 1.51 + 0.6) + 0.12 * s(u * 2.9 + 2.2));
-    const air = 0.09 + 0.07 * s(u * 0.61 + 0.4) + 0.05 * s(u * 1.27 + 2);
-    return air * (1 - v) + (0.4 + 1.6 * gust) * v;
-  }
-
   private step(dt: number): void {
     // (in wind everything comes quicker: the gusts, the eddies that shake the leaves, and the leaves' own springing)
     this.t += dt * (1 + 0.5 * this.wind); const t = this.t, tight = 1 + 0.22 * this.wind;
     this.wind += ((this.windy() ? 1 : 0) - this.wind) * (1 - Math.exp(-dt / 1.6));
     for (const p of this.plants) {
       // the stem: a slow, springy bow
-      const f = this.blow(p.foot[0], t), wb = 2 * Math.PI * 0.62 * tight;
+      const f = blow(p.foot[0], t, this.wind), wb = 2 * Math.PI * 0.62 * tight;
       p.bv += (-wb * wb * (p.bow - 0.075 * f * p.soft) - 2 * 0.2 * wb * p.bv) * dt; p.bow += p.bv * dt;
       for (const l of p.leaves) {
-        const [hx, hy, , dx, dy] = l.s.slice(8), b = this.blow(hx + hy * 0.4, t + l.seed * 0.5), n = Math.sin(t * (3.1 + 2.7 * l.seed) + l.seed * 40) * Math.sin(t * (1.3 + l.seed) + l.seed * 17);
+        const [hx, hy, , dx, dy] = l.s.slice(8), b = blow(hx + hy * 0.4, t + l.seed * 0.5, this.wind), n = Math.sin(t * (3.1 + 2.7 * l.seed) + l.seed * 40) * Math.sin(t * (1.3 + l.seed) + l.seed * 17);
         // pushed over by the wind (across it most, along it hardly), and shaken by its eddies
         const push = l.soft * b * (-0.13 * dy + 0.035 + 0.11 * n);
         const w = l.w * tight; l.v += (w * w * (push - l.a) - 2 * 0.17 * w * l.v) * dt; l.a += l.v * dt;

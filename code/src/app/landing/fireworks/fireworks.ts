@@ -205,12 +205,12 @@ function acoustics(a: { level: number; cutoff: number }): void {
   glass.frequency.setTargetAtTime(a.cutoff, at, 0.15);
 }
 
-/** Which show is on, if any. By the calendar only after that day's sunset (sun.ts `fireworksHour`); a season picked in the
- *  Scene panel (or a tag switched 'on') plays whenever it is night. Reactive. */
+/** Which show is on, if any. Only after sunset (sun.ts `fireworksHour`); a season picked in the Scene panel (or a tag
+ *  switched 'on') has the same hours on any date, by the slider's time if it was moved (Robb). Reactive. */
 export function showTheme(): 'new-year' | 'july-4' | null {
   for (const theme of ['new-year', 'july-4'] as const) {
     const tag = `${theme}-fireworks` as const;
-    if (seasonalShown(tag) && (seasonPick() !== null || SEASONAL[tag].mode !== 'auto' || fireworksNow(theme))) return theme;
+    if (seasonalShown(tag) && fireworksNow(theme, seasonPick() !== null || SEASONAL[tag].mode !== 'auto')) return theme;
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { fireworksHour, sceneAt, sceneMid, spansFor, sunTimes, turnedAt, type SceneName } from './sun';
+import { fireworksHour, holidayHour, sceneAt, sceneMid, spansFor, sunTimes, turnedAt, type SceneName } from './sun';
 
 const near = (a: number, h: number, m: number) => expect(Math.abs(a - (h * 60 + m))).toBeLessThanOrEqual(2);
 describe('the sun over San Diego', () => {
@@ -10,9 +10,13 @@ describe('the sun over San Diego', () => {
   });
   it('lets the fireworks begin after sunset on the day, never in the morning', () => {
     const ny = (mo: number, day: number, h: number) => fireworksHour('new-year', { mo, day, min: h * 60 }, 1013), j4 = (day: number, h: number) => fireworksHour('july-4', { mo: 7, day, min: h * 60 }, 1200);
-    expect([ny(12, 30, 21), ny(12, 31, 0), ny(12, 31, 5), ny(12, 31, 16), ny(12, 31, 18), ny(12, 31, 23.9), ny(1, 1, 0), ny(1, 1, 3), ny(1, 1, 18), ny(1, 2, 0)])
-      .toEqual([false, false, false, false, true, true, true, false, true, false]);
+    expect([ny(12, 30, 21), ny(12, 31, 0), ny(12, 31, 5), ny(12, 31, 16), ny(12, 31, 18), ny(12, 31, 23.9), ny(1, 1, 0), ny(1, 1, 4.9), ny(1, 1, 5), ny(1, 1, 18), ny(1, 2, 0)])
+      .toEqual([false, false, false, false, true, true, true, true, false, false, false]);
     expect([j4(3, 22), j4(4, 0), j4(4, 4), j4(4, 19), j4(4, 21), j4(5, 0)]).toEqual([false, false, false, false, true, false]);
+  });
+  it('keeps a picked holiday to the same hours', () => {
+    expect([0, 4.9, 5, 12, 16, 17, 23.9, 24].map(h => holidayHour('new-year', h * 60, 1013))).toEqual([true, true, false, false, false, true, true, true]);
+    expect([0, 4, 12, 19, 21, 23.9, 24].map(h => holidayHour('july-4', h * 60, 1200))).toEqual([false, false, false, false, true, true, false]);
   });
   it('is still San Diego\'s day late in its evening', () => {
     near(sunTimes(new Date('2026-12-31T07:30:00Z')).set, 16, 52);

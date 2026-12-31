@@ -278,7 +278,8 @@
          AFTER the beach wave: that layer is an opaque copy of the surf band,
          and under it the fireworks' reflections on the bay were cut off
          along the shore. -->
-    @if (shownTime() === 'night' && sceneSettled()) {
+    <!-- (from sunset on: the last of the evening picture too) -->
+    @if ((shownTime() === 'night' || (shownTime() === 'evening' && sunDown())) && sceneSettled()) {
       <app-fireworks aria-hidden="true" />
     }
 
@@ -521,8 +522,6 @@
       </g>
     </svg>
     <app-holiday-lights />
-    <!-- July 4th bunting along the monitor top -->
-    <app-bunting [time]="shownTime()" />
     <!-- New Year's tinsel along the monitor top -->
     <app-tinsel [time]="shownTime()" />
     <!-- New Year's letter banner across the monitor -->
@@ -531,7 +530,7 @@
     <app-ny-balloons [time]="shownTime()" />
     <!-- July 4th flag in the succulent pot -->
     <app-desk-flag [time]="shownTime()" />
-    <!-- Thanksgiving: pumpkins on the desk (+ the leaf garland) -->
+    <!-- Thanksgiving: the pumpkin on the desk -->
     <app-thanksgiving [time]="shownTime()" />
 
     <!-- Matching glow over the radio face/display strip — clipped

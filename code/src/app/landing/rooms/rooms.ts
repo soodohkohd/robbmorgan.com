@@ -7,11 +7,15 @@ import { flashOn, type Weather, type WorldStrike } from '../weather/weather';
 import { doorsOpen, setOpenAir } from '../open-air';
 import { ROOM } from './air.data';
 import { RailLights } from '../holiday-lights/rail-lights';
+import { ShamrockClings } from '../shamrock-clings/shamrock-clings';
+import { DoorHalloween } from './door-halloween';
 import { HouseMap } from './house-map';
 import { Outside } from './outside';
 import { Plants } from './plants';
+import { RoofGarland } from './roof-garland';
 import { RoomMusic } from './room-music';
-import { LAMPS, VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
+import { knock } from '../knock';
+import { LAMPS, VIEWS, onGlass, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
 
 /* Look round from the desk, and walk through the open doors.
  *
@@ -46,7 +50,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 @Component({
   selector: 'app-rooms',
-  imports: [RailLights, HouseMap, Outside, Plants],
+  imports: [RailLights, HouseMap, Outside, Plants, RoofGarland, ShamrockClings, DoorHalloween],
   template: `
     <div class="above" [style.--strip]="above()"></div>
     <div class="faces" [style.--lit]="lit()" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
@@ -62,9 +66,12 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           <!-- the record turns while a song plays: its label, and the marks on the vinyl (the shine on it stays where the light is) -->
           @if (f.id === 'music-e') { <div class="record" [class.on]="music.playing()"><i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48.5" /><path d="M-9 -13.6h18M-6 -11.4h12M-5.5 9.8h11M-8 12.2h16M-13 .4h4.6M9 .4h4.2" /><path class="v" d="M21 -9L42 -18M-17 25L-20.5 30M-30 -13L-34.5 -15M8 -33L8.6 -39M30 20L33 22" /></svg></i></div> }
           @if (f.id === 'living-w') {
+            <app-roof-garland [light]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" />
             <app-rail-lights />
             <app-plants [time]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" />
             <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s></div>
+            <app-door-halloween [open]="doorsOpen()" [time]="light()" />
+            <app-shamrock-clings [doors]="true" [open]="doorsOpen()" [time]="light()" />
           }
           <i class="mul"><b></b></i><i class="dodge"><b></b></i>
           <u class="strike"></u><u class="dark"></u>
@@ -102,7 +109,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
     <p class="sr" aria-live="polite">{{ said() }}</p>
   `,
   styleUrl: './rooms.scss',
-  host: { '(document:keydown)': 'onKey($event)', '[class.away]': '!atDesk() || busy()' },
+  host: { '(pointerdown)': 'onTap($event)', '(document:keydown)': 'onKey($event)', '[class.away]': '!atDesk() || busy()' },
 })
 export class Rooms {
   time = input.required<TimeOfDay>();
@@ -223,7 +230,7 @@ export class Rooms {
   /** Put the coming faces in the page, their pictures decoded, before anything moves. */
   private async prepare(...to: Look[]): Promise<void> {
     const pics = to.filter(l => !isDesk(l));
-    await Promise.race([Promise.all(pics.map(l => this.fetch(this.src(l, this.time())))), wait(3000)]);
+    await Promise.race([Promise.all(pics.flatMap(l => [this.fetch(this.src(l, this.time())), ...(l.room === 'music' && l.dir === 's' ? [this.fetch(`/rooms/hill-trees-${this.time()}.webp`)] : [])])), wait(3000)]);
     this.coming.set(to);
     if (to.some(isDesk)) this.desk()?.classList.remove('looked-away');       // (from room to room it stays away: it must not show behind them)
     await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
@@ -366,6 +373,13 @@ export class Rooms {
       if (!this.still()) this.host.querySelector(`[data-thing="${t.key}"] span`)?.animate(
         [{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '0' }], { duration: 320 });
     }
+  }
+
+  /** A tap on any window's glass knocks, as on the desk's (Robb). */
+  onTap(ev: PointerEvent): void {
+    const el = ev.target as Element; if (this.busy() || this.atDesk() || el.closest('button, dialog, input')) return;
+    const face = Array.from(this.host.querySelectorAll<HTMLElement>('.face:not(.coming)')).at(-1); if (!face) return;
+    const r = face.getBoundingClientRect(); if (onGlass(face.dataset['face']!, (ev.clientX - r.left) / r.width * 100, (ev.clientY - r.top) / r.height * 100, doorsOpen())) knock();
   }
 
   protected onKey(ev: KeyboardEvent): void {

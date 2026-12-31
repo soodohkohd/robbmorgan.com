@@ -48,14 +48,19 @@ export const timePick = signal<number | null>(null);
 const dayThere = (now = new Date()) => { if (fmt) { const { mo, day, min } = there(now); return { mo, day, min }; } return { mo: now.getMonth() + 1, day: now.getDate(), min: now.getHours() * 60 + now.getMinutes() }; };
 const today = signal(dayThere(), { equal: (a, b) => a.day === b.day && a.mo === b.mo && a.min === b.min });
 /** FIREWORKS BEGIN AFTER SUNSET on the day itself (Robb, Dec 31 2026: they were up before dawn that morning), San Diego's date and sun.
- *  New Year's Eve runs on past midnight, to 2:00; there is a show again on the evening of Jan 1. */
-export const NEW_YEAR_ENDS = 120;
+ *  Only July 4 (to midnight) and Dec 31, from sunset itself (20:00 / 16:53). New Year's Eve runs on past midnight, to 5:00; no second show on the evening of Jan 1. */
+export const NEW_YEAR_ENDS = 300;
 export function fireworksHour(show: 'new-year' | 'july-4', { mo, day, min }: { mo: number; day: number; min: number }, set: number): boolean {
   if (show === 'july-4') return mo === 7 && day === 4 && min > set;
-  return (mo === 12 && day === 31 && min > set) || (mo === 1 && day === 1 && (min < NEW_YEAR_ENDS || min > set));
+  return (mo === 12 && day === 31 && min > set) || (mo === 1 && day === 1 && min < NEW_YEAR_ENDS);
 }
-/** ... now (the slider's hour, if it was moved). Reactive. */
-export const fireworksNow = (show: 'new-year' | 'july-4'): boolean => { const d = today(); return fireworksHour(show, { ...d, min: timePick() ?? d.min }, sun().set); };
+/** ... now (the slider's hour, if it was moved). `anyDay`: the holiday was picked in the Scene panel: the same hours, whatever the date. Reactive. */
+export const fireworksNow = (show: 'new-year' | 'july-4', anyDay = false): boolean => {
+  const d = today(), min = timePick() ?? d.min, set = sun().set;
+  return anyDay ? holidayHour(show, min, set) : fireworksHour(show, { ...d, min }, set);
+};
+/** The holiday's hours on a picked day: from sunset to midnight, New Year's on to 5:00. */
+export const holidayHour = (show: 'new-year' | 'july-4', min: number, set: number): boolean => (min > set && min < 1440) || (show === 'new-year' && (min < NEW_YEAR_ENDS || min >= 1440));
 export const spans = computed(() => spansFor(sun()));
 
 export function sceneAt(min: number, of = spans()): SceneName {

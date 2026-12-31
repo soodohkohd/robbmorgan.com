@@ -123,3 +123,28 @@ export const PLACES: readonly Place[] = [
   { key: 'laundry', name: 'Laundry', area: [0, 28, 13, 32], text: [8.4, 30] },
   { key: 'entry', name: 'Entry', area: [13, 19, 18, 32], text: [15.4, 22] },
 ];
+
+/** THE GLASS in each view (all of it knocks when tapped, as the desk's window does. Robb): panes as outlines, % of the view, round
+ *  what stands in front. `door`: a sliding panel, not there while the doors are open. A new window = its panes here. */
+export const GLASS: Record<string, readonly { at: readonly (readonly [number, number])[]; door?: true }[]> = {
+  'office-n': [{ at: [[0, 0], [16.3, 0], [16.3, 57], [0, 67]] }],
+  'living-w': [
+    { at: [[6.9, 0], [25.7, 0], [25.7, 97.5], [9.7, 97.5], [9.7, 80], [13.7, 80], [13.7, 70], [6.9, 70]] },
+    { at: [[28, 0], [55.7, 0], [55.7, 97.5], [28, 97.5]], door: true }, { at: [[57.9, 0], [85.9, 0], [85.9, 97.5], [57.9, 97.5]], door: true },
+    { at: [[88.9, 0], [100, 0], [100, 97.5], [88.9, 97.5]] },
+  ],
+  'music-s': [
+    { at: [[30.8, 2.8], [42.7, 2.8], [42.7, 40.8], [35.2, 40.8], [34.6, 33], [31.8, 33], [30.8, 40.8]] },
+    { at: [[43.7, 2.8], [56.3, 2.8], [56.3, 40.8], [43.7, 40.8]] },
+    { at: [[57.3, 2.8], [69.5, 2.8], [69.5, 34], [64, 34], [64, 40.8], [57.3, 40.8]] },
+  ],
+};
+/** Is there glass at x, y (% of the view)? */
+export function onGlass(view: string, x: number, y: number, open: boolean): boolean {
+  return (GLASS[view] ?? []).some(p => {
+    if (p.door && open) return false;
+    let hit = false;
+    for (let i = 0, j = p.at.length - 1; i < p.at.length; j = i++) { const [ax, ay] = p.at[i], [bx, by] = p.at[j]; if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) hit = !hit; }
+    return hit;
+  });
+}

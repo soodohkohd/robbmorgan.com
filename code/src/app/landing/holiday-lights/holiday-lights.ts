@@ -51,7 +51,7 @@ export const DIM_LEVEL = [0.12, 0.6]; // how bright a bulb is mid-dip (1 = full)
 
 export const COLORS = ['#ff3b30', '#2ecc40', '#ffb020', '#2f7bff'] as const; // red, green, amber, blue
 /** Halloween (tag `halloween-lights`): the same strand in orange and purple. */
-const HALLOWEEN = ['#ff7a12', '#9b3cff', '#ff9a2e', '#7a2bd6'] as const;
+export const HALLOWEEN = ['#ff7a12', '#9b3cff', '#ff9a2e', '#7a2bd6'] as const;
 
 interface Bulb {
   transform: string;

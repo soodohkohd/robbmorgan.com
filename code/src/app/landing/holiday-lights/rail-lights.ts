@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, viewChild } from '@angular/core';
 import { seasonalShown } from '../../seasonal';
 import { onTick, steady } from '../scene-clock';
-import { COLORS, DIM_LEVEL, DIM_MS } from './holiday-lights';
+import { COLORS, DIM_LEVEL, DIM_MS, HALLOWEEN } from './holiday-lights';
 
-/* The monitor's Christmas lights along the BALCONY'S RAILING (Robb; tag christmas-lights): the same bulbs, colours and random
+/* The monitor's Christmas lights along the BALCONY'S RAILING (Robb; tag christmas-lights, and at Halloween halloween-lights in orange and purple): the same bulbs, colours and random
  * twinkle, hung in small uneven swags under the rail's top bar, behind the door frames. Coordinates: px of the living-w picture.
  *
  * A CANVAS of its own, not an SVG in the page: as an SVG with blended glows, repainted at every twinkle, it made Chrome drop the
@@ -45,14 +45,16 @@ const BULBS: readonly { x: number; y: number; turn: number; c: number }[] = (() 
   `,
 })
 export class RailLights {
-  readonly show = computed(() => seasonalShown('christmas-lights'));
+  readonly show = computed(() => seasonalShown('christmas-lights') || this.halloween());
+  private readonly halloween = computed(() => seasonalShown('halloween-lights'));
   private readonly c = viewChild<ElementRef<HTMLCanvasElement>>('c');
 
   constructor() {
     afterRenderEffect(stop => {
       const c = this.c()?.nativeElement, g = c?.getContext('2d'); if (!c || !g) return;
+      const colors = this.halloween() ? HALLOWEEN : COLORS;
       const level = BULBS.map(() => 1), goal = BULBS.map(() => 1), until = BULBS.map(() => 0), rand = ([lo, hi]: readonly number[]) => lo + Math.random() * (hi - lo);
-      this.draw(c, g, level);
+      this.draw(c, g, level, colors);
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       let width = c.clientWidth;
       stop(onTick(now => {
@@ -62,18 +64,18 @@ export class RailLights {
           else if (!until[i] && Math.random() < 0.0125) { until[i] = now + rand(DIM_MS); goal[i] = rand(DIM_LEVEL); }
           const d = goal[i] - level[i]; if (Math.abs(d) > 0.01) { level[i] += d * 0.35; moved = true; }
         }
-        if (moved) this.draw(c, g, level);
+        if (moved) this.draw(c, g, level, colors);
       }, steady(20)));
     });
   }
 
-  private draw(c: HTMLCanvasElement, g: CanvasRenderingContext2D, level: readonly number[]): void {
+  private draw(c: HTMLCanvasElement, g: CanvasRenderingContext2D, level: readonly number[], colors: readonly string[]): void {
     const k = c.clientWidth * Math.min(devicePixelRatio || 1, 2) / BOX[2], w = Math.round(BOX[2] * k), h = Math.round(BOX[3] * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -BOX[0] * k, -BOX[1] * k);
     g.strokeStyle = '#142014'; g.lineWidth = 1.1; g.lineJoin = 'round'; g.beginPath(); WIRE.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
     BULBS.forEach((b, i) => {
-      const l = level[i], color = COLORS[b.c];
+      const l = level[i], color = colors[b.c];
       g.save(); g.translate(b.x, b.y); g.rotate(b.turn); g.scale(RAIL.scale, RAIL.scale);
       const glow = g.createRadialGradient(9, 0, 0, 9, 0, 15); glow.addColorStop(0, color); glow.addColorStop(0.45, color + '66'); glow.addColorStop(1, color + '00');
       g.globalAlpha = l * 0.9; g.fillStyle = glow; g.fillRect(-6, -15, 30, 30);

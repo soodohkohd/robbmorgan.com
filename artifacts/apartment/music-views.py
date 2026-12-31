@@ -6,6 +6,7 @@ import os, shutil
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter as G
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from hill_trees import bare
 H = os.path.dirname(os.path.abspath(__file__)); T = ('morning', 'afternoon', 'evening', 'night'); op = lambda f: np.asarray(Image.open(f).convert('RGB').resize((1536, 1024), Image.LANCZOS)).astype(float)
 os.makedirs(H + '/music/closed', exist_ok=True)
 yy, xx = np.mgrid[:1024, :1536]
@@ -17,7 +18,7 @@ def dark_head(a):
 for t in T:
     for v in 'nesw':
         a = op(f'{H}/music/music-{v}-{t}.png')
-        if v == 's': a = dark_head(a)
+        if v == 's': a = bare(dark_head(a), t)      # (the palm and the big tree move: hill_trees.py)
         if v == 'w':     # the open door's edge at the right was nearly black, under the arrow and the Scene button: lit now as the same door is in the
             # next view (Robb: lightened, not removed), whose first columns go on across the corner
             n, x0 = op(f'{H}/music/music-n-{t}.png'), 1507; x = np.arange(x0, 1536); f = np.clip((x - x0 + 1) / 3, 0, 1)[None, :, None]; a[:, x] = a[:, x] * (1 - f) + n[:, 1535 - x] * f

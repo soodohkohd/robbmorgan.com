@@ -1,15 +1,13 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { seasonalShown } from '../../seasonal';
+import { DOOR_GLASS } from '../rooms/door-glass';
 
 /**
- * St. Patrick's SHAMROCK WINDOW CLINGS (tag `st-patricks-clings`, see
- * app/seasonal.ts): green vinyl shamrock stickers on the window glass, a few
- * on each window (left pane right of the curtain, the strip above the
- * monitor, the right window), at varied sizes and angles. Clings are flat
- * printed vinyl, so they're drawn: three heart leaves and a stem, a vinyl
- * gradient, a glossy highlight, a thin darker edge, slightly see-through so
- * the view behind shows faintly. All scenes, lit per time of day (backlit
- * by the day, dim at night). One SVG in scene px (viewBox 1670 x 941).
+ * St. Patrick's SHAMROCK WINDOW CLINGS (tag `st-patricks-clings`, see app/seasonal.ts): soft green vinyl, stuck
+ * on the glass at varied sizes and angles: the desk's windows, and the balcony's sliding doors (`doors`; they slide with the
+ * panels). Pictures from artifacts/st-patricks/make-clovers.py: plain vinyl with soft shading. Rejected by Robb: drawn with outlines
+ * and gloss (cartoonish), and photographed clover leaves. The light comes from BEHIND them: glowing by day, deep at sunset and night.
  */
 interface Cling { x: number; y: number; s: number; r: number; }
 
@@ -24,63 +22,53 @@ const CLINGS: Cling[] = [
   { x: 1604, y: 190, s: 0.9, r: -20 },
   { x: 1530, y: 300, s: 0.7, r: 6 },
 ];
-
-// One heart-shaped leaf, its point at the origin, pointing up (unit px).
-const LEAF = 'M0,0 C-5,-5 -13,-10 -12.5,-18.5 C-12,-25.5 -3.5,-27 0,-20.5 C3.5,-27 12,-25.5 12.5,-18.5 C13,-10 5,-5 0,0 Z';
-const STEM = 'M0,1 C1,10 4,18 9,24';
+/** The balcony's sliding doors (Robb, Dec 31 2026), left panel, right panel: px of the living-w picture. Clear of the palms. */
+const PANELS: Cling[][] = [
+  [{ x: 512, y: 178, s: 1.4, r: -12 }, { x: 655, y: 262, s: 0.95, r: 15 }, { x: 778, y: 152, s: 1.1, r: 6 }, { x: 545, y: 382, s: 0.85, r: 21 }, { x: 742, y: 418, s: 1.25, r: -17 }],
+  [{ x: 966, y: 172, s: 1.2, r: 11 }, { x: 1104, y: 132, s: 0.9, r: -14 }, { x: 1232, y: 226, s: 1.4, r: 9 }, { x: 1000, y: 494, s: 1.05, r: -5 }, { x: 1284, y: 404, s: 0.8, r: 19 }],
+];
 
 @Component({
   selector: 'app-shamrock-clings',
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.data-time]': 'time()' },
   template: `
     @if (show()) {
-      <svg class="clings" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="sc-vinyl" x1="0" y1="-1" x2="0" y2="1" gradientUnits="objectBoundingBox">
-            <stop offset="0" stop-color="#3fb860" />
-            <stop offset="1" stop-color="#1c7a37" />
-          </linearGradient>
-          <linearGradient id="sc-gloss" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fff" stop-opacity="0.55" />
-            <stop offset="0.45" stop-color="#fff" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        @for (c of clings; track $index) {
-          <g [attr.transform]="'translate(' + c.x + ' ' + c.y + ') rotate(' + c.r + ') scale(' + c.s + ')'">
-            <path class="stem" [attr.d]="stem" />
-            @for (a of angles; track a) {
-              <g [attr.transform]="'rotate(' + a + ')'">
-                <path class="leaf" [attr.d]="leaf" />
-                <path class="gloss" [attr.d]="leaf" />
-                <path class="vein" d="M0,-2 L0,-16" />
-              </g>
-            }
-          </g>
-        }
-      </svg>
+      @if (doors()) {
+        <div class="doors" [class.open]="open()">
+          @for (panel of panels; track $index) { <svg class="sheet" viewBox="0 0 1536 1024" preserveAspectRatio="none" aria-hidden="true"><ng-container *ngTemplateOutlet="leaves; context: { $implicit: panel }" /></svg> }
+        </div>
+      } @else {
+        <svg class="window" viewBox="0 0 1670 941" preserveAspectRatio="none" aria-hidden="true"><ng-container *ngTemplateOutlet="leaves; context: { $implicit: clings }" /></svg>
+      }
     }
+    <ng-template #leaves let-all>
+      @for (c of all; track $index) {
+        <svg:image [attr.href]="'/st-patricks/clover-' + ($index % 4 + 1) + '.webp'" x="-37" y="-37" width="74" height="74"
+          [attr.transform]="'translate(' + c.x + ' ' + c.y + ') rotate(' + c.r + ') scale(' + c.s + ')'" />
+      }
+    </ng-template>
   `,
-  styles: `
+  styles: [DOOR_GLASS, `
     :host { display: contents; }
-    .clings {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      pointer-events: none;
-      opacity: 0.9;                     /* vinyl: the view shows faintly through */
-    }
-    .leaf { fill: url(#sc-vinyl); stroke: #155c29; stroke-width: 0.8; }
-    .gloss { fill: url(#sc-gloss); }
-    .vein { stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.7; stroke-linecap: round; }
-    .stem { fill: none; stroke: #1c7a37; stroke-width: 2.6; stroke-linecap: round; }
-    :host([data-time='evening']) .clings { filter: sepia(0.75) saturate(1.9) hue-rotate(-22deg) brightness(0.82); }
-    :host([data-time='night']) .clings { filter: brightness(0.42) saturate(0.8); opacity: 0.85; }
-  `,
+    .window { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    /* thin vinyl: a little of the view comes through */
+    svg { opacity: 0.9; filter: brightness(0.88); }
+    :host([data-time='morning']) svg { filter: brightness(1.04) saturate(0.86); }
+    :host([data-time='evening']) svg { filter: sepia(0.4) saturate(1.35) hue-rotate(-12deg) brightness(0.72); }
+    :host([data-time='night']) svg { filter: brightness(0.36) saturate(0.8); }
+    /* a grey sky behind the doors */
+    :host([data-time='dull-afternoon']) svg { filter: brightness(0.72) saturate(0.68); }
+    :host([data-time='dull-evening']) svg { filter: sepia(0.45) saturate(1.1) hue-rotate(-12deg) brightness(0.56); }
+  `],
 })
 export class ShamrockClings {
   readonly time = input<string>('afternoon');
   readonly show = computed(() => seasonalShown('st-patricks-clings'));
+  /** On the balcony's sliding doors instead of the desk's window; `open`: slid open. (`time` is the room's light there.) */
+  readonly doors = input(false);
+  readonly open = input(false);
   readonly clings = CLINGS;
-  readonly angles = [0, 120, 240];
-  readonly leaf = LEAF;
-  readonly stem = STEM;
+  readonly panels = PANELS;
 }
