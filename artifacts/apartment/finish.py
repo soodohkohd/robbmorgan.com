@@ -22,6 +22,24 @@ FILL = {
     'living-s': [((640, 382), C + '12-ca-trees-sunset.webp', .8), ((1277, 382), C + '32-malibu-audibert.webp', .8),
                  ((906, 418), CERT + 'cs50p.png', .86), ((992, 418), CERT + 'cs50x.png', .86), ((1066, 418), CERT + 'calarts-ui-design.png', .86, 1.42)],
 }
+FILL['music-w'] = [((299 + (i % 4) * 302, 219 if i < 4 else 509), f'{HERE}/music/platinum-{i + 1}.png', 0) for i in range(8)]      # (the songs as platinum records: make-platinum.py)
+FILL['music-e'] = [((759, 300), C + '04-laguna-palm-water.webp', .86)]
+FILL['music-s'] = [((715, 662), HERE + '/music/sheet-1.png', 0), ((817, 662), HERE + '/music/sheet-2.png', 0)]      # (make-sheet-music.py)
+def through(a, v):
+    """Pictures seen THROUGH a doorway: printed on their blank paper in perspective (a multiply, so what stands in front of the paper stays in front)."""
+    ph = lambda f, m, ratio: _mounted(Image.open(C + f).convert('RGB'), m, ratio)
+    if v == 'music-n': jobs = [(ph('35-coast-palm-myles.webp', .10, 1.6 / 2.4), [(23.4, 34.2), (29.62, 34.2), (29.62, 45.2), (23.4, 45.2)], (25.2, 29.75), None), (ph('26-laguna-palm-ocean.webp', .10, 1.5), [(40.95, 35.4), (47.75, 35.4), (47.75, 44.3), (40.95, 44.3)], (40.9, 47.75), (45.2, 34.95, 1.85, 2.6))]
+    elif v == 'living-s': jobs = [(ph('04-laguna-palm-water.webp', .08, 1.68), [(7.2, 28.9), (16.95, 31.6), (16.95, 43.8), (7.2, 44.5)], (13.35, 17.0), None)]
+    else: return
+    for im, quad, (x0, x1), lamp in jobs:
+        q = [(x / 100 * W, TOP + y / 100 * 866) for x, y in quad]; w, h = im.size; A, B = [], []
+        for (X, Y), (u, t) in zip(q, ((0, 0), (w, 0), (w, h), (0, h))): A += [[X, Y, 1, 0, 0, 0, -u * X, -u * Y], [0, 0, 0, X, Y, 1, -t * X, -t * Y]]; B += [u, t]
+        art = np.asarray(im.transform((W * 2, H * 2), Image.PERSPECTIVE, [c * k for c, k in zip(np.linalg.solve(np.array(A), np.array(B)), (.5, .5, 1, .5, .5, 1, .5, .5))], Image.BICUBIC, fillcolor=(246,) * 3).resize((W, H), Image.LANCZOS)).astype(float) / 246
+        m = Image.new('L', (W * 4, H * 4)); ImageDraw.Draw(m).polygon([(X * 4, Y * 4) for X, Y in q], fill=255); m = np.asarray(m.resize((W, H), Image.LANCZOS)).astype(float) / 255; xx = np.arange(W)[None] / W * 100; yy = (np.arange(H)[:, None] - TOP) / 8.66; m = m * ((xx > x0) & (xx < x1))
+        if lamp: m = m * np.clip((np.hypot((xx - lamp[0]) / lamp[2], (yy - lamp[1]) / lamp[3]) - 1) * 12, 0, 1)
+        a *= 1 - m[..., None] + m[..., None] * art.clip(0, 1.02)
+def _mounted(im, m, ratio):
+    w, h = round(600 * ratio), 600; p = round(min(w, h) * m); o = Image.new('RGB', (w, h), (246,) * 3); o.paste(cover(im, w - 2 * p, h - 2 * p), (p, p)); return o
 def blank(a, seed):
     """The blank round a point: grow out along rows and columns while it stays about as bright as its neighbourhood."""
     g = a.mean(2); x, y = seed; pads = 3
@@ -172,6 +190,7 @@ if __name__ == '__main__':
         day = np.asarray(Image.open(f'{HERE}/views/{v}-afternoon.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float)
         bare = a.copy(); got = [lay(a, steady(v, a, x[0], day), *x[1:]) for x in FILL.get(v, [])]
         if v == 'living-n': lamp_back(a, bare, n.rsplit('-', 1)[1])
+        through(a, v)
         deskwood.lay(a, v, n.rsplit('-', 1)[1])
         raw = a.copy()
         meet(a, v, n.rsplit('-', 1)[1])

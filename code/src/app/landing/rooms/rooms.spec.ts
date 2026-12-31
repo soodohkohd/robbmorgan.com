@@ -1,5 +1,6 @@
 import { PLACES, VIEWS, isDesk, same, turned, type Dir, type Look, type Room } from './rooms.data';
 import { Certs } from '../../sections/certs/certs';
+import { TRACKS } from '../../sections/music/tracks';
 import { routes } from '../../app.routes';
 
 const all = (Object.keys(VIEWS) as Room[]).flatMap(room => (Object.keys(VIEWS[room]) as Dir[]).map(dir => ({ room, dir }) as Look));
@@ -23,10 +24,13 @@ describe('rooms', () => {
   it('only links to pages that exist, with every spot inside its view', () => {
     for (const l of all) for (const t of VIEWS[l.room][l.dir].things) {
       if (t.route) expect(routes.some(r => '/' + r.path === t.route!.split('?')[0])).toBe(true);
-      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut) + Number(!!t.doors)).toBe(1);
+      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut) + Number(!!t.doors) + Number(!!t.deck) + Number(t.song !== undefined)).toBe(1);
       const [x, y, w, h] = t.box;
       expect(x >= 0 && y >= 0 && x + w <= 100.01 && y + h <= 100.01).toBe(true);
     }
+  });
+  it('has every song on the music room\'s wall', () => {
+    expect(VIEWS.music.w.things.map(t => t.song)).toEqual(TRACKS.map((_, i) => i));
   });
   it('can jump from the map to every room there is, and only to views there are', () => {
     for (const room of Object.keys(VIEWS)) expect(PLACES.some(p => p.key === room && p.to?.room === room)).toBe(true);

@@ -1,9 +1,10 @@
+import { TRACKS } from '../../sections/music/tracks';
 import { outline } from '../outline';
 /* THE ROOMS round the desk. Every view is a 90-degree picture taken from ONE spot in its room, so the views of a room are
  * the four sides of a cube and turning between them is a real turn. The desk is the office's west side.
  * Pictures: public/rooms/<room>-<dir>-<time>.webp, from artifacts/apartment/ (README there). */
 export type Dir = 'n' | 'e' | 's' | 'w';
-export type Room = 'office' | 'living';
+export type Room = 'office' | 'living' | 'music';
 export interface Look { room: Room; dir: Dir; }
 
 /** Something to click in a view. `box`: left, top, width, height in % of the view. */
@@ -21,6 +22,10 @@ export interface Thing {
   to?: Look;
   /** ... or the balcony's sliding doors, which slide open and shut ... */
   doors?: true;
+  /** ... or one of the songs (sections/music/tracks.ts), played in the room ... */
+  song?: number;
+  /** ... or the turntable: the song on it stops and goes on ... */
+  deck?: true;
   /** ... or a door that does not open yet. */
   shut?: true;
 }
@@ -47,7 +52,6 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
     ] },
     n: { name: 'the living room door', things: [
       { key: 'office-photo', label: 'Photos', box: [42.07, 6.62, 27.8, 36.03], route: '/photos' },
-      { key: 'ukulele', label: 'Music', ...traced('62.65,64.55 63.35,64.1 64.1,64.4 64.1,65.1 64.45,65.1 64.52,65.4 64.4,65.65 64.15,65.7 64.2,66.65 64.4,66.5 64.6,66.8 64.5,67.05 64.3,67.3 64.25,67.7 64.15,68.6 64.22,68.7 64.87,74.8 65.2,75.0 65.7,75.6 66.05,76.55 66.13,77.6 66.0,78.7 66.2,79.4 66.7,80.55 67.0,81.6 67.1,82.7 66.93,83.85 66.5,84.7 65.8,85.3 64.8,85.6 64.05,85.35 63.4,84.4 63.05,83.2 62.98,81.95 63.18,80.7 63.42,79.6 63.35,79.0 62.95,78.1 62.83,77.1 63.0,76.05 63.45,75.35 63.9,75.05 63.42,68.9 63.05,67.9 63.0,67.4 62.75,67.45 62.5,67.45 62.4,67.1 62.55,66.85 62.92,66.95 62.82,66.0 62.3,66.0 62.17,65.7 62.3,65.3 62.72,65.55'), route: '/music' },
       { key: 'door-living', label: 'Living room', box: [75.66, 6.5, 16.52, 76.95], to: { room: 'living', dir: 'n' } },
     ] },
   },
@@ -56,7 +60,7 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'sliding-doors', label: 'Sliding doors', box: [51.1, 44.1, 11, 22], doors: true },
     ] },
     s: { name: 'the office door', things: [
-      { key: 'door-music', label: 'Music room', box: [11.72, 10.5, 18.5, 83.3], shut: true },
+      { key: 'door-music', label: 'Music room', box: [13.25, 12.1, 16.95, 83], to: { room: 'music', dir: 's' } },
       { key: 'living-photo-1', label: 'Photos', box: [34.52, 17.9, 14.45, 33.93], route: '/photos' },
       { key: 'door-office', label: 'Office', box: [53.53, 12.2, 17.61, 82.9], to: { room: 'office', dir: 's' } },
       { key: 'living-photo-2', label: 'Photos', box: [75.67, 17, 15.33, 35.7], route: '/photos' },
@@ -70,6 +74,18 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'living-photo-4', label: 'Photos', ...traced('59.65,24.5 74.68,24.5 74.87,25.5 75.3,26.6 75.78,27.4 76.45,28.0 77.3,28.2 77.8,28.2 77.8,48.2 59.65,48.2'), route: '/photos' },
     ] },
   },
+  music: {
+    // the eight songs, their covers framed over the sofa: a click plays one, here in the room (room-music.ts)
+    w: { name: 'the songs', things: TRACKS.slice(0, 8).map((t, i): Thing => ({ key: `song-${i + 1}`, label: t.title, song: i, box: [10.85 + (i % 4) * 19.68, i < 4 ? 0.5 : 34.15, 17.15, 31.2] })) },
+    s: { name: 'the piano', things: [] },
+    e: { name: 'the turntable', things: [
+      { key: 'music-photo', label: 'Photos', box: [28.5, 1.9, 41.7, 46.1], route: '/photos' },
+      { key: 'turntable', label: 'Turntable', deck: true, ...traced('40.7,74.05 46.05,74 50.9,73 54.5,73.7 55.25,73.2 56.35,72.3 56.15,70.9 57,69.7 57.9,68.75 58.7,69.4 59,70.7 58.6,72 58.4,73.1 59.05,74.05 60.45,84.5 60.6,85.8 60.6,94.4 37.75,94.4 37.75,85.7 38.1,84.5') },
+    ] },
+    n: { name: 'the guitars', things: [
+      { key: 'door-music-out', label: 'Living room', box: [25.05, 4.5, 22.85, 95.5], to: { room: 'living', dir: 'n' } },
+    ] },
+  },
 };
 
 /** The lamps in each view: middle and size in % of the view (size: of its width), and at which hours they are lit. When the
@@ -78,6 +94,7 @@ export const LAMPS: Record<string, { at: readonly (readonly [number, number, num
   'office-s': { at: [[55.6, 67, 4.6]], lit: ['morning', 'afternoon', 'evening', 'night'] },
   'office-n': { at: [[76.2, 25.5, 3], [92, 25.3, 3]], lit: ['evening', 'night'] },
   'living-s': { at: [[69.6, 50, .95]], lit: ['afternoon', 'evening', 'night'] },     // the same lamp, through the doorway
+  'music-e': { at: [[31.3, 67.3, 3]], lit: ['afternoon', 'evening', 'night'] },
   'living-e': { at: [[25.2, 25.9, 8.2], [35.8, 25.9, 8.2], [46.1, 25.9, 8.2]], lit: ['night'] },
   'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['night'] },
 };
@@ -96,7 +113,7 @@ export const PLACES: readonly Place[] = [
   { key: 'living', name: 'Living room', area: [13, 5, 31, 19], text: [21.8, 7.6], to: { room: 'living', dir: 'n' } },
   { key: 'kitchen', name: 'Kitchen', area: [18, 19, 31, 32], text: [23.7, 26.8], to: { room: 'living', dir: 'e' } },
   { key: 'bedroom', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 4.4] },
-  { key: 'music', name: 'Music room', area: [0, 13, 13, 23], text: [7.4, 18.8] },
+  { key: 'music', name: 'Music room', area: [0, 13, 13, 23], text: [7.4, 18.8], to: { room: 'music', dir: 'w' } },
   { key: 'closet', name: 'Closet', area: [31, 15, 38, 24], text: [34.8, 19.4] },
   { key: 'bath', name: 'Bath', area: [38, 15, 46, 24], text: [42.6, 18.4] },
   { key: 'guest-bath', name: 'Guest bath', area: [0, 23, 13, 28], text: [6.8, 26.2] },

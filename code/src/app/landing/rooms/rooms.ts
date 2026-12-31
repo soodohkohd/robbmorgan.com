@@ -8,6 +8,7 @@ import { ROOM } from './air.data';
 import { HouseMap } from './house-map';
 import { Outside } from './outside';
 import { Plants } from './plants';
+import { RoomMusic } from './room-music';
 import { LAMPS, VIEWS, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
 
 /* Look round from the desk, and walk through the open doors.
@@ -34,7 +35,7 @@ const level = (l: Look): number => isDesk(l) ? 19300 / 941 : l.room === 'office'
 
 /** Dev only: ?look=living-n */
 function devLook(): Look | null {
-  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living)-([nesw])/.exec(location.search) : null;
+  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music)-([nesw])/.exec(location.search) : null;
   return m ? { room: m[1] as Room, dir: m[2] as Dir } : null;
 }
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -51,6 +52,9 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
           @if (f.id === 'office-n') { <app-outside view="pane" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'music-s') { <app-outside view="south" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          <!-- the record turns while a song plays: its label, and the marks on the vinyl (the shine on it stays where the light is) -->
+          @if (f.id === 'music-e') { <div class="record" [class.on]="music.playing()"><i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48.5" /><path d="M-9 -13.6h18M-6 -11.4h12M-5.5 9.8h11M-8 12.2h16M-13 .4h4.6M9 .4h4.2" /><path class="v" d="M21 -9L42 -18M-17 25L-20.5 30M-30 -13L-34.5 -15M8 -33L8.6 -39M30 20L33 22" /></svg></i></div> }
           @if (f.id === 'living-w') {
             <app-plants [time]="dull() ? 'morning' : time()" [windy]="weather() === 'wind' || weather() === 'storm'" />
             <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s></div>
@@ -62,10 +66,10 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           @if (weather() === 'storm') { <img class="flash" [src]="'/rooms/flash-' + f.id + '.webp'" alt="" /> }
           @if (!busy()) {
             @for (t of f.things; track t.key) {
-              <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : '')"
+              <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : t.song !== undefined ? ': play' : '')"
                 [style.left.%]="t.box[0]" [style.top.%]="t.box[1]" [style.width.%]="t.box[2]" [style.height.%]="t.box[3]" (click)="use(t)">
                 @if (t.shape) { <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="t.shape" /></svg> }
-                <span>{{ t.doors ? (doorsOpen() ? 'Close the doors' : 'Open the doors') : t.label }}</span>
+                <span>{{ t.doors ? (doorsOpen() ? 'Close the doors' : 'Open the doors') : t.deck ? (music.playing() ? 'Stop the music' : 'Play') : t.label }}</span>
               </button>
             }
           }
@@ -111,6 +115,7 @@ export class Rooms {
   private analytics = inject(Analytics);
   private cdr = inject(ChangeDetectorRef);
   private radio = inject(AmbientAudioService);
+  protected music = inject(RoomMusic);
   protected atDesk = atDesk;
   protected mapOpen = mapOpen;
   protected doorsOpen = doorsOpen;
@@ -143,8 +148,16 @@ export class Rooms {
   constructor() {
     // While looking elsewhere the desk is not drawn (its clocks run on, so nothing falls out of step).
     effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); });
-    // The radio stands in the office: from the living room it is music through an open door (clearest facing that door).
-    effect(() => { const l = look(), on = this.radio.playing(); untracked(() => this.radio.setDistance(l.room === 'office' ? null : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 })); void on; });
+    // The radio stands in the office: from the living room it is music through an open door (clearest facing that door), and
+    // in the music room, with a wall between, hardly there at all (Robb: even less), a little more facing the doorway. The songs of the music room the other way round.
+    effect(() => {
+      const l = look(), on = this.radio.playing();
+      untracked(() => {
+        this.radio.setDistance(l.room === 'office' ? null : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
+        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
+      });
+      void on;
+    });
     // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
     effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
     // The views either side of this one, ready before they are asked for.
@@ -175,7 +188,7 @@ export class Rooms {
       this.host.querySelectorAll('.dark, .out').forEach(el => el.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) => ({ opacity: el.classList.contains('out') ? Math.min(1, o * 1.35) : o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70 }));
     };
     window.addEventListener('world-strike', strike); window.addEventListener('desk-power-flicker', dip);
-    inject(DestroyRef).onDestroy(() => { setOpenAir(0, 0.4); this.radio.setDistance(null); window.removeEventListener('world-strike', strike); window.removeEventListener('desk-power-flicker', dip); clearTimeout(t); mapOpen.set(false); });
+    inject(DestroyRef).onDestroy(() => { this.music.setLevel(1); setOpenAir(0, 0.4); this.radio.setDistance(null); window.removeEventListener('world-strike', strike); window.removeEventListener('desk-power-flicker', dip); clearTimeout(t); mapOpen.set(false); });
   }
 
   private desk(): HTMLElement | null { return this.host.parentElement?.querySelector<HTMLElement>('.scene') ?? null; }
@@ -185,7 +198,7 @@ export class Rooms {
   protected above = computed(() => { const w = this.weather(); return `url(/rooms/desk-above-${w === 'rain' || w === 'storm' || w === 'fog' ? w + '-' : ''}${this.time()}.webp)`; });
   protected lit = computed(() => ROOM[`${this.weather()}-${this.time()}`] ?? 1);
   protected dull = computed(() => (this.time() === 'afternoon' || this.time() === 'evening') && (this.weather() === 'rain' || this.weather() === 'storm' || this.weather() === 'fog'));
-  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${l.room === 'living' && this.dull() ? 'morning' : time}.webp`; }
+  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${l.room !== 'office' && this.dull() ? 'morning' : time}.webp`; }
   private got = new Map<string, Promise<unknown>>();
   private fetch(src: string): Promise<unknown> {
     let p = this.got.get(src);
@@ -331,6 +344,8 @@ export class Rooms {
     this.analytics.track('room_click', { thing: t.key });
     if (t.to) void this.walk(t, t.to);
     else if (t.doors) { doorsOpen.update(v => !v); this.said.set(doorsOpen() ? 'The doors are open' : 'The doors are closed'); }
+    else if (t.song !== undefined) this.music.play(t.song);
+    else if (t.deck) { if (this.music.song()) this.music.toggle(); else this.music.play(0); }
     else if (t.route) this.go.emit(t.route);
     else if (t.href) window.open(t.href, '_blank', 'noopener');
     else {

@@ -1560,7 +1560,7 @@ The monitor should show a typing session now. Hot reload picks it up.
       // cover, spine, elastic, pages and back cover
       shape: outline('74.8,73.1 87.5,72.95 87.7,72.7 88.6,72.7 88.8,73.0 90.75,73.0 91.2,73.3 98.6,89.9 99.1,91.2 99.1,92.2 98.6,92.5 98.45,94.9 98.85,95.6 98.8,96.2 98.5,96.9 80.9,97.0 80.5,96.2 80.5,93.0 80.2,92.2 74.7,77.1 74.3,75.6 74.25,74.6 74.4,73.7'),
     },
-    // (was the radio on the desk, whose dial still turns the music on and off; the desktop has the ukulele and, soon, the music room)
+    // (was the radio on the desk, whose dial still turns the music on and off; the desktop has the music room)
     { key: 'music', label: 'Music', route: '/music', phoneOnly: true },
     // (was the coffee mug on the desk; the desktop has the framed photos on the walls)
     { key: 'break', label: 'Take a Break', route: '/photos', phoneOnly: true },

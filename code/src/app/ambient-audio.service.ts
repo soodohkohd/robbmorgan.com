@@ -159,6 +159,8 @@ export class AmbientAudioService {
    *  paused the ambient track for the duration of its view.
    *  Suspend doesn't touch sessionStorage so user intent survives. */
   private suspended = false;
+  /** Who keeps it quiet: the Music page, a song from the music room (rooms/room-music.ts). It goes on when none does. */
+  private readonly holds = new Set<string>();
   private wasPlayingBeforeSuspend = false;
 
   readonly playing = signal(false);
@@ -483,7 +485,8 @@ export class AmbientAudioService {
    *  (sessionStorage). Use when a sub-page needs the speakers
    *  for its own audio — e.g. the Music page. resume() picks
    *  it back up where it left off. */
-  suspend(): void {
+  suspend(by = 'page'): void {
+    this.holds.add(by);
     if (this.suspended) return;
     this.suspended = true;
     this.wasPlayingBeforeSuspend = this.playing();
@@ -493,8 +496,9 @@ export class AmbientAudioService {
     }
   }
 
-  resume(): void {
-    if (!this.suspended) return;
+  resume(by = 'page'): void {
+    this.holds.delete(by);
+    if (!this.suspended || this.holds.size) return;
     this.suspended = false;
     if (this.wasPlayingBeforeSuspend && this.audio) {
       this.selfPaused = false;

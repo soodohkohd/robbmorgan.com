@@ -1,0 +1,8 @@
+#!/bin/zsh
+# relight the music room's afternoon pictures (and the living room's open door): music-times.sh, run from a copy of prompts/ with gen/mday-*.png and gen/ref-<time>.png
+S=${0:A:h}; cd $S; typeset -A L
+L[morning]="The hour: early morning. NO direct sun and NO sun patches anywhere: remove them all. Soft, cool-neutral, bright hazy skylight, gentle and even, slightly pale. The lamp is unlit; the amplifier's dial is dark. Through a window: a pale, luminous, nearly white morning sky with a little haze over the hills."
+L[evening]="The hour: sunset. Deep golden-orange light, a few long soft warm patches on the walls, the rest of the room falling into rich dusky brown shadow. The small lamp glows warmly, and so does the amplifier's dial. Through a window: an amber sky, the hills in dusky silhouette with warm light on the roofs, the first windows lit."
+L[night]="The hour: late night. No daylight and no sun patches at all: remove them. The room is lit only by its own warm lamps (the small lamp where there is one, the amplifier's dial, soft warm picture lights from the ceiling just out of frame): intimate pools of warm light, deep but readable shadows. Through a window: a deep navy sky, dark hills, scattered small warm lights in the houses. NO moon."
+one() { [ -f gen/run-m-$1-$2/out.png ] && { echo have $1 $2; return; }; echo "$L[$2]" | ./gen.sh music-time m-$1-$2 mday-$1.png ref-$2.png > /dev/null; [ -f gen/run-m-$1-$2/out.png ] && echo ok $1 $2 || echo FAIL $1 $2; }
+for t in night evening morning; do for v in w e s n lso; do one $v $t & while (( $(jobs -r | wc -l) >= 5 )); do sleep 1; done; done; done; wait
