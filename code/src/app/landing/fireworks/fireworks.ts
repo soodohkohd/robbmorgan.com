@@ -336,8 +336,12 @@ export class Fireworks {
         muted = false;
       }
       this.running.set(true);
+    });
+    // The balcony copies these canvases (rooms/outside.ts). They come and go with the season: looked up once, as the night scene
+    // mounted, a show PICKED later was heard on the balcony but never seen (Robb).
+    effect(() => {
       const main = this.canvas()?.nativeElement, water = this.reflection()?.nativeElement;
-      if (main && water) fireworksShow.set({ main, water });
+      fireworksShow.set(this.running() && main && water ? { main, water } : null);
     });
     // (only while there IS a show: the component is on the desk every night of the year, and an idle loop still had the
     //  browser do a whole frame's work on every refresh of the screen)
