@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { NgTemplateOutlet } from '@angular/common';
 import { BIRDS_MS, DeskStateService, birdPath } from '../desk-state.service';
 import { AIR } from './air.data';
-import { SHOW_BOXES, fireworksShow, showFromBalcony } from '../fireworks/fireworks';
+import { SHOW_BOXES, fireworksShow, showFromBalcony, showTheme } from '../fireworks/fireworks';
 import { PALM_LIGHTS } from '../palm-lights/palm-lights.data';
 import { OceanFlow } from '../ocean-flow/ocean-flow';
 import { Sailboat } from '../sailboat/sailboat';
@@ -221,7 +221,7 @@ export class Outside {
   protected readonly palmLights = computed(() => this.time() === 'night' && seasonalShown('palm-lights'));
 
   /** Fireworks over the bay: the desk's own show, copied frame by frame (its launch site is far off: the same place from here). */
-  protected readonly show = computed(() => (this.view() === 'balcony' && this.time() === 'night' && (seasonalShown('new-year-fireworks') || seasonalShown('july-4-fireworks')) ? fireworksShow() : null));
+  protected readonly show = computed(() => (this.view() === 'balcony' && this.time() === 'night' && showTheme() ? fireworksShow() : null));
   private readonly fire = viewChild<ElementRef<HTMLCanvasElement>>('fire');
   private readonly water = viewChild<ElementRef<HTMLCanvasElement>>('water');
   /** The palms' two pictures, as they look through the air between here and them. */

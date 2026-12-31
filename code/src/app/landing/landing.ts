@@ -1,5 +1,5 @@
 import { circle, outline, Outline } from './outline';
-import { clock24, dayTrack, readSun, sanDiegoMinutes, sceneAt, sceneMid, sun, turnedAt } from './sun';
+import { clock24, dayTrack, readSun, sanDiegoMinutes, sceneAt, sceneMid, sun, timePick, turnedAt } from './sun';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -100,7 +100,8 @@ function savedMinutes(v: unknown): number | null {
   const t = TIMES.find(x => x === v);
   return t ? sceneMid(t) : null;
 }
-const timePickState = signal<number | null>(savedMinutes(saved.time));
+const timePickState = timePick;
+timePickState.set(savedMinutes(saved.time));
 /** The monitor's hotspots: hidden while `monitorLocked` (New Year's). */
 const MONITOR_SPOTS: ReadonlySet<SpotKey> = new Set<SpotKey>(['web-apps', 'terminal']);
 

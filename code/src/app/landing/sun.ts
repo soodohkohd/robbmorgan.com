@@ -40,7 +40,22 @@ export function spansFor({ rise, set }: { rise: number; set: number }): Record<S
 }
 /** Today's, there. `readSun()` looks again (Landing's clock calls it: the day changes at San Diego's midnight). */
 export const sun = signal(sunTimes(), { equal: (a, b) => a.rise === b.rise && a.set === b.set });
-export const readSun = (): void => sun.set(sunTimes());
+export const readSun = (): void => { sun.set(sunTimes()); today.set(dayThere()); };
+/** The time the visitor moved the Scene panel's slider to (minutes), or null = San Diego's clock. Kept by Landing. */
+export const timePick = signal<number | null>(null);
+
+/** San Diego's date and clock, as of the last `readSun()`. */
+const dayThere = (now = new Date()) => { if (fmt) { const { mo, day, min } = there(now); return { mo, day, min }; } return { mo: now.getMonth() + 1, day: now.getDate(), min: now.getHours() * 60 + now.getMinutes() }; };
+const today = signal(dayThere(), { equal: (a, b) => a.day === b.day && a.mo === b.mo && a.min === b.min });
+/** FIREWORKS BEGIN AFTER SUNSET on the day itself (Robb, Dec 31 2026: they were up before dawn that morning), San Diego's date and sun.
+ *  New Year's Eve runs on past midnight, to 2:00; there is a show again on the evening of Jan 1. */
+export const NEW_YEAR_ENDS = 120;
+export function fireworksHour(show: 'new-year' | 'july-4', { mo, day, min }: { mo: number; day: number; min: number }, set: number): boolean {
+  if (show === 'july-4') return mo === 7 && day === 4 && min > set;
+  return (mo === 12 && day === 31 && min > set) || (mo === 1 && day === 1 && (min < NEW_YEAR_ENDS || min > set));
+}
+/** ... now (the slider's hour, if it was moved). Reactive. */
+export const fireworksNow = (show: 'new-year' | 'july-4'): boolean => { const d = today(); return fireworksHour(show, { ...d, min: timePick() ?? d.min }, sun().set); };
 export const spans = computed(() => spansFor(sun()));
 
 export function sceneAt(min: number, of = spans()): SceneName {

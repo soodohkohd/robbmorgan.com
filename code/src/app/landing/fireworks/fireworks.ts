@@ -2,7 +2,8 @@ import {
   ChangeDetectionStrategy, Component, computed, effect, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild,
 } from '@angular/core';
 import { onOpenAir, openAir } from '../open-air';
-import { seasonalShown } from '../../seasonal';
+import { SEASONAL, seasonPick, seasonalShown } from '../../seasonal';
+import { fireworksNow, readSun } from '../sun';
 
 /**
  * Seasonal FIREWORKS over the night ocean: New Year's Eve (tag
@@ -204,8 +205,14 @@ function acoustics(a: { level: number; cutoff: number }): void {
   glass.frequency.setTargetAtTime(a.cutoff, at, 0.15);
 }
 
-function showTheme(): 'new-year' | 'july-4' | null {
-  return seasonalShown('new-year-fireworks') ? 'new-year' : seasonalShown('july-4-fireworks') ? 'july-4' : null;
+/** Which show is on, if any. By the calendar only after that day's sunset (sun.ts `fireworksHour`); a season picked in the
+ *  Scene panel (or a tag switched 'on') plays whenever it is night. Reactive. */
+export function showTheme(): 'new-year' | 'july-4' | null {
+  for (const theme of ['new-year', 'july-4'] as const) {
+    const tag = `${theme}-fireworks` as const;
+    if (seasonalShown(tag) && (seasonPick() !== null || SEASONAL[tag].mode !== 'auto' || fireworksNow(theme))) return theme;
+  }
+  return null;
 }
 
 function enterRoom(): void {
@@ -221,7 +228,9 @@ function leaveRoom(): void {
   setTimeout(() => {
     if (document.querySelector('app-landing') || offstageTimer) return;   // still on the desk: the scene changed
     acoustics(NEXT_ROOM);
+    let looked = Date.now();
     offstageTimer = setInterval(() => {
+      if (Date.now() - looked > 30_000) { looked = Date.now(); readSun(); }   // (Landing, which does this, is gone)
       const theme = showTheme();
       if (!theme || document.querySelector('app-landing')) {               // season over, or back at a desk without fireworks
         clearInterval(offstageTimer);
@@ -310,8 +319,7 @@ export const SHOW_BOXES = { main: WIDE, water: WIDE_REFL };
 })
 export class Fireworks {
   /** Which show, if any: the date window or the scene picker's Season pick. */
-  readonly theme = computed<'new-year' | 'july-4' | null>(() =>
-    seasonalShown('new-year-fireworks') ? 'new-year' : seasonalShown('july-4-fireworks') ? 'july-4' : null);
+  readonly theme = computed(showTheme);
   private canvas = viewChild<ElementRef<HTMLCanvasElement>>('c');
   private through = viewChild<ElementRef<HTMLCanvasElement>>('t');
   private reflection = viewChild<ElementRef<HTMLCanvasElement>>('r');
