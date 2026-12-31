@@ -591,17 +591,13 @@ const SD_SHIFT = (() => {
 })();
 const STAR_SPEED = 0.1;   // the REAL rate: the sky turns 15 deg an hour; the scene is ~25 px a degree, so ~375 px an hour. (18, the big plane's speed, was used to judge the motion.)
 
-/** The sky masks as canvases whose ALPHA is the mask (the PNGs are greyscale: white = sky), made once each. */
+/** The sky masks as canvases whose ALPHA is the mask (sky/cut-<name>.png, artifacts/make-sky-cuts.py), made once each. */
 const MASKS = new Map<string, HTMLCanvasElement>();
 const maskName = (time: string) => SKIES[time]?.mask ?? time;
 function maskCanvas(name: string, img: HTMLImageElement): void {
   if (MASKS.has(name)) return;
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height);
-  for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
-  g.putImageData(d, 0, 0);
+  c.getContext('2d')!.drawImage(img, 0, 0);
   MASKS.set(name, c);
 }
 
@@ -636,7 +632,7 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
          the strip at the skyline that the snapshot does not reach, and stood out there as a white band during a change) */
       z-index: 1;
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
-      -webkit-mask-mode: luminance; mask-mode: luminance;
+      /* (an ALPHA mask: an iPhone does not apply a luminance one to a WebGL canvas, and the clouds lay over the monitor) */
     }
     /* The far banks seen THROUGH the sheer curtain (Robb: they are behind the curtains too): the same
        clouds, softened by the fabric and at the strength the glass mask gives the view behind it (32%).
@@ -651,7 +647,6 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
       mask-image: linear-gradient(to bottom, #000 48%, transparent 80%), linear-gradient(#000, #000), var(--m);
       -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
       -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-      mask-mode: alpha, alpha, luminance;
       -webkit-mask-composite: source-in, source-out; mask-composite: intersect, subtract;
     }
     :host(.free) .wg { -webkit-mask: none; mask: none; }
@@ -823,7 +818,7 @@ export class SkySprites {
   private tmp: HTMLCanvasElement | null = null;
   private cover = 0;
   glassUrl(): string { return 'url(/glass/mask-afternoon.png)'; }   // (one file: the four are identical)
-  maskUrl(): string { return `url(/sky/mask-${SKIES[this.time()]?.mask ?? this.time()}.png)`; }
+  maskUrl(): string { return `url(/sky/cut-${SKIES[this.time()]?.mask ?? this.time()}.png)`; }
   private halt?: () => void;
   private load = 0;
 
@@ -847,7 +842,7 @@ export class SkySprites {
   private loadSky(time: string): Promise<HTMLImageElement[]> {
     const img = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => { (i.decode ? i.decode() : Promise.resolve()).then(() => ok(i), () => ok(i)); }; i.onerror = no; i.src = src; });
     const sk = SKIES[time], set = sk.sprite ?? 'cloud';
-    return Promise.all([img(`/sky/mask-${maskName(time)}.png`).then(m => { maskCanvas(maskName(time), m); }, () => undefined).then(() => img(this.view() === 'wide' ? `/sky/open-${time}.webp` : `/sky/base-${time}.png`)), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]);
+    return Promise.all([img(`/sky/cut-${maskName(time)}.png`).then(m => { maskCanvas(maskName(time), m); }, () => undefined).then(() => img(this.view() === 'wide' ? `/sky/open-${time}.webp` : `/sky/base-${time}.png`)), ...SETS[set].map((_, i) => img(`/sky/${set}-${i}.png`)), ...(sk.lit ? SETS[set].map((_, i) => img(`/sky/${sk.lit}-${i}.png`)) : [])]);
   }
   private held: { time: string; pics: HTMLImageElement[] } | null = null;
   /** The time of day that is COMING: its sky is got ready out of sight, and Landing is told (scene-fade.ts). */

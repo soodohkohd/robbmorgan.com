@@ -28,6 +28,9 @@
 .face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
 /* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
 .face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }
+/* a light behind the novels, breathing: three slow pulses in five seconds, never quite out between them (make-novels-glow.py) */
+.face > img.glow { opacity: 0; mix-blend-mode: screen; filter: none !important; pointer-events: none; animation: novels-glow 5s cubic-bezier(0.37, 0, 0.63, 1) both; }
+@keyframes novels-glow { 0%, 100% { opacity: 0; } 17%, 50%, 82% { opacity: 1; } 33.5%, 66% { opacity: 0.22; } }
 /* the glass trees with their lights out: shown only while the power dips */
 .face > img.treeless { opacity: 0; animation: none; }
 .strike, .dark { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
@@ -123,17 +126,19 @@
    holds what is `fixed` inside it: here the faces are the container, not the host) */
 @media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
   :host { display: block; container-type: normal; }
-  .faces { container-type: inline-size; }
-  .edge { display: none; }
-  .turn, .map { position: fixed; height: 40px; padding: 0 9px; font-size: 12px; background: rgba(20, 13, 8, 0.45); }
-  .turn { top: calc(50% - 20px); }
-  .turn.left { left: max(10px, env(safe-area-inset-left)); }
-  .turn.right { right: max(10px, env(safe-area-inset-right)); }
-  .map { left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); }
-  .map.scene-btn { right: max(10px, env(safe-area-inset-right)); }
+  .faces { container-type: inline-size; overflow: hidden; }
+  /* beside the scene, as near to it as there is room for */
+  .turn, .map { position: fixed; justify-content: center; width: 44px; height: 44px; padding: 0; background: rgba(244, 234, 213, 0.1); --out: calc((100vw - var(--wide)) / 2 - 56px); }
+  .turn { top: calc(50% - 22px); }
+  .map { flex-direction: column; gap: 3px; width: 52px; height: 52px; border-radius: 14px; font-size: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  .turn.left { left: max(8px, env(safe-area-inset-left), var(--out)); }
+  .turn.right { right: max(8px, env(safe-area-inset-right), var(--out)); }
+  .map { left: max(8px, env(safe-area-inset-left), var(--out) - 4px); }
+  .map.scene-btn { right: max(8px, env(safe-area-inset-right), var(--out) - 4px); }
+  .turn:is(:hover, :focus-visible), .map:is(:hover, :focus-visible) { background: rgba(244, 234, 213, 0.1); }      /* (a finger leaves these on) */
   .turn svg, .map svg { width: 20px; height: 20px; }
   .turn span { display: none; }
-  .thing span { font-size: 11px; padding: 0.3em 0.7em; }
+  .thing span { font-size: 9px; padding: 0.25em 0.6em; }
   :host-context(.stage.hints) .thing span { opacity: 1; }
   /* (three narrow doors in a row: their names one under the other) */
   .thing[data-thing='door-front'] span { top: 22%; }

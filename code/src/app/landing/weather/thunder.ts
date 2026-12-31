@@ -1,3 +1,4 @@
+import { speaker } from '../screen';
 import { SEA_T0, SWELL_S, onOpenAir, openAir } from '../open-air';
 
 /**
@@ -13,21 +14,25 @@ const LEVEL = 3.2;   // (raised with the muffling: a low-passed rumble carries f
 let outdoors: GainNode | undefined;
 let ctx: AudioContext | undefined, bus: AudioNode | undefined, noise: AudioBuffer | undefined, armed = false, lastAt = 0;
 
+/** Every sound here goes out through this one (silent while a phone is held upright: screen.ts). */
+let out1: AudioNode | undefined;
+const outlet = (c: AudioContext): AudioNode => (out1 ??= speaker(c));
+
 function wake(): void {
   if (!LEVEL || typeof AudioContext === 'undefined') return;
   if (!ctx) {
     ctx = new AudioContext();
-    const limit = ctx.createDynamicsCompressor();
+    const out0 = outlet(ctx), limit = ctx.createDynamicsCompressor();
     limit.threshold.value = -9; limit.ratio.value = 4; limit.attack.value = 0.01; limit.release.value = 0.5;
     const g = ctx.createGain(); g.gain.value = LEVEL;
     // (a second, hard limiter last: a close strike is pushed loud, and must flatten out, not distort)
     const wallLimit = ctx.createDynamicsCompressor();
     wallLimit.threshold.value = -6; wallLimit.knee.value = 0; wallLimit.ratio.value = 20; wallLimit.attack.value = 0.001; wallLimit.release.value = 0.25;
-    g.connect(limit).connect(wallLimit).connect(ctx.destination); bus = g;
+    g.connect(limit).connect(wallLimit).connect(out0); bus = g;
     // (its own path past the thunder's limiter, with a soft one of its own: sharp sounds must not duck the roll)
     const out = ctx.createGain(), soft = ctx.createDynamicsCompressor(); out.gain.value = 0;
     soft.threshold.value = -12; soft.ratio.value = 6; soft.attack.value = 0.002; soft.release.value = 0.2;
-    out.connect(soft).connect(ctx.destination); outdoors = out;
+    out.connect(soft).connect(out0); outdoors = out;
     onOpenAir((v, s) => { if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, s / 3); });
     onOpenAir(() => surf());
     // 4 s of brown noise (each sample a small step from the last: all low end)
@@ -141,7 +146,7 @@ function applyRain(): void {
   }
   if (!rainBus) {
     const wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 900; wall.Q.value = 0.3;
-    wall.connect(c.destination); rainBus = wall;
+    wall.connect(outlet(c)); rainBus = wall;
   }
   if (!hiss) {
     const src = c.createBufferSource(); src.buffer = white; src.loop = true;
@@ -175,7 +180,7 @@ function applyRain(): void {
       const srcP = c.createBufferSource(); srcP.buffer = paneBuffer(c); srcP.loop = true; srcP.playbackRate.value = rate;
       const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1900;
       const gP = c.createGain(); gP.gain.value = 0;
-      srcP.connect(soft).connect(gP).connect(c.destination); srcP.start(0, at);
+      srcP.connect(soft).connect(gP).connect(outlet(c)); srcP.start(0, at);
       return gP;
     };
     pane = mk(1, 0); pane2 = mk(1.12, 2.7);
@@ -209,7 +214,7 @@ function applyWind(): void {
     windBand = c.createBiquadFilter(); windBand.type = 'bandpass'; windBand.frequency.value = 380; windBand.Q.value = 1.3;
     const wall = c.createBiquadFilter(); wall.type = 'lowpass'; wall.frequency.value = 1100;
     windGain = c.createGain(); windGain.gain.value = 0;
-    src.connect(windBand).connect(wall).connect(windGain).connect(c.destination); src.start();
+    src.connect(windBand).connect(wall).connect(windGain).connect(outlet(c)); src.start();
     if (outdoors) {      // doors open: the same gusts, with the air in them, and the palms' dry rustle on top
       windOpenBand = c.createBiquadFilter(); windOpenBand.type = 'bandpass'; windOpenBand.frequency.value = 900; windOpenBand.Q.value = 0.6;
       windOpen = c.createGain(); windOpen.gain.value = 0; src.connect(windOpenBand).connect(windOpen).connect(outdoors);

@@ -1,3 +1,4 @@
+import { onUpright, silent } from './landing/screen';
 import { effect, Injectable, signal } from '@angular/core';
 import { seasonalShown } from './seasonal';
 
@@ -163,6 +164,13 @@ export class AmbientAudioService {
   private readonly holds = new Set<string>();
   private wasPlayingBeforeSuspend = false;
 
+  /** A phone turned upright: off, and it stays off (landing/screen.ts). */
+  private readonly uprightOff = onUpright(up => {
+    if (!up) return;
+    this.wasPlayingBeforeSuspend = false;
+    this.pauseSelf(); this.setState(false);
+  });
+
   readonly playing = signal(false);
 
   constructor() {
@@ -300,7 +308,7 @@ export class AmbientAudioService {
    *  user gesture), wires one-time listeners for the next user
    *  interaction and plays then. */
   autoStart(): void {
-    if (typeof window === 'undefined' || this.playing()) return;
+    if (typeof window === 'undefined' || this.playing() || silent()) return;
     this.ensure();
     if (!this.audio) return;
 
@@ -315,7 +323,7 @@ export class AmbientAudioService {
         const startOnInteraction = () => {
           ['click', 'keydown', 'touchstart', 'pointerdown'].forEach(t =>
             document.removeEventListener(t, startOnInteraction, true));
-          if (this.audio && !this.playing()) {
+          if (this.audio && !this.playing() && !silent()) {
             this.audio.play()
               .then(() => this.setState(true))
               .catch(() => this.setState(false));

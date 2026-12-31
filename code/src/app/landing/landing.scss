@@ -426,4 +426,4 @@
    card") to keep this file under budget. The :host bg override stays
    here — :host outranks any plain `app-landing` global rule. */
 @media (max-width: 759px) { :host { background: var(--parchment); } }
-@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) { :host { display: block; background: var(--walnut-deep); } }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) { :host { display: block; min-height: calc(100lvh + 60px); background: var(--walnut-deep); } }

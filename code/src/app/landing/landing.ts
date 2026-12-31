@@ -34,7 +34,7 @@ import { Sailboat } from './sailboat/sailboat';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
 import { Rooms, atDesk, inOffice, mapOpen } from './rooms/rooms';
 import type { Look } from './rooms/rooms.data';
-import { fillPhone, phoneWide } from './screen';
+import { fillPhone, phoneWide, silent } from './screen';
 import { Seagull } from './seagull/seagull';
 import { WeatherFx, type Weather } from './weather/weather';
 import { SanDiegoWeather } from './weather/san-diego-weather.service';
@@ -289,7 +289,7 @@ function sceneAssets(time: string): string[] {
   const skyMask = time === 'night' ? 'evening' : time === 'afternoon' ? 'afternoon-low' : time;
   return [`/desk-palms-${time}.webp`, `/palm-crowns-${time}.webp`, `/palm3a-${time}.webp`, `/palm3b-${time}.webp`, `/sky-plane/fronds-${time}.png`,
     `/ocean/water-${time}.webp`, `/ocean/mask-${time}.png`, `/ocean/calm-${time}.webp`, '/ocean/front.png',
-    `/sky/base-${time}.png`, `/sky/mask-${skyMask}.png`, '/glass/mask-afternoon.png',
+    `/sky/base-${time}.png`, `/sky/cut-${skyMask}.png`, '/glass/mask-afternoon.png',
     ...({ morning: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(n => 'cloud-w-' + n), afternoon: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 'cloud-a-' + n), evening: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].flatMap(n => ['cloud-we-' + n, 'cloud-wy-' + n]),
       night: [0, 1, 2, 3].flatMap(n => ['cloud-d-' + n, 'cloud-n-' + n]) }[time] ?? []).map(n => `/sky/${n}.png`),
     ...(time === 'night' ? ['/night/moon-path.png', '/night/sky-mask.png'] : [])];
@@ -402,11 +402,13 @@ export class Landing {
     this.analytics.track('weather_set', { weather: value, via: 'picker' });
   }
 
-  /** Dev only: `?time=night` (or morning / afternoon / evening) forces the scene. */
+  /** Dev only (a phone's simulator has no other way in): `?time=night` (or morning / afternoon / evening) forces the scene. */
   pickerSelection = timePickState;
   private readonly devTime = (() => {
     if (!isDevMode() || typeof location === 'undefined') return;
-    const t = new URLSearchParams(location.search).get('time');
+    const q = new URLSearchParams(location.search), t = q.get('time'), w = WEATHERS.find(x => x === q.get('weather')), n = q.get('season');
+    if (w) weatherPickState.set(w);                                     // ?weather=clear
+    if (n) seasonPick.set(n as SeasonTheme);                            // ?season=none
     if (t === 'morning' || t === 'afternoon' || t === 'evening' || t === 'night') timePickState.set(sceneMid(t));
     else if (t && /^\d{1,2}:\d{2}$/.test(t)) timePickState.set(Number(t.split(':')[0]) * 60 + Number(t.split(':')[1]));   // ?time=16:40
   })();
@@ -660,13 +662,8 @@ export class Landing {
     // New Year's: an open terminal closes when the countdown starts (it would cover it)
     effect(() => { if (this.monitorLocked()) untracked(() => this.terminalOpen.set(false)); });
     this.scheduleRadioHint();
-    // a phone on its side: the scene fills it, and starts a little way down (what does not fit is mostly sky)
-    effect(stop => { if (phoneWide()) stop(fillPhone()); });
-    effect(() => {
-      if (!phoneWide() || !this.sceneReady()) return;
-      const down = () => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.4);
-      requestAnimationFrame(down); setTimeout(down, 350);      // (once more when the phone has done turning)
-    });
+    // a phone on its side
+    afterRenderEffect(stop => { if (phoneWide()) stop(untracked(fillPhone)); });
 
     // Seed slot A with the initial scene; slot B gets a 1x1 blank
     // until it picks up its first real src on the first swap.
@@ -960,7 +957,7 @@ export class Landing {
    *  blocked on the very first scheduled fire if the user hasn't
    *  interacted with the page yet — falls silent in that case. */
   private playNotificationSound(): void {
-    if (!inOffice()) return;      // (the phone lies on the desk: not heard from another room. Robb)
+    if (!inOffice() || silent()) return;      // (the phone lies on the desk: not heard from another room. Robb)
     if (typeof window === 'undefined') return;
     if (!this.notificationSound) {
       this.notificationSound = new Audio('/audio/message.mp3');
@@ -1682,7 +1679,7 @@ The monitor should show a typing session now. Hot reload picks it up.
       this.revealNotMe();
       return;
     }
-    if (spot.look) { void this.rooms()?.jump(spot.look); return; }
+    if (spot.look) { void this.rooms()?.novels(spot.look); return; }
     if (spot.route) this.open(spot.route);
   }
 

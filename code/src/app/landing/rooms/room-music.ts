@@ -1,6 +1,7 @@
 import { ApplicationRef, EnvironmentInjector, Injectable, computed, createComponent, effect, inject, signal, untracked } from '@angular/core';
 import { AmbientAudioService } from '../../ambient-audio.service';
 import { Analytics } from '../../analytics.service';
+import { onUpright } from '../screen';
 import { TRACKS } from '../../sections/music/tracks';
 
 /** THE MUSIC ROOM'S OWN MUSIC (Robb): one of the songs on its wall, chosen by its cover, with a small player at the bottom of
@@ -29,6 +30,7 @@ export class RoomMusic {
   private jump: number | null = null;
 
   constructor() {
+    onUpright(up => { if (up) this.close(); });
     // (the radio turned on by hand while a song plays: the song makes way)
     effect(() => { if (this.radio.playing()) untracked(() => { if (this.playing()) this.audio?.pause(); }); });
   }

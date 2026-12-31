@@ -1,3 +1,4 @@
+import { speaker } from '../screen';
 import {
   ChangeDetectionStrategy, Component, computed, effect, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild,
 } from '@angular/core';
@@ -401,7 +402,7 @@ export class Fireworks {
         const limit = ctx.createDynamicsCompressor();     // a finale must not get loud
         limit.threshold.value = -24; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.3;
         const doors = throughDoors(openAir()); bus.gain.value = doors.level; glass.frequency.value = doors.cutoff;
-        bus.connect(glass).connect(limit).connect(ctx.destination);
+        bus.connect(glass).connect(limit).connect(speaker(ctx));
         const len = ctx.sampleRate * 2;
         noise = ctx.createBuffer(1, len, ctx.sampleRate);
         const d = noise.getChannelData(0);

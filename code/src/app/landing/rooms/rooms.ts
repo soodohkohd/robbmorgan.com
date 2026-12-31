@@ -76,6 +76,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
             <app-door-halloween [open]="doorsOpen()" [time]="light()" />
             <app-shamrock-clings [doors]="true" [open]="doorsOpen()" [time]="light()" />
           }
+          @if (f.id === 'office-e' && glow()) { <img class="glow" src="/rooms/novels-glow.webp" alt="" (animationend)="glow.set(false)" /> }
           <i class="mul"><b></b></i><i class="dodge"><b></b></i>
           <u class="strike"></u><u class="dark"></u>
           @if (weather() === 'storm') { @for (l of lamps(f.id); track $index) { <em class="out" [style.left.%]="l[0]" [style.top.%]="l[1]" [style.width.%]="l[2]"></em> } }
@@ -181,14 +182,14 @@ export class Rooms {
     });
     // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
     effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
-    // A PHONE ON ITS SIDE: a swipe turns the head, and as no finger hovers, what can be tapped shows itself for a moment: in
+    // A PHONE ON ITS SIDE: a swipe turns the head, as the arrows do. As no finger hovers, what can be tapped shows itself for a moment: in
     // each view the first time it is seen, and whenever something that does nothing is tapped.
     effect(stop => {
       if (!phoneWide()) return;
-      const stage = this.host.parentElement!; let t: ReturnType<typeof setTimeout> | undefined, from: { x: number; y: number; at: number; id: number } | null = null;
+      const stage = this.host.parentElement!; let t: ReturnType<typeof setTimeout> | undefined;
       const show = (ms: number) => { clearTimeout(t); stage.classList.add('hints'); t = setTimeout(() => stage.classList.remove('hints'), ms); };
       this.hint = show;
-      const own = (el: Element) => el.closest('input, dialog, .time-picker, .picker-away');
+      let from: { x: number; y: number; at: number; id: number } | null = null; const own = (el: Element) => el.closest('input, dialog, .time-picker, .picker-away');
       const down = (e: PointerEvent) => { from = e.isPrimary && !own(e.target as Element) ? { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId } : null; };
       const up = (e: PointerEvent) => {
         if (!from || e.pointerId !== from.id) return;
@@ -196,9 +197,11 @@ export class Rooms {
         if (quick && Math.abs(x) > 44 && Math.abs(x) > 1.5 * Math.abs(y)) { stage.classList.remove('hints'); this.turn(x < 0 ? 1 : -1); }
       };
       const lost = () => { from = null; };                       // (the browser has taken the finger, to scroll)
+      const page = stage.parentElement!, on: [string, (e: never) => void][] = [['pointerdown', down], ['pointerup', up], ['pointercancel', lost]];
+      on.forEach(([n, f]) => page.addEventListener(n, f as EventListener));      // (the space beside the scene too)
       const click = (e: MouseEvent) => { if (!(e.target as Element).closest('button, a, .glass') && !own(e.target as Element)) show(2200); };
-      stage.addEventListener('pointerdown', down); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', lost); stage.addEventListener('click', click);
-      stop(() => { this.hint = null; clearTimeout(t); stage.classList.remove('hints'); stage.removeEventListener('pointerdown', down); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', lost); stage.removeEventListener('click', click); });
+      stage.addEventListener('click', click);
+      stop(() => { on.forEach(([n, f]) => page.removeEventListener(n, f as EventListener)); this.hint = null; clearTimeout(t); stage.classList.remove('hints'); stage.removeEventListener('click', click); });
     });
     effect(stop => {
       const l = look(), id = `${l.room}-${l.dir}`; if (!phoneWide() || this.busy() || !this.enabled() || hinted.has(id)) return;
@@ -264,13 +267,13 @@ export class Rooms {
     await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
     // (the world outside a window takes a moment to be there: its sea and sky are drawn)
     for (let i = 0; i < 40 && [...this.host.querySelectorAll('.face.coming app-outside app-ocean-flow')].some(o => !o.classList.contains('on')); i++) await wait(30);
-    const shown = pics.flatMap(l => [...this.el(l)?.querySelectorAll('img:not(.flash, .treeless)') ?? []].map(i => (i as HTMLImageElement).decode().catch(() => undefined)));
+    const shown = pics.flatMap(l => [...this.el(l)?.querySelectorAll('img:not(.flash, .treeless, .glow)') ?? []].map(i => (i as HTMLImageElement).decode().catch(() => undefined)));
     await Promise.race([Promise.all(shown), wait(1500)]);
   }
   /** The move is over. The page is brought up to date AT ONCE (the view left behind is gone, the new one stands by itself),
    *  so that the caller can take its animations off: a frame later they would let go of a view still lying there. */
   private arrive(to: Look): void {
-    look.set(to); this.coming.set([]); this.busy.set(false);
+    this.glow.set(false); look.set(to); this.coming.set([]); this.busy.set(false);
     this.said.set(`Looking at ${VIEWS[to.room][to.dir].name}`);
     this.cdr.detectChanges();
   }
@@ -367,6 +370,18 @@ export class Rooms {
     this.analytics.track('map_jump', { room: to.room, dir: to.dir });
     void this.jump(to);
   }
+
+  /** The novels on the desk: round to the bookcase, where a light behind them pulses for five seconds (Robb). */
+  async novels(to: Look): Promise<void> {
+    if (this.busy()) return;
+    hinted.add(`${to.room}-${to.dir}`);      // (the light shows them: no names over the covers)
+    void this.fetch('/rooms/novels-glow.webp');
+    await this.jump(to);
+    if (!same(look(), to)) return;
+    this.glow.set(false); this.cdr.detectChanges(); this.glow.set(true);
+  }
+  /** The light behind the novels is on. */
+  protected glow = signal(false);
 
   /** From the map, or the books on the desk: a view of the same room is turned to; another room dissolves in. */
   async jump(to: Look): Promise<void> {
