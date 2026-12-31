@@ -2,9 +2,11 @@ import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect,
 import { AmbientAudioService } from '../../ambient-audio.service';
 import { Analytics } from '../../analytics.service';
 import type { TimeOfDay } from '../landing';
+import { seasonalShown } from '../../seasonal';
 import { flashOn, type Weather, type WorldStrike } from '../weather/weather';
 import { doorsOpen, setOpenAir } from '../open-air';
 import { ROOM } from './air.data';
+import { RailLights } from '../holiday-lights/rail-lights';
 import { HouseMap } from './house-map';
 import { Outside } from './outside';
 import { Plants } from './plants';
@@ -27,6 +29,8 @@ export const inOffice = computed(() => look().room === 'office');
 /** The map lies over everything: the desk's keys are off. */
 export const mapOpen = signal(false);
 
+/** The views that show the kitchen island's Christmas things (make-trees.py). */
+const XMAS = new Set(['living-e', 'office-n']);
 const TURN_MS = 950, ROUND_MS = 1500, WALK_MS = 1250, JUMP_MS = 650;
 /** The horizon (the eye's own height), in % down each view: the turn swings round it. At the desk the visitor looks a little
  *  DOWN; the office's side views are taken from the very same spot and reach further down than they show, so in a turn
@@ -42,7 +46,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 @Component({
   selector: 'app-rooms',
-  imports: [HouseMap, Outside, Plants],
+  imports: [RailLights, HouseMap, Outside, Plants],
   template: `
     <div class="above" [style.--strip]="above()"></div>
     <div class="faces" [style.--lit]="lit()" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
@@ -51,11 +55,14 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
           @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
+          <!-- (the kitchen island's glass trees go out with the lamps; UNDER the dark of the dip) -->
+          @if (weather() === 'storm' && f.xmas && (time() === 'evening' || time() === 'night')) { <img class="treeless" [src]="'/rooms/' + f.id + '-xmas-off-' + light() + '.webp'" alt="" /> }
           @if (f.id === 'office-n') { <app-outside view="pane" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @if (f.id === 'music-s') { <app-outside view="south" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           <!-- the record turns while a song plays: its label, and the marks on the vinyl (the shine on it stays where the light is) -->
           @if (f.id === 'music-e') { <div class="record" [class.on]="music.playing()"><i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48.5" /><path d="M-9 -13.6h18M-6 -11.4h12M-5.5 9.8h11M-8 12.2h16M-13 .4h4.6M9 .4h4.2" /><path class="v" d="M21 -9L42 -18M-17 25L-20.5 30M-30 -13L-34.5 -15M8 -33L8.6 -39M30 20L33 22" /></svg></i></div> }
           @if (f.id === 'living-w') {
+            <app-rail-lights />
             <app-plants [time]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" />
             <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s></div>
           }
@@ -63,7 +70,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           <u class="strike"></u><u class="dark"></u>
           @if (weather() === 'storm') { @for (l of lamps(f.id); track $index) { <em class="out" [style.left.%]="l[0]" [style.top.%]="l[1]" [style.width.%]="l[2]"></em> } }
           <!-- a strike: this view's own things lit by it, through its real windows, with their shadows (make-flash.py) -->
-          @if (weather() === 'storm') { <img class="flash" [src]="'/rooms/flash-' + f.id + '.webp'" alt="" /> }
+          @if (weather() === 'storm') { <img class="flash" [src]="'/rooms/flash-' + f.id + (f.xmas ? '-xmas' : '') + '.webp'" alt="" /> }
           @if (!busy()) {
             @for (t of f.things; track t.key) {
               <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : t.song !== undefined ? ': play' : '')"
@@ -102,6 +109,8 @@ export class Rooms {
   weather = input.required<Weather>();
   /** The picker's time (minutes) or null = live, for the stars. */
   stars = input<number | null>(null);
+  /** The sun has set: from here on none of it lies on the walls, however golden the sky still is. */
+  sunDown = input(false);
   /** The desk has loaded: the arrows may show, and the views beside it can be fetched. */
   ready = input(false);
   /** Something of the desk's own is open on top (picker, terminal, debug tools). */
@@ -139,7 +148,7 @@ export class Rooms {
       const id = `${l.room}-${l.dir}`, src = this.src(l, time), was = this.last[id] ?? [];
       // (a view that was not on show starts with today's light, not a dissolve from whatever hour it was last seen at)
       this.last[id] = !this.onShow.has(id) ? [src] : was.at(-1) === src ? was : [...was.filter(s => s !== src).slice(-1), src];
-      return { id, pics: this.last[id], things: VIEWS[l.room][l.dir].things, coming: l !== look() };
+      return { id, xmas: this.xmas(id), pics: this.last[id], things: VIEWS[l.room][l.dir].things, coming: l !== look() };
     });
     this.onShow = new Set(all.map(f => f.id));
     return all;
@@ -185,7 +194,7 @@ export class Rooms {
     const dip = () => {
       const k = { night: 1, evening: 0.8, afternoon: 0.3, morning: 0.3 }[this.time()];
       // (the lamps themselves go right out, whatever the hour; the room by how much of its light was theirs)
-      this.host.querySelectorAll('.dark, .out').forEach(el => el.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) => ({ opacity: el.classList.contains('out') ? Math.min(1, o * 1.35) : o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70 }));
+      this.host.querySelectorAll('.dark, .out, .treeless').forEach(el => el.animate([0, 0.74, 0.74, 0.2, 0.7, 0.7, 0.1, 0.4, 0.04, 0.16, 0, 0].map((o, n) => ({ opacity: !el.classList.contains('dark') ? Math.min(1, o * 1.35) : o * k, offset: [0, 0.02, 0.17, 0.2, 0.26, 0.44, 0.48, 0.57, 0.66, 0.74, 0.84, 1][n] })), { duration: 1000, delay: 70 }));
     };
     window.addEventListener('world-strike', strike); window.addEventListener('desk-power-flicker', dip);
     inject(DestroyRef).onDestroy(() => { this.music.setLevel(1); setOpenAir(0, 0.4); this.radio.setDistance(null); window.removeEventListener('world-strike', strike); window.removeEventListener('desk-power-flicker', dip); clearTimeout(t); mapOpen.set(false); });
@@ -195,11 +204,14 @@ export class Rooms {
   protected lamps(id: string) { const l = LAMPS[id]; return l?.lit.includes(this.time()) ? l.at : []; }
   /** The sky carried on above the desk's picture (seen as a turn lifts the view), in the weather it stands in. */
   protected above = computed(() => { const w = this.weather(); return `url(/rooms/desk-above-${w === 'rain' || w === 'storm' || w === 'fog' ? w + '-' : ''}${this.time()}.webp)`; });
+  /** The kitchen island's Christmas things are PART of these views' pictures while they are out (make-trees.py). */
+  private trees = computed(() => seasonalShown('christmas-trees'));
+  private xmas(id: string): boolean { return XMAS.has(id) && this.trees(); }
   protected lit = computed(() => ROOM[`${this.weather()}-${this.time()}`] ?? 1);
-  protected dull = computed(() => (this.time() === 'afternoon' || this.time() === 'evening') && (this.weather() === 'rain' || this.weather() === 'storm' || this.weather() === 'fog'));
-/** The light the ROOMS stand in: under a grey sky by day no sun falls on any wall, in ANY room (make-dull.py; Robb: they must line up). */
+  protected dull = computed(() => this.time() === 'evening' && this.sunDown() || (this.time() === 'afternoon' || this.time() === 'evening') && (this.weather() === 'rain' || this.weather() === 'storm' || this.weather() === 'fog'));
+/** The light the ROOMS stand in: under a grey sky by day, and once the sun has set, no sun falls on any wall, in ANY room (make-dull.py; Robb: they must line up). */
   protected light = computed(() => this.dull() ? `dull-${this.time()}` : this.time() as string);
-  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${this.dull() && time === this.time() ? 'dull-' : ''}${time}.webp`; }
+  private src(l: Look, time: TimeOfDay): string { const id = `${l.room}-${l.dir}`; return `/rooms/${id}-${this.xmas(id) ? 'xmas-' : ''}${this.dull() && time === this.time() ? 'dull-' : ''}${time}.webp`; }
   private got = new Map<string, Promise<unknown>>();
   private fetch(src: string): Promise<unknown> {
     let p = this.got.get(src);
@@ -217,7 +229,7 @@ export class Rooms {
     await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
     // (the world outside a window takes a moment to be there: its sea and sky are drawn)
     for (let i = 0; i < 40 && [...this.host.querySelectorAll('.face.coming app-outside app-ocean-flow')].some(o => !o.classList.contains('on')); i++) await wait(30);
-    const shown = pics.map(l => this.el(l)?.querySelector('img')?.decode().catch(() => undefined));
+    const shown = pics.flatMap(l => [...this.el(l)?.querySelectorAll('img:not(.flash, .treeless)') ?? []].map(i => (i as HTMLImageElement).decode().catch(() => undefined)));
     await Promise.race([Promise.all(shown), wait(1500)]);
   }
   /** The move is over. The page is brought up to date AT ONCE (the view left behind is gone, the new one stands by itself),

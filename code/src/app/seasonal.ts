@@ -47,6 +47,11 @@ export interface SeasonalDecoration {
 }
 
 export const SEASONAL = {
+  'christmas-trees': {
+    label: 'On the kitchen island: three glass trees (lit in the evening and at night), ornaments in the bowl, a winter centerpiece (landing/rooms, public/rooms/*-xmas-*.webp)',
+    theme: 'christmas',
+    mode: 'auto',
+  },
   'christmas-lights': {
     label: 'Christmas lights strung around the desk monitor (landing/holiday-lights)',
     theme: 'christmas',
@@ -70,12 +75,12 @@ export const SEASONAL = {
   'new-year-banner': {
     label: 'Gold "HAPPY NEW YEAR" letter banner across the top of the middle window (landing/ny-banner)',
     theme: 'new-year',
-    mode: 'auto',
+    mode: 'off',
   },
   'new-year-balloons': {
     label: 'A foil balloon bouquet tied to the succulent, swaying gently (landing/ny-balloons)',
     theme: 'new-year',
-    mode: 'auto',
+    mode: 'off',
   },
   'new-year-countdown': {
     label: 'The monitor clock counts down to midnight; at 23:59:50 on Dec 31 the screen counts 10..0, then shows Happy / New Year / <year> (landing.ts nyClock, nyScreen)',

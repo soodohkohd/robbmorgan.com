@@ -971,14 +971,14 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   height: 0.5rem;
   border-radius: 999px;
   border: 1px solid rgba(176, 136, 80, 0.3);
-  /* night | morning | mid-day | evening | night, at 05:00, 10:00, 17:00, 21:00 */
-  background: linear-gradient(to right, #141c30 0%, #1b2742 17%, #cfd8dc 24%, #d9e2e6 38%, #5e9bc4 46%, #5e9bc4 66%, #d98a4a 74%, #c9703a 84%, #1b2742 90%, #141c30 100%);
+  /* night | morning | mid-day | evening | night, as San Diego's sun has them today (landing/sun.ts) */
+  background: var(--day);
 }
 .tp-range::-moz-range-track {
   height: 0.5rem;
   border-radius: 999px;
   border: 1px solid rgba(176, 136, 80, 0.3);
-  background: linear-gradient(to right, #141c30 0%, #1b2742 17%, #cfd8dc 24%, #d9e2e6 38%, #5e9bc4 46%, #5e9bc4 66%, #d98a4a 74%, #c9703a 84%, #1b2742 90%, #141c30 100%);
+  background: var(--day);
 }
 .tp-range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -1026,6 +1026,7 @@ app-landing .hotspot[data-spot="sound"].hint .hotspot-label {
   pointer-events: none;
 }
 .tp-scale span { position: absolute; top: 0; left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at)); transform: translateX(-50%); }
+.tp-scale .tp-sun { color: var(--brass-soft); white-space: nowrap; }   /* sunrise and sunset */
 .tp-now {
   flex: none;
   min-width: 8.6rem;

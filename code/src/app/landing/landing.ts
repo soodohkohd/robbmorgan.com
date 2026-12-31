@@ -1,4 +1,5 @@
 import { circle, outline, Outline } from './outline';
+import { clock24, dayTrack, readSun, sanDiegoMinutes, sceneAt, sceneMid, sun, turnedAt } from './sun';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, isDevMode, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -75,24 +76,10 @@ const TIMES: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'night']
 const saved = savedPicks();   // restored after a reload (validated)
 const weatherPickState = signal<Weather | null>(WEATHERS.find(w => w === saved.weather) ?? null);
 /** ---- The time of day is a CLOCK now, not one of four names (Robb, Dec 22 2026) ----
- *  Minutes after midnight, 0..1440. Each scene image owns a stretch of the day and is shown exactly as it is at the
+ *  Minutes after midnight, 0..1440. Each scene image owns a stretch of the day, set by San Diego's real sunrise and sunset (sun.ts), and is shown exactly as it is in the
  *  MIDDLE of its stretch; away from the middle its light is graded toward the neighbouring scene (SCENE_GAIN below),
  *  so the day moves on continuously and the change of picture at a boundary is a small step, not a jump. Night runs
- *  through midnight: its stretch is written 21:00 -> 29:00. */
-const SCENE_SPAN: Record<TimeOfDay, [number, number]> = { morning: [300, 600], afternoon: [600, 1020], evening: [1020, 1260], night: [1260, 1740] };
-const sceneMid = (t: TimeOfDay) => ((SCENE_SPAN[t][0] + SCENE_SPAN[t][1]) / 2) % 1440;
-function sceneAt(min: number): TimeOfDay {
-  const m = ((min % 1440) + 1440) % 1440;
-  return m >= 300 && m < 600 ? 'morning' : m >= 600 && m < 1020 ? 'afternoon' : m >= 1020 && m < 1260 ? 'evening' : 'night';
-}
-/** The clock the live scene follows: San Diego's, the same for every visitor (as the live weather is). */
-const SD_CLOCK = typeof Intl === 'undefined' ? null : new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
-function sanDiegoMinutes(): number {
-  if (!SD_CLOCK) return 720;
-  const parts = SD_CLOCK.formatToParts(new Date());
-  const n = (type: string) => Number(parts.find(p => p.type === type)?.value ?? 0);
-  return (n('hour') % 24) * 60 + n('minute');
-}
+ *  through midnight. */
 /** How a scene's light is turned toward its neighbour at the boundary between them: a gain per colour channel, for
  *  the view through the glass (`out`) and for the room. Measured, not chosen: the square root of (the neighbour's
  *  average colour / this scene's), so the two scenes MEET HALF-WAY (in ratio) at the boundary and have the same
@@ -336,10 +323,7 @@ export class Landing {
   opening = signal(false);
 
   /* ---------- Time-of-day scene swap ----------
-     05:00–10:00 → morning
-     10:00–17:00 → afternoon
-     17:00–21:00 → evening
-     21:00–05:00 → night
+     The stretches follow San Diego's real sunrise and sunset (sun.ts).
      Re-checked every minute so a session that crosses a boundary
      picks up the new scene without a refresh.
   ---------------------------------------------- */
@@ -438,6 +422,11 @@ export class Landing {
   /** The time the scene shows, minutes after midnight: the picker's slider if it has been moved, else San Diego's clock. */
   activeMinutes = computed(() => this.pickerSelection() ?? this.liveMinutes());
   activeTime = computed<TimeOfDay>(() => sceneAt(this.activeMinutes()));
+  /** Past sunset (the glow goes on, the sun does not reach the rooms any more). */
+  readonly sunDown = computed(() => this.activeTime() === 'evening' && this.activeMinutes() > sun().set);
+  /** The slider's track in today's colours, with sunrise and sunset under it. */
+  readonly dayTrack = dayTrack;
+  readonly sunMarks = computed(() => { const { rise, set } = sun(); return [{ at: rise / 1440, text: '↑ ' + clock24(rise) }, { at: set / 1440, text: '↓ ' + clock24(set) }]; });
   /** "16:40 · Mid-day", for the slider's read-out. */
   timeLabel = computed(() => {
     const m = Math.round(this.activeMinutes()) % 1440;
@@ -456,13 +445,7 @@ export class Landing {
    *  light then changed a beat before the picture did, and for a moment the old picture stood in the new scene's
    *  light (the whole view flashed blue going into the evening; Robb). */
   private gainFor(t: TimeOfDay): { out: number[]; room: number[] } {
-    const [a, b] = SCENE_SPAN[t], mid = (a + b) / 2;
-    let m = this.activeMinutes() % 1440;
-    if (t === 'night' && m < 720) m += 1440;
-    // the clock is in another scene (this picture is on its way out, or not yet in): it stands at its boundary
-    if (m < a || m > b) m = Math.abs(((m - a + 2160) % 1440) - 720) < Math.abs(((m - b + 2160) % 1440) - 720) ? a : b;
-    const k = Math.pow(Math.min(1, Math.abs(m - mid) / ((b - a) / 2)), 1.25);
-    const g = SCENE_GAIN[t][m < mid ? 0 : 1];
+    const { side, k } = turnedAt(t, this.activeMinutes()), g = SCENE_GAIN[t][side];
     // (no more than GAIN_MAX either way. The measured gains to and from NIGHT are huge (x2.4 up, x0.4 down): at full
     //  strength the moon blew out, and during the dissolve every bright pixel of the incoming day picture went white
     //  under the night's lift: a white band along the low sky. Capped, night's light changes less toward its ends and
@@ -764,7 +747,7 @@ export class Landing {
 
       // Time-of-day refresh every minute
       const todId = window.setInterval(() => {
-        this.liveMinutes.set(sanDiegoMinutes());
+        readSun(); this.liveMinutes.set(sanDiegoMinutes());
       }, 30_000);
       this.destroyRef.onDestroy(() => clearInterval(todId));
 

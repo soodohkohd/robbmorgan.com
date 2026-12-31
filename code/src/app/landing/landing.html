@@ -790,7 +790,7 @@
       aria-hidden="true"
     ></div>
   </section>
-  <app-rooms [stars]="pickerSelection()" [time]="activeTime()" [weather]="shownWeather()" [ready]="sceneReady()"
+  <app-rooms [sunDown]="sunDown()" [stars]="pickerSelection()" [time]="activeTime()" [weather]="shownWeather()" [ready]="sceneReady()"
     [blocked]="pickerOpen() || terminalOpen() || debug()" (go)="open($event)" (scene)="openPicker()" />
     <!-- Time-of-day picker (opened by the Scene button, in any view). Floats
          centered at the bottom of the scene. Click-stop so picker
@@ -823,12 +823,12 @@
           <!-- a clock, 00:00 -> 24:00: the scene's picture AND its light follow it (landing.ts `grade`). The track
                is coloured by the four scenes; the dot marks San Diego's time right now. -->
           <div class="tp-time">
-            <div class="tp-track">
+            <div class="tp-track" [style.--day]="dayTrack()">
               <input type="range" class="tp-range" min="0" max="1440" step="1" aria-labelledby="tp-time"
                      [value]="activeMinutes()" [attr.aria-valuetext]="timeLabel()"
                      (input)="setTimeMinutes(+$any($event.target).value)" (change)="commitTime()" />
               <i class="tp-live-mark" [style.--at]="liveMinutes() / 1440" aria-hidden="true"></i>
-              <div class="tp-scale" aria-hidden="true"><span style="--at:0">00:00</span><span style="--at:0.25">06:00</span><span style="--at:0.5">12:00</span><span style="--at:0.75">18:00</span><span style="--at:1">24:00</span></div>
+              <div class="tp-scale" aria-hidden="true"><span style="--at:0">00:00</span><span style="--at:0.5">12:00</span><span style="--at:1">24:00</span>@for (m of sunMarks(); track $index) { <span class="tp-sun" [style.--at]="m.at">{{ m.text }}</span> }</div>
             </div>
             <output class="tp-now">{{ timeLabel() }}</output>
           </div>

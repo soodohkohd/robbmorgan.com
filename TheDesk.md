@@ -220,6 +220,12 @@ This part was easy. A `signal<TimeOfDay>` initialized from
 `new Date().getHours()`, and a `setInterval` that re-checks every 60
 seconds so a long session crosses the boundary cleanly.
 
+(Those fixed hours are gone now. The scene follows San Diego, where the
+desk is, whoever is looking and from wherever, and the four scenes hang on
+the real sun there: the site works out San Diego's sunrise and sunset for
+the day, so in late December it is dark by 5:30 PM, and in June the evening
+lasts until after 8:30.)
+
 But I also wanted the visitor to be able to *preview* the other times.
 The keyboard was a hotspot that opened a time-of-day picker overlay.
 Click Morning, Afternoon, Evening,

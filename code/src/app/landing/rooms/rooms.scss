@@ -28,6 +28,8 @@
 .face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
 /* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
 .face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }
+/* the glass trees with their lights out: shown only while the power dips */
+.face > img.treeless { opacity: 0; animation: none; }
 .strike, .dark { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .strike { background: linear-gradient(to bottom, rgb(150, 168, 214), rgb(96, 112, 158)); mix-blend-mode: color-dodge; }
 .dark { background: rgb(4, 4, 8); }

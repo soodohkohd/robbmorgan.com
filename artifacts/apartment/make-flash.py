@@ -33,16 +33,22 @@ def finish():
     from scipy.ndimage import gaussian_filter as G, uniform_filter as U, white_tophat as T
     def guided(I, p, r, e): mI, mp = U(I, r), U(p, r); c = (U(I * p, r) - mI * mp) / (U(I * I, r) - mI ** 2 + e); return U(c, r) * I + U(mp - c * mI, r)
     def shine(l): return np.clip(T(l, 9) - .035, 0, None) * 1.7 + np.clip(T(l, 25) - .1, 0, None) * .5      # small bright things only: chrome, glaze, creases of leather (no halos)
-    for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w'):
-        im = Image.open(f'{P}rooms/{v}-morning.webp').convert('RGBA'); a = np.asarray(im).astype(float) / 255; ph, al = a[..., :3], a[..., 3]; lum = ph @ [.3, .59, .11]
+    for v, xmas in [(v, 0) for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w')] + [('living-e', 1), ('office-n', 1)]:
+        im = Image.open(f'{P}rooms/{v}-{"xmas-" * xmas}morning.webp').convert('RGBA')      # (with the Christmas things on the island: they catch the strike themselves, or the bottles behind flash THROUGH them)
+        a = np.asarray(im).astype(float) / 255; ph, al = a[..., :3], a[..., 3]; lum = ph @ [.3, .59, .11]
         f = np.asarray(Image.open(f'{H}/renders/flash-{v}.png')).astype(float) / 65535; f = np.asarray(Image.fromarray(f.astype('float32'), 'F').resize((1536, 1024), Image.LANCZOS)).astype(float); f = np.clip(f, 0, None)
         # the light snapped to the PHOTOGRAPH's own edges (guided filter): its things stand a pixel or two off the model's
         q = .55 * guided(lum, f, 13, .0009) + .45 * G(f, 1.6); q = np.clip(q, 0, None); q = q / np.percentile(q, 93); q = q / (1 + .32 * q) * 1.32
+        if xmas:
+            m = np.clip(np.asarray(Image.open(f'{H}/renders/xmas-{v}.png')) / 255, 0, 1); m = np.where(np.arange(1024)[:, None] < (560 if v == 'living-e' else 372), m, 0); q = q * (1 - m) + m * 1.05 * np.median(q[440:540, 300:800] if v == 'living-e' else q[300:365, 1290:1400])
         base = np.clip(guided(lum, lum, 41, .02), .1, 1); surf = ph * (.42 / base[..., None]) ** .42                   # the photograph's own light evened out, edges kept
         # the certificates: paper does not sparkle (the gaps between the letters were taken for highlights: smudges over the text);
         # the GLASS in front of them does: one soft slanting reflection of the lit window in each
         glint = shine(lum); yy, xx = np.mgrid[:1024, :1536]
         far = lambda b: (67.38 + .24762 * (b[0] - 50), 43.7 + .24762 * (b[1] - 35.1), b[2] * .24762, b[3] * .24762); C = [(24.4, 4.7, 23, 28.6), (52.7, 4.6, 22.7, 28.6), (39.1, 37.6, 20.6, 30.5)]       # (HANG in finish.py)
+        if v == 'living-e':      # (the tiles between bottles, tap and kettle handle were taken for highlights: a pale box behind them. Only the kettle's own steel shines there, and the Christmas things)
+            box = np.clip(np.minimum.reduce([xx - 366, 744 - xx, yy - 408, 506 - yy]) / 3, 0, 1); kettle = np.clip(1.6 - np.hypot((xx - 677) / 15, (yy - 495) / 14), 0, .6) / .6
+            own = np.asarray(Image.open(f'{H}/renders/xmas-{v}.png')) / 255 if xmas else 0; glint *= 1 - box * (1 - np.maximum(kettle, own))
         if v == 'living-s': glint[340:558, 896:1092] = 0      # (the far wall: strips between dark frames and leaves were taken for highlights; only the certificates' glass sparkles there)
         for bx in C if v == 'office-s' else [far(c) for c in C] if v == 'living-s' else []:
             x0, y0, w, h = bx[0] * 15.36, (32 if v == 'office-s' else 79) + bx[1] * 8.66, bx[2] * 15.36, bx[3] * 8.66; e = w * .045; ins = np.clip(np.minimum.reduce([xx - x0 - e, x0 + w - e - xx, yy - y0 - e, y0 + h - e - yy]) / 1.5, 0, 1)
@@ -51,7 +57,7 @@ def finish():
             u = (xx - x0) / w + .32 * (yy - y0) / h; band = np.exp(-((u - .80) / .13) ** 2) + .5 * np.exp(-((u - 1.06) / .05) ** 2); glint = glint * (1 - ins) + .17 * band * ins
         out = (surf * .78 * (q ** 1.25)[..., None] + glint[..., None] * (.25 + q[..., None])) * np.array([.80, .90, 1.10])
         out = 1 - np.exp(-1.25 * out); out *= np.where(al > .5, 1, al)[..., None] if v == 'living-w' else 1
-        Image.fromarray((out * 255).clip(0, 255).astype('uint8')).save(f'{P}rooms/flash-{v}.webp', 'webp', quality=82, method=6); print(v, round(float(q.mean()), 2), os.path.getsize(f'{P}rooms/flash-{v}.webp') // 1024, 'KB')
+        Image.fromarray((out * 255).clip(0, 255).astype('uint8')).save(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp', 'webp', quality=82, method=6); print(v, round(float(q.mean()), 2), os.path.getsize(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp') // 1024, 'KB')
 def desk():
     """The desk's own picture has no model: lit from the window behind it, so what flares is the desk top, falling off toward the
     viewer, everything that shines, and the sheer curtain, which the strike lights from outside."""

@@ -134,6 +134,7 @@ export class TheDesk implements AfterViewInit {
           <li>21:00–05:00 → night</li>
         </ul>
         <p>This part was easy. A <code>signal&lt;TimeOfDay&gt;</code> initialized from <code>new Date().getHours()</code>, and a <code>setInterval</code> that re-checks every 60 seconds so a long session crosses the boundary cleanly.</p>
+        <p>(Those fixed hours are gone now. The scene follows San Diego, where the desk is, whoever is looking and from wherever, and the four scenes hang on the real sun there: the site works out San Diego&rsquo;s sunrise and sunset for the day, so in late December it is dark by 5:30 PM, and in June the evening lasts until after 8:30.)</p>
         <p>But I also wanted the visitor to be able to <em>preview</em> the other times. The keyboard was a hotspot that opened a time-of-day picker overlay. Click Morning, Afternoon, Evening, or Night, and the scene swaps. (Today a Scene button in the corner of every view opens it, and it has three rows, weather, time of day, and season, and your picks stay until you choose "Back to live." More on that in the Weather and Seasons chapters.) On mobile, where the picker overlay doesn't fit ergonomically, tapping the strip cycles through the four variants.</p>
 
         <h3>The Crossfade</h3>

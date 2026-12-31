@@ -46,10 +46,10 @@ const BULB_SCALE = 1.35; // bulb size multiplier (bulb shape is drawn ~12px long
 
 const TWINKLE_TICK_MS = 140;   // how often the twinkle timer runs
 const TWINKLE_CHANCE = 0.035;  // per bulb per tick (~1 twinkle per bulb every ~4s)
-const DIM_MS = [200, 1200];    // how long a dip lasts (random in range)
-const DIM_LEVEL = [0.12, 0.6]; // how bright a bulb is mid-dip (1 = full)
+export const DIM_MS = [200, 1200];    // how long a dip lasts (random in range)
+export const DIM_LEVEL = [0.12, 0.6]; // how bright a bulb is mid-dip (1 = full)
 
-const COLORS = ['#ff3b30', '#2ecc40', '#ffb020', '#2f7bff'] as const; // red, green, amber, blue
+export const COLORS = ['#ff3b30', '#2ecc40', '#ffb020', '#2f7bff'] as const; // red, green, amber, blue
 /** Halloween (tag `halloween-lights`): the same strand in orange and purple. */
 const HALLOWEEN = ['#ff7a12', '#9b3cff', '#ff9a2e', '#7a2bd6'] as const;
 

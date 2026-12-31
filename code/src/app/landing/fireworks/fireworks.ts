@@ -539,7 +539,8 @@ export class Fireworks {
     }
 
     // shells in flight: a dim ember with a short tail along its arc, at one
-    // steady speed, growing or shrinking with distance
+    // steady speed, growing or shrinking with distance. SUBTLE (Robb, Dec 30
+    // 2026): thin, short and faint, just enough to lead the eye to the burst
     this.rockets = this.rockets.filter(r => {
       r.t += dt;
       const u = Math.min(1, r.t / r.T);
@@ -547,13 +548,13 @@ export class Fireworks {
       const x = r.xs[i] + (r.xs[i + 1] - r.xs[i]) * w, y = r.ys[i] + (r.ys[i + 1] - r.ys[i]) * w;
       const vx = (r.xs[i + 1] - r.xs[i]) * PATH_N / r.T, vy = (r.ys[i + 1] - r.ys[i]) * PATH_N / r.T;
       const sc = 1 + (r.sc - 1) * u ** 1.3;
-      const tx = x - vx * 0.11, ty = y - vy * 0.11;
-      const a = 0.3 + 0.6 * (1 - u);                      // the tail burns down on the way
+      const tx = x - vx * 0.07, ty = y - vy * 0.07;
+      const a = 0.12 + 0.2 * (1 - u);                     // the tail burns down on the way
       const tg = ctx.createLinearGradient(x * k, y * k, tx * k, ty * k);
       tg.addColorStop(0, `rgba(255, 230, 180, ${a.toFixed(3)})`);
       tg.addColorStop(1, 'rgba(255, 160, 80, 0)');
       ctx.strokeStyle = tg;
-      ctx.lineWidth = 1.3 * sc * k;
+      ctx.lineWidth = 0.85 * sc * k;
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(x * k, y * k); ctx.lineTo(tx * k, ty * k); ctx.stroke();
       if (u >= 1) { this.burst(r); return false; }
