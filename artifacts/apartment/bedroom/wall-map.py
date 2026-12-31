@@ -4,7 +4,7 @@ that lies on that wall; everything standing before it stays in front. Laid in by
 curtain to the corner; its last two feet are seen in the bed view, at its left edge.
 build.py uses it; run by itself it makes map-clean.png anew."""
 import os, sys, numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 H = os.path.dirname(os.path.abspath(__file__)) + '/'; G = nd.gaussian_filter; yy, xx = np.mgrid[:1024, :1536]
 X0, Y0, WW, HH = 110, -24, 1616, 909          # the map on the wall, in the dresser view's px (ceiling to baseboard, ending in the corner)
@@ -14,25 +14,33 @@ def clean():
     land = ((l < 165) & (l > 45)).astype(float); q = lambda z: nd.zoom(nd.uniform_filter(z, 8), .125, order=0); n, d = q(l * land), q(land); f = G(n, 26) / np.maximum(G(d, 26), 1e-4); ref = np.average(f, weights=d + 1e-6); ok = np.clip(G(d, 20) / .25, 0, 1)
     k = 1 + ok * ((ref / np.maximum(f, 20)) ** .7 - 1); k = nd.zoom(G(k, 8), (h / k.shape[0], w / k.shape[1]), order=1); m = m * (1 + (k - 1) * nd.uniform_filter(np.clip((178 - l) / 40, 0, 1), 3))[..., None]; g = m @ [.3, .59, .11]
     Image.fromarray((g[..., None] + (m - g[..., None]) * .8).clip(0, 255).astype('uint8')).save(H + 'map-clean.png')
+def poly(*pts, k=8):
+    """A traced outline as a soft mask."""
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]; x0, y0, x1, y1 = max(int(min(xs)) - 2, 0), max(int(min(ys)) - 2, 0), min(int(max(xs)) + 3, 1536), min(int(max(ys)) + 3, 1024)
+    m = Image.new('L', ((x1 - x0) * k, (y1 - y0) * k)); ImageDraw.Draw(m).polygon([((x - x0) * k, (y - y0) * k) for x, y in pts], fill=255); z = np.zeros((1024, 1536)); z[y0:y1, x0:x1] = np.asarray(m.resize((x1 - x0, y1 - y0), Image.BOX)) / 255.; return z
 def front(a):
-    """What stands before the wall, 0..1 (shapes: measured on the afternoon's picture)."""
-    r = a + 1; rg, gb, lum = r[..., 0] / r[..., 1], r[..., 1] / r[..., 2], a @ [.3, .59, .11]; smooth = nd.median_filter(lum, size=31)
-    leaf = np.clip((1.13 - rg) / .09, 0, 1); stem = np.clip((smooth - lum - 14) / 16, 0, 1) * (np.abs(lum - G(lum, 5)) > 5); p = nd.grey_closing(np.maximum(leaf, stem) * (xx < 450) * (yy > 360) * (yy < 760), size=(3, 3))
-    lab, c = nd.label(p > .3); big = np.isin(lab, 1 + np.flatnonzero(nd.sum(p > .3, lab, range(1, c + 1)) > 30)); plant = G(p * nd.binary_dilation(big, iterations=2), .5)
-    def thing(x0, x1, y0, y1, mirror=False):
-        w = lambda z: np.median(z[y0:y1, x0 - 14:x0]); q = (np.maximum(np.abs(rg - w(rg)) / .05, np.abs(gb - w(gb)) / .07) > 1) & (xx > x0) & (xx < x1) & (yy > y0) & (yy < y1)
-        q = nd.binary_fill_holes(nd.binary_closing(q, iterations=3)); lab, c = nd.label(q); q = lab == 1 + np.argmax(nd.sum(q, lab, range(1, c + 1))); q = nd.binary_opening(q, iterations=1)
-        if mirror:                                   # turned on a wheel: as wide to the right of its axis as to the left
-            rows = np.flatnonzero(q.any(1)); L = np.array([np.flatnonzero(q[y])[0] for y in rows]); R = np.array([np.flatnonzero(q[y])[-1] for y in rows]); mid = np.median((L + R)[len(rows) // 2:]) / 2; half = nd.gaussian_filter1d(nd.median_filter(np.maximum(mid - L, R - mid), 9), 1.5); z = np.zeros(q.shape)
-            for y, k in zip(rows, half): z[y] = np.clip(k + .5 - np.abs(xx[0] - mid), 0, 1)
-            return np.where(yy < rows[0] + 14, G(q.astype(float), .7), z)
-        return G(q.astype(float), .7)
-    bowl = (gb > np.median(gb[560:610, 900:1040]) + .13) & (xx > 918) & (xx < 1032) & (yy > 614) & (yy < 640); bowl = G((np.maximum.accumulate(nd.binary_opening(bowl), 0) & (yy < 640)).astype(float), .6)
+    """What stands before the wall, 0..1. TRACED on the afternoon's picture (vase, both pots, bowl, trunks: a colour key left the old wall standing beside the
+    vase and behind the pot's rim, Robb); only leaves and thin twigs by colour."""
+    r = a + 1; rg, lum = r[..., 0] / r[..., 1], a @ [.3, .59, .11]
+    vase = poly((544.4, 511.6), (546, 510.3), (550, 510.6), (558, 511.4), (568, 511.2), (580, 509.9), (584, 511), (585.8, 513.2), (584.3, 516), (580, 519), (576.6, 525), (574.6, 533), (573.9, 541), (574.1, 550), (575.6, 560), (579, 570.4), (584, 577.8), (590, 584.8), (596, 592.8), (600, 601), (602.4, 610), (603, 618), (602.3, 627), (600, 636), (595, 645),
+                (590, 650), (584, 654), (572, 656.5), (558, 657.2), (546, 656), (537, 652), (531, 644), (527.8, 634), (526.4, 624), (526.2, 615), (527.2, 607), (530.2, 598), (535, 590.2), (541, 583.8), (547, 577.2), (551.2, 569), (553.2, 560), (554.2, 550), (554.5, 540), (553.7, 530), (551.2, 521.6), (547.8, 516.2))
+    small = poly((1121.3, 581), (1125, 578.3), (1133, 577.6), (1143, 579), (1152, 578.2), (1160, 579), (1175, 580), (1184, 581), (1193, 581), (1200, 582.6), (1206.2, 585), (1206.4, 592), (1203, 597), (1201.4, 599), (1199, 620), (1196, 640), (1192, 652), (1186, 655.5), (1170, 656), (1150, 654), (1137, 650), (1132.6, 642), (1129, 620), (1125.2, 597), (1122, 592))
+    bowl = poly((922.8, 632), (925, 629.8), (932, 627.8), (937, 624.4), (945, 621.9), (955, 621.4), (966, 621), (976, 623), (986, 624), (996, 625.4), (1006, 624.9), (1013, 624.4), (1019, 626.8), (1024, 630.2), (1025.4, 635), (1023, 645), (1000, 659), (945, 659), (928, 645))
+    pot = poly((200, 745), (220, 742.4), (240, 740.8), (260, 739.6), (280, 739.2), (300, 739.6), (320, 741.2), (335, 743.8), (350, 747.4), (362, 751.4), (374, 757.2), (382, 763), (386.6, 768.6), (387.4, 773), (383.6, 778), (387.2, 784), (386.8, 790), (383, 796), (378, 803.5), (376.6, 815), (375, 840), (372, 852), (368, 870), (364, 881), (360, 894), (355, 906), (350, 919), (343, 935), (334, 949), (200, 949))
+    wood = np.maximum.reduce([poly((254, 760), (252.5, 735), (248.5, 715), (243.6, 700), (236.8, 675), (229, 660), (220, 648), (220, 634), (229.6, 648), (240, 665), (247.4, 675), (254, 700), (260.5, 720), (267.4, 740), (270, 752), (274, 741), (282, 727), (287, 712), (293.6, 698), (301, 690), (311, 676), (322, 661), (331.5, 650), (338, 636), (341.6, 618), (346.2, 600), (347.4, 587), (345, 570), (340.6, 553), (335, 537),
+                              (338.4, 536), (344, 553), (348.6, 570), (350.6, 587), (349.6, 603), (349, 620), (343, 640), (338, 654), (326, 668), (316, 684), (305, 697), (299, 706), (294, 722), (285, 739), (276, 752), (276, 760)), poly((309, 690), (322, 684), (334, 673), (346, 656), (358, 634), (363, 626), (365.4, 628), (356, 645), (347, 662), (336, 678), (323, 688.5), (311, 695))])
+    leaf = np.clip((1.17 - rg) / .07, 0, 1); near = np.clip((rg - 1.0) / .03, 0, 1); twig = np.clip((nd.grey_closing(lum, size=(9, 9)) - lum - 9) / 9, 0, 1)
+    zone = ((xx > 215) & (xx < 424) & (yy > 385) & (yy < 752)).astype(float); p = np.maximum(leaf, twig * (xx < 395)) * zone; lab, c = nd.label(nd.binary_dilation(p > .35, iterations=1)); big = np.isin(lab, 1 + np.flatnonzero(nd.sum(p > .35, lab, range(1, c + 1)) > 26)); plant = p * nd.binary_dilation(big, iterations=1)
+    z2 = ((xx > 1130) & (xx < 1201) & (yy > 527) & (yy < 584)).astype(float); suc = np.maximum(leaf, np.clip((nd.grey_closing(lum, size=(15, 15)) - lum - 12) / 12, 0, 1)) * z2; lab, c = nd.label(suc > .35); suc = suc * nd.binary_dilation(np.isin(lab, 1 + np.flatnonzero(nd.sum(suc > .35, lab, range(1, c + 1)) > 12)), iterations=1)
     top = np.interp(xx, [445, 503, 1240, 1308], [687, 631, 631, 687], left=9999, right=9999); dresser = np.maximum(np.clip(yy - top + .5, 0, 1) * (yy < 696), np.clip(np.minimum(xx - 453, 1293.5 - xx) + .5, 0, 1) * (yy > 685))
-    pot = G(((((xx - 262) / 125.) ** 2 + ((yy - 745) / 26.) ** 2 < 1) | ((np.abs(xx - 262) < np.interp(yy, [745, 790, 960], [125, 114, 80])) & (yy > 745))).astype(float), .7)
-    return np.maximum.reduce([plant, thing(505, 615, 500, 662, True), thing(1108, 1222, 520, 662), bowl, np.clip((222.5 - xx) / 1.5 + .5, 0, 1), dresser, pot, np.clip(yy - 885 + .5, 0, 1)])
+    return np.maximum.reduce([vase, small, bowl, pot, wood, G(plant, .4), G(suc, .4), np.clip((222.5 - xx) / 1.5 + .5, 0, 1), dresser, np.clip(yy - 885 + .5, 0, 1)])
 def printed(a, f, art, plain, on):
-    """`art` as paper on the wall of picture a: lit as the wall is, where nothing (f) stands before it."""
-    w = (f < .04).astype(float) * on; fill = np.dstack([G(a[..., c] * w, 6) / np.maximum(G(w, 6), 1e-3) for c in range(3)]); fill = np.where((w > 0)[..., None], G(a, (1.2, 1.2, 0)), fill)
-    p = art / 255 * (fill / plain) * (plain / plain.mean() * np.array([1, 1.02, 1.05])) * 188 * (plain.mean() / 127.); m = (on * (1 - f))[..., None]; return a * (1 - m) + p * m
+    """`art` as paper on the wall of picture a: lit as the wall is, where nothing (f) stands before it. The OLD WALL IS TAKEN OUT of every half-covered pixel as the
+    paper goes in, so that no edge keeps its colour (a pale halo round every leaf)."""
+    solid = nd.maximum_filter(f, 3); w = (solid < .04).astype(float) * on; fill = None
+    for rad in (4, 9, 20, 45):                                          # (the wall's light behind things: from the nearest bare wall)
+        d = G(w, rad); q = np.dstack([G(a[..., c] * w, rad) for c in range(3)]) / np.maximum(d, 1e-5)[..., None]; k = np.clip(d / .12, 0, 1)[..., None]
+        fill, left = (q * k, 1 - k) if fill is None else (fill + q * k * left, left * (1 - k))
+    fill = fill + q * left; fill = np.where((w > 0)[..., None], G(a, (1.2, 1.2, 0)), fill); p = art / 255 * (fill / plain) * (plain / plain.mean() * np.array([1, 1.02, 1.05])) * 188 * (plain.mean() / 127.)
+    m = (on * (1 - f))[..., None]; keep = np.where((w > 0)[..., None], p, a + (p - np.minimum(fill, a / np.maximum(m, .02))) * m); return keep * (on > 0)[..., None] * np.minimum(on, 1)[..., None] + a * (1 - np.minimum(on, 1))[..., None]
 if __name__ == '__main__': clean()

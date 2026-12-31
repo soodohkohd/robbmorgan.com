@@ -57,7 +57,9 @@ def finish():
             if v == 'living-s': ins = ins * (xx < 1089) * (1 - ((xx > 1054) & (yy > 508)))                                 # (behind the door frame, and not over the lamp)
             u = (xx - x0) / w + .32 * (yy - y0) / h; band = np.exp(-((u - .80) / .13) ** 2) + .5 * np.exp(-((u - 1.06) / .05) ** 2); glint = glint * (1 - ins) + .17 * band * ins
         # (the map is paper: it does not sparkle between its letters)
-        for w, x0, x1, y0, y1 in (('bed-n', 430, 1536, 0, 628), ('bed-e', 0, 113, 0, 960), ('living-n', 578, 803, 306, 470)):
+        if v == 'bed-n':
+            sp = importlib.util.spec_from_file_location('wm', H + '/bedroom/wall-map.py'); WM = importlib.util.module_from_spec(sp); sp.loader.exec_module(WM); glint *= .04 + .96 * WM.front(WM.op('bed-n-afternoon.png'))
+        for w, x0, x1, y0, y1 in (('bed-e', 0, 113, 0, 960), ('living-n', 578, 803, 306, 470)):
             if v == w: glint[y0:y1, x0:x1] *= .04
         if v == 'bed-w': side = np.clip(np.maximum(276 - np.arange(1536), np.arange(1536) - 1330) / 6, 0, 1)[None]; q = q * (1 - side) + side * (.62 + .25 * (lum - G(lum, 30)) * 4).clip(.3, 1)      # (the curtains, lit from behind by the strike)
         out = (surf * .78 * (q ** 1.25)[..., None] + glint[..., None] * (.25 + q[..., None])) * np.array([.80, .90, 1.10])
