@@ -19,7 +19,8 @@ import type { Weather, WorldStrike } from '../weather/weather';
  * components keep it, on wall-clock time at module scope, whether or not anybody looks. This component is another WINDOW
  * onto it, in the desk scene's coordinates (1670 px = 90 degrees, horizon at row 193), placed where it is seen from there:
  *
- *  south    the music room's window looks along the hillside: a still picture (the room's own), with the weather on it.
+ *  south    the music room's window looks along the hillside: a still picture (the room's own), with the desk's
+ *           clouds over the ridge, on their way to its window, and the weather on it.
  *  balcony  the living room looks the same way as the desk, 16 ft further along the wall. What is far away (sea, boat, plane,
  *           sky, coast) stands at the SAME place against the horizon; what is near moves to the left: the three palms and
  *           the birds. All of it is behind the room's cut-out picture. The horizon is 202 px lower in that view.
@@ -119,6 +120,7 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
         } @else if (view() === 'south') {
           <!-- the music room's window: the hillside, still, in the same air -->
           @for (src of plates(); track src) { <img class="copy" [src]="src" alt="" /> }
+          @if (time() !== 'night') { <div class="over-hill"><app-sky-sprites view="south" [time]="time()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div> }
         } @else {
           @for (src of plates(); track src) { <img class="copy" [src]="src" alt="" /> }
           <app-ocean-flow view="pane" [time]="time()" [storm]="rough()" [grey]="weather() === 'storm'" />

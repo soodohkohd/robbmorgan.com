@@ -9,9 +9,15 @@ from scipy.ndimage import gaussian_filter as G
 H = os.path.dirname(os.path.abspath(__file__)); T = ('morning', 'afternoon', 'evening', 'night'); op = lambda f: np.asarray(Image.open(f).convert('RGB').resize((1536, 1024), Image.LANCZOS)).astype(float)
 os.makedirs(H + '/music/closed', exist_ok=True)
 yy, xx = np.mgrid[:1024, :1536]
+def dark_head(a):
+    """The strip under the window's head was lit pale from below (Robb: not liking it): the frame's own dark steel, with a faint lip at the glass."""
+    steel = np.median(a[84:89, 470:1070], 0).mean(0); x = np.arange(462, 1074); r = np.arange(90, 103)
+    k = np.interp(r, [90, 91, 94, 100, 101, 102], [1, 1.12, 1.0, .9, 1.55, 1.0]); new = steel * k[:, None, None] * (1 + np.random.default_rng(2).normal(0, .03, (13, len(x), 1)))
+    a[90:103, 462:1074] = np.minimum(a[90:103, 462:1074], new); return a
 for t in T:
     for v in 'nesw':
         a = op(f'{H}/music/music-{v}-{t}.png')
+        if v == 's': a = dark_head(a)
         if v == 'w':     # the open door's edge at the right was nearly black, under the arrow and the Scene button: lit now as the same door is in the
             # next view (Robb: lightened, not removed), whose first columns go on across the corner
             n, x0 = op(f'{H}/music/music-n-{t}.png'), 1507; x = np.arange(x0, 1536); f = np.clip((x - x0 + 1) / 3, 0, 1)[None, :, None]; a[:, x] = a[:, x] * (1 - f) + n[:, 1535 - x] * f

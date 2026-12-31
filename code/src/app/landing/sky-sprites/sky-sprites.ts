@@ -5,6 +5,8 @@ import { onTick, steady } from '../scene-clock';
 const W = 1670, H = 200, CQW = 100 / 1670;
 /** How far the sky goes on past the scene's right edge for the window beside the desk. */
 const VW = 2090;
+/** The music room's window (view 'south'): how far behind the desk's its clouds are, and how much larger they are drawn. */
+const UPWIND = 2600, SOUTH_K = 1.5;
 /** The cloud sprites (code/public/sky/cloud-<n>.png, from artifacts/make-cloud-sprites.py): [w, h] scene px. */
 const SETS: Record<string, [number, number][]> = {
   // the mid-day photo's clouds above the monitor
@@ -668,8 +670,12 @@ export class SkySprites {
   /** Rain (Robb): the clear sky with NO clouds and no stars; the greyish hue over it is weather.ts's `.wet`. */
   readonly overcast = input(false);
   /** Another window onto the same sky (landing/rooms/outside.ts). 'wide': all of it, nothing of the desk's in front.
+   *  'south': only the clouds, for the music room's window along the hillside: the stretch of them that is still on its way to the
+   *  desk's own window (UPWIND px behind), drawn SOUTH_K times as large.
    *  'beyond': only the clouds, over VW px instead of the scene's 1670: the piece past the desk's right edge. */
-  readonly view = input<'desk' | 'wide' | 'beyond'>('desk');
+  readonly view = input<'desk' | 'wide' | 'beyond' | 'south'>('desk');
+  /** The bank as the balcony has it, on past the desk's window frame. */
+  private get far(): boolean { return this.view() === 'wide' || this.view() === 'south'; }
   protected vw(): number { return this.view() === 'beyond' ? VW : W; }
   readonly ready = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
@@ -687,7 +693,8 @@ export class SkySprites {
   private arrivedAt = 0;
   private pres = 1;
   private initWisps(): void {
-    this.wg().nativeElement.width = this.vw();
+    const big = this.view() === 'south' ? SOUTH_K : 1;
+    this.wg().nativeElement.width = this.vw() * big; this.wg().nativeElement.height = H * big;
     const gl = this.wg().nativeElement.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
     if (!gl) return;
     const sh = (type: number, src: string) => { const o = gl.createShader(type)!; gl.shaderSource(o, src); gl.compileShader(o); return o; };
@@ -699,7 +706,8 @@ export class SkySprites {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     for (const n of ['res', 't', 'count', 'cl', 'cm', 'top1', 'low1', 'top2', 'low2', 'tow', 'bk', 'bcount', 'bstr', 'bt', 'bmode', 'bdrift', 'bfoot', 'bopen']) this.glU[n] = gl.getUniformLocation(prog, n);
-    gl.uniform2f(this.glU['res'], this.vw(), H); gl.viewport(0, 0, this.vw(), H);
+    gl.uniform2f(this.glU['res'], this.vw(), H); gl.viewport(0, 0, this.vw() * big, H * big);
+    if (big > 1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(220 * big, 0, 470 * big, H * big); }      // (only what that window shows)
     gl.uniform1f(this.glU['bstr'], BANK.alpha);
     gl.uniform1f(this.glU['bfoot'], isDevMode() && /[?&]foot=0/.test(location.search) ? 0 : 1);
     gl.uniform1f(this.glU['bopen'], this.view() === 'desk' ? 0 : 1);   // (1: the scraps that come out from behind the monitor are not drawn: no monitor)
@@ -724,14 +732,14 @@ export class SkySprites {
       const ridge = ridgeAt;
       const cand: number[][] = [];
       BANK.lanes.forEach((ln, li) => {
-        const dl = bankDrift * ln.speed;
+        const dl = (bankDrift + (this.view() === 'south' ? UPWIND : 0)) * ln.speed;
         // (every cloud from well behind the curtain to well behind the frame. This range used to stop at x 420: every
         //  cloud was dropped there, in plain view, all at once: the parts Robb saw suddenly vanish at the front.)
-        for (let n = Math.floor((dl - (this.view() === 'wide' ? 2300 : 1040)) / ln.gap); n <= Math.ceil((dl + 260) / ln.gap); n++) {
+        for (let n = Math.floor((dl - (this.far ? 2300 : 1040)) / ln.gap); n <= Math.ceil((dl + 260) / ln.gap); n++) {
           const sd = n * 7 + li * 1009 + BANK_VISIT, sx = 120 + dl - n * ln.gap - ln.gap * 0.45 * rnd(sd, 613);
-          if (sx < -120 || sx > (this.view() === 'wide' ? 2400 : 1150)) continue;
-          const far = this.view() === 'wide', cx = far ? wideX(sx) : bankX(sx), xr = Math.min(cx, BANK_X0), sh = far ? wideShrink(cx) : bankShrink(cx);
-          if (cx > (this.view() === 'wide' ? 850 : 700)) continue;                                      // (from behind the curtain to the frame)                                      // (only where they can be seen: curtain's edge to the frame)
+          if (sx < -120 || sx > (this.far ? 2400 : 1150)) continue;
+          const far = this.far, cx = far ? wideX(sx) : bankX(sx), xr = Math.min(cx, BANK_X0), sh = far ? wideShrink(cx) : bankShrink(cx);
+          if (cx > (this.far ? 850 : 700)) continue;                                      // (from behind the curtain to the frame)                                      // (only where they can be seen: curtain's edge to the frame)
           // its size now: its own, swelling and shrinking between 70% and 130% of it, a full swing in ~20-45 s
           // ITS SIZE IS SET BY WHERE IT IS: as tall as the room between the ridge and Robb's line there (so big at the
           // curtain, small by the window frame: it ends nothing like it began), times its lane's share, and swelling
@@ -883,7 +891,7 @@ export class SkySprites {
     //  in the middle and right windows after switching to day. Found Dec 21.)
     if (this.loadedFor !== this.time()) return;
     const SPRITES = SETS[sky.sprite ?? 'cloud'].slice(0, sky.use ?? 99), ALL = SPRITES.map((_, n) => n);
-    const vw = this.vw(), beyond = this.view() === 'beyond', k = Math.min(devicePixelRatio || 1, 2) * c.clientWidth / vw;
+    const vw = this.vw(), south = this.view() === 'south', beyond = this.view() === 'beyond' || south, k = Math.min(devicePixelRatio || 1, 2) * (south ? SOUTH_K : 1) * c.clientWidth / vw;
     const w = Math.max(1, Math.round(vw * k)), h = Math.max(1, Math.round(H * k));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext('2d')!;
@@ -891,7 +899,8 @@ export class SkySprites {
     const now = performance.now(), sec = driftAt ? Math.min(2, (now - driftAt) / 1000) : 0, dt = sec * this.speed();
     driftAt = now;
     // (a moving sky starts somewhere different on every visit: each deck a random way along its endless row. Robb)
-    const d = (drift[this.time()] ??= sky.decks.map(dk => (dk.start ?? 0) + (sky.moving ? Math.random() * 60000 : 0)));
+    const own = (drift[this.time()] ??= sky.decks.map(dk => (dk.start ?? 0) + (sky.moving ? Math.random() * 60000 : 0)));
+    const d = south ? own.map((v, i) => v + UPWIND * (sky.decks[i].abs != null ? 0 : sky.decks[i].speed)) : own;
     const ts = now / 1000;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.globalAlpha = 1; g.filter = 'none'; g.imageSmoothingQuality = 'high';
@@ -967,7 +976,7 @@ export class SkySprites {
     // far decks first, so the nearer clouds pass in front of them
     let cover = 0;
     const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || sky.moving || e.deck.abs === 0) && !(this.bankOn && e.deck.at != null) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
-      if (move) d[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed * (sky.moving ? TEST_SPEED : 1);
+      if (move) own[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed * (sky.moving ? TEST_SPEED : 1);
       const dsoft = sky.soft + (deck.soft ?? 0);
       g.filter = `blur(${(dsoft * k).toFixed(2)}px)`;
       if (deck.clipX != null) { g.save(); g.beginPath(); g.rect(0, 0, deck.clipX, H); g.clip(); }

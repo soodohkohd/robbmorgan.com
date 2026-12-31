@@ -1,0 +1,5 @@
+#!/bin/zsh
+# the music room's window view without its palm and eucalyptus (they are drawn again as moving layers): after music-times.sh
+S=${0:A:h}; cd $S; cp gen/mday-s.png gen/hill-afternoon.png
+for t in morning evening night; do cp gen/run-m-s-$t/out.png gen/hill-$t.png; done
+for t in afternoon night evening morning; do (echo "The change: ONLY two trees seen through the window are REMOVED completely: (1) the single tall slender palm in the left pane, its whole trunk and its crown, and (2) the large pale-barked eucalyptus tree that stands up above the others in the right pane, its trunk, branches and all of its foliage. Where they stood, the view behind them runs on naturally and unbroken: the same ridge of hills, the same sky, the same strip of sea and horizon, the same houses and lower bushy trees. Nothing new is added. The window frame, the brass vase, the potted plant, the room and every other pixel stay exactly as they are, and so does the light." | ./gen.sh fix hill-$t hill-$t.png > /dev/null; [ -f gen/run-hill-$t/out.png ] && echo ok $t || echo FAIL $t) & done; wait

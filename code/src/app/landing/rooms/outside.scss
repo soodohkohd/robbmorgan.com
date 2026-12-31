@@ -20,6 +20,9 @@
 /* ---- the music room's window, south: only its glass, behind the vase and the plant ---- */
 :host(.south) { left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; right: auto; bottom: auto; -webkit-mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; }
 :host(.south) .copy { left: 0; top: 0; width: 100%; height: 100%; }
+/* (the clouds behind its ridge and trees: make-south-sky.py; a breath of that hazier sky on them) */
+.over-hill { position: absolute; inset: 0; opacity: 0.9; filter: sepia(0.07); -webkit-mask: url(/rooms/music-s-sky.png) 0 0 / 100% 100%; mask: url(/rooms/music-s-sky.png) 0 0 / 100% 100%; }
+.over-hill app-sky-sprites { left: 9.6cqw; top: 0.95cqw; transform-origin: 0 0; transform: scale(1.5); }
 :host(.south) .air { top: 6.84cqw; }     /* (its horizon is 13.1cqw down the view) */
 :host(.south) .drops { left: 30.75cqw; top: 6.65cqw; width: 38.7cqw; height: 21.5cqw; clip-path: none; }
 .copy { position: absolute; left: -0.15%; top: -3.72%; width: 100.3%; height: 118.28%; animation: come 700ms ease both; }

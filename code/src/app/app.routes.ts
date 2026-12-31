@@ -91,6 +91,6 @@ export const routes: Routes = [
     path: '**',
     loadComponent: () => import('./sections/not-found/not-found').then(m => m.NotFound),
     title: 'Page Not Found — Robb Morgan',
-    data: { description: 'The page you tried to reach doesn’t exist on robbmorgan.com. Head back to the desk.' },
+    data: { description: 'The page you tried to reach doesn’t exist on robbmorgan.com. Head back to the apartment.' },
   },
 ];
