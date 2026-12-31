@@ -7,7 +7,7 @@
   rooms/living-w-mask.png    that matte alone;  rooms/palm-<t>.webp, palm-trunk-<t>.webp: one of the desk's palms
 Run after finish.py (the pane is read from its office-n pictures)."""
 import importlib.util, os, sys
-import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import tone
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import tone, oneshape
 import numpy as np
 from PIL import Image, ImageFilter
 H = os.path.dirname(os.path.abspath(__file__)); P = H + '/../../code/public/'; T = ('morning', 'afternoon', 'evening', 'night')
@@ -149,9 +149,9 @@ def balcony():
     post = m[440:480].min(0) > .9; rail = np.where(post[None], 1, np.median(m[498:520, 440:1290], axis=1)[:, None]); m[498:520, 282:1376] = rail[:, 282:1376]; bay = m[520:738, 450:1290]; row = np.percentile(bay, 40, axis=1); base = np.median(row); lines = np.where(row > base + .15, np.percentile(bay, 60, axis=1), 0); m[520:738, 290:1376] = np.maximum(m[520:738, 290:1376], np.clip(lines, 0, .92)[:, None])
     # the key's stepped outlines (chairs, leaves) smoothed and drawn in a touch; the rail and the cables are left as they are, all along
     potty = (np.arange(1536)[None] < 662) & (np.arange(1024)[:, None] > 655); sm = np.where(potty, g(m, 1.3), g(m, .7)); level = np.zeros(m.shape, bool); level[504:526] = True; level[520:738] |= (lines > 0)[:, None]; level = flow.grow(level, 1); m = np.where((sm > .02) & (sm < .98) & ~level, np.clip((sm - .3) / .55, 0, 1), m)
-    full = m > .97
+    full = m > .97; shot = lambda t: op(f'{H}/views/living-w-{t}.png') * (1 - PLOT) + op(f'{H}/views/bare-{t}.png') * PLOT; day = shot('afternoon'); seen = flow.shrink(full, 2).astype(float)
     for t in T:
-        a = op(f'{H}/views/living-w-{t}.png'); a = a * (1 - PLOT) + op(f'{H}/views/bare-{t}.png') * PLOT; w = flow.shrink(full, 1).astype(float); dark = np.median(a[300:480, 402:432].reshape(-1, 3), 0) * .8        # (the steel's own colour at this hour)
+        a = day if t == 'afternoon' else oneshape.fit(shot(t), day, 'living-w', oneshape.keep('living-w').clip(0, 1), seen, say=f'living-w {t}'); w = flow.shrink(full, 1).astype(float); dark = np.median(a[300:480, 402:432].reshape(-1, 3), 0) * .8        # (the steel's own colour at this hour)
         d = g(w, 1.6); near = np.dstack([g(a[..., k] * w, 1.6) for k in range(3)]) / np.maximum(d, 1e-4)[..., None]; q = np.clip((d - .05) / .15, 0, 1)[..., None]
         # (what is thin all through, a cable, a chair's leg, is steel, whatever the photograph has behind or beside it)
         thick = flow.grow(flow.shrink(m > .9, 2), 3); lev = np.zeros(m.shape, bool); lev[520:738] = (lines > 0)[:, None]; lev = flow.grow(lev, 1); bar = (~thick) & (((np.arange(1536)[None] > 660) & (np.arange(1536)[None] < 1350)) | lev) & box & (np.arange(1024)[:, None] > 523)

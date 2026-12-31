@@ -8,6 +8,7 @@ of day to the next), starting from where the 3D model says it is, and what goes 
 import glob, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tone, deskwood, seaview
+import oneshape
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); PUB = HERE + '/../../code/public/'
@@ -23,7 +24,7 @@ FILL = {
                  ((906, 418), CERT + 'cs50p.png', .86), ((992, 418), CERT + 'cs50x.png', .86), ((1066, 418), CERT + 'calarts-ui-design.png', .86, 1.42)],
 }
 FILL['music-w'] = [((299 + (i % 4) * 302, 219 if i < 4 else 509), f'{HERE}/music/platinum-{i + 1}.png', 0) for i in range(8)]      # (the songs as platinum records: make-platinum.py)
-FILL['music-e'] = [((759, 300), C + '04-laguna-palm-water.webp', .86)]
+FILL['music-e'] = [((759, 300), C + '11-ca-mountain-water.webp', .86)]      # (every picture in the apartment a different one, all from the Photos page. Robb. Also in through())
 FILL['music-s'] = [((715, 662), HERE + '/music/sheet-1.png', 0), ((817, 662), HERE + '/music/sheet-2.png', 0)]      # (make-sheet-music.py)
 def through(a, v):
     """Pictures seen THROUGH a doorway: printed on their blank paper in perspective (a multiply, so what stands in front of the paper stays in front)."""
@@ -31,7 +32,7 @@ def through(a, v):
         a[386:414, 640:729] = a[416:421, 640:729].mean(0)[None] + np.random.default_rng(2).normal(0, .8, (28, 89, 1))
     ph = lambda f, m, ratio: _mounted(Image.open(C + f).convert('RGB'), m, ratio)
     if v == 'music-n': jobs = [(ph('35-coast-palm-myles.webp', .10, 1.6 / 2.4), [(23.4, 34.2), (29.62, 34.2), (29.62, 45.2), (23.4, 45.2)], (25.2, 29.75), None), (ph('26-laguna-palm-ocean.webp', .10, 1.5), [(40.95, 35.4), (47.75, 35.4), (47.75, 44.3), (40.95, 44.3)], (40.9, 47.75), None)]
-    elif v == 'living-s': jobs = [(ph('04-laguna-palm-water.webp', .08, 1.68), [(7.2, 28.9), (16.95, 31.6), (16.95, 43.8), (7.2, 44.5)], (13.35, 17.0), None)]
+    elif v == 'living-s': jobs = [(ph('11-ca-mountain-water.webp', .08, 1.68), [(7.2, 28.9), (16.95, 31.6), (16.95, 43.8), (7.2, 44.5)], (13.35, 17.0), None)]
     else: return
     for im, quad, (x0, x1), lamp in jobs:
         q = [(x / 100 * W, TOP + y / 100 * 866) for x, y in quad]; w, h = im.size; A, B = [], []
@@ -199,6 +200,13 @@ def lamp_back(a, raw, t):
     pts = [(1230, 200), (1160, 200), (1141.8, 250), (1141.8, 261), (1142.4, 273), (1145.4, 286.5), (1150, 299.5), (1156.5 - r / 3, 309.6), (1164 - r, 316.5), (1167.6 - r, 318.8), (1174.5 - r, 321.6), (1188, 323.2), (1209, 323.2), (1230, 322)]
     m = Image.new('L', (150 * 8, 140 * 8)); ImageDraw.Draw(m).polygon([((x - 1100) * 8, (y - 195) * 8) for x, y in pts], fill=255); m = np.asarray(m.resize((150, 140), Image.LANCZOS)).astype(float)[..., None] / 255
     a[195:335, 1100:1250] = a[195:335, 1100:1250] * (1 - m) + raw[195:335, 1100:1250] * m
+HOURS = {}
+def one_shape(v):
+    """Everything stands where it does in the reference hour (oneshape.py), and the pictures are written."""
+    k, r = oneshape.keep(v), HOURS[v][oneshape.ref(v)]
+    for t, a in HOURS[v].items():
+        if t != oneshape.ref(v): a = oneshape.fit(a, r, v, None if k is None else k.clip(0, 1), say=f'{v} {t}')
+        Image.fromarray(a.clip(0, 255).astype('uint8')).save(f'{PUB}rooms/{v}-{t}.webp', 'webp', quality=86, method=6)
 if __name__ == '__main__':
     os.makedirs(PUB + 'rooms', exist_ok=True)
     for f in sorted(glob.glob(HERE + '/views/*.png')):
@@ -220,6 +228,6 @@ if __name__ == '__main__':
         if not v.startswith('office'): tone.match(a, v, n.rsplit('-', 1)[1])
         if v in ('music-n', 'office-n'): pendant(a, v, 'living-n-' + n.rsplit('-', 1)[1])      # (living-n first)
         assert np.isfinite(a).all(), n      # (never write a black picture over a good one)
-        im = Image.fromarray(a.clip(0, 255).astype('uint8'))      # whole: the rows above and below the view fill the corners in a turn
-        im.save(f'{PUB}rooms/{n}.webp', 'webp', quality=86, method=6)
+        HOURS.setdefault(v, {})[n.rsplit('-', 1)[1]] = a.clip(0, 255)
+        if len(HOURS[v]) == 4: one_shape(v)      # (the whole picture: the rows above and below the view fill the corners in a turn)
         print(n, [(round(x0 / W * 100, 1), round((y0 - top(v)) / (BOT - TOP) * 100, 1), round((x1 - x0) / W * 100, 1), round((y1 - y0) / (BOT - TOP) * 100, 1)) for x0, y0, x1, y1 in got], flush=True)

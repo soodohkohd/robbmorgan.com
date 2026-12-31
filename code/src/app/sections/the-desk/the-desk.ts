@@ -737,26 +737,26 @@ export class TheDesk implements AfterViewInit {
         <p>The Time row has since become a slider over the whole day, with a dot marking San Diego's time right now, and the panel's header shows the live San Diego time and weather. The story of that is back in the Time of Day chapter.</p>
 
         <h3>Fireworks</h3>
-        <p>New Year's Eve and the Fourth of July share a fireworks show over the bay in the left window, at night. Rockets rise from the shoreline and burst as peonies, chrysanthemums, willows, rings, and crackle shells, with gravity, drag, glow, and a flash that lights the sky. They're limited to the open part of the left pane, softened where you see them through the curtain, and reflected on the water:</p>
+        <p>New Year's Eve and the Fourth of July share a fireworks show over the bay in the left window, after sunset. Rockets rise from the shoreline and burst as peonies, chrysanthemums, willows, rings, and crackle shells, with gravity, drag, glow, and a flash that lights the sky. They're limited to the open part of the left pane, softened where you see them through the curtain, and reflected on the water:</p>
         <blockquote>
           <p>Robb: "is there a way to show reflections off the water where appropriate?"</p>
         </blockquote>
-        <p>Yes: a third canvas, masked to the water, with the reflection rippling. New Year's burns gold, silver, and green. The Fourth is red, white, and blue.</p>
+        <p>Yes: a third canvas, masked to the water, with the reflection rippling. New Year's burns gold, silver, and green. The Fourth is red, white, and blue. The show starts at sunset, San Diego's real one for that day. On December 31 it runs until 5 in the morning, and on the Fourth until midnight.</p>
 
         <p>You hear them the way you'd hear a show from inside a house: a soft thud a moment after each burst, because sound is slower than light. The show remembers itself, too. Click into another page while it's running and it carries on, quieter and duller, as if you had walked into the next room. Come back and the sky is already full.</p>
 
         <h3>The Fourth of July</h3>
-        <p>A desk flag in the succulent pot, red, white, and blue bunting across the top of the window, Sousa on the radio. The flag has a story. I gave Claude a photo of the flag I wanted. It drew one instead:</p>
+        <p>A desk flag in the succulent pot, red, white, and blue bunting out on the balcony, Sousa on the radio. The flag has a story. I gave Claude a photo of the flag I wanted. It drew one instead:</p>
         <blockquote>
           <p>Robb: "WHAT??? are you serious? i gave you an image to use."</p>
         </blockquote>
-        <p>The flag on the desk now is that photo, cut out of its white background, with the stick's base slipping behind the real leaves of the plant. Later it became three flags fanned in the pot. The bunting is pleated fabric in nine swags with rosettes, run through a cloth filter so it doesn't look drawn, and each swag sways in its own small room breeze.</p>
+        <p>The flag on the desk now is that photo, cut out of its white background, with the stick's base slipping behind the real leaves of the plant. Later it became three flags fanned in the pot. The bunting is pleated fabric in swags with rosettes, run through a cloth filter so it doesn't look drawn. It first hung across the top of the office window. Once the desk had a whole apartment around it, the bunting moved outside, along the edge of the balcony's roof, where each swag swings in the same wind that moves the balcony's plants.</p>
 
         <h3>Light from the window</h3>
         <p>The Fourth is where I noticed the decorations didn't belong to the room's light. They looked pasted on, especially in the evening. So every seasonal piece now follows one lighting rule: it's lit from the window behind it. Soft shade by day. One shared warm sunset grade in the evening. Dark at night, and for things inside the room, night is a <em>darker evening</em>, not grey. Anything sitting on the desk casts a shadow, and the light comes in from the right, so shadows fall to the left. The coffee mug's shadow became the reference for everything after it.</p>
 
         <h3>New Year's</h3>
-        <p>A gold "HAPPY NEW YEAR" letter banner across the middle window, cut from a photo I supplied. A bouquet of foil balloons, also from my photo, tied to the succulent, the strings running down into the plant and the real leaves drawn back over them, each cluster swaying on its own period. A tinsel garland was built first and retired when the banner replaced it. Blue Danube and Auld Lang Syne on the radio.</p>
+        <p>Blue Danube and Auld Lang Syne on the radio, and fireworks over the bay. There used to be more. A tinsel garland was built first and retired when a gold "HAPPY NEW YEAR" letter banner, cut from a photo I supplied, replaced it across the middle window. A bouquet of foil balloons, also from my photo, was tied to the succulent, the strings running down into the plant and the real leaves drawn back over them. The banner and the balloons have since come down too.</p>
         <p>The monitor counts down. All day on December 31 its clock reads the time left until <em>your</em> midnight, and from 23:59:50 the screen shows a big glowing 10, 9, 8 down to 0, then "Happy New Year" and the year for two minutes while the night fireworks run one long finale. During the countdown the monitor's hotspots and the type-to-open terminal are locked, so nobody accidentally clicks away from it.</p>
         <p>There were also party hats. Two hats and a party blower on the desk between the resume and the phone. They looked like they were floating. I said so. They got a heavy shadow underneath, which made them look <em>more</em> like they were floating. I pointed at the coffee mug's shadow as the reference. Several rounds later:</p>
         <blockquote>
@@ -764,10 +764,10 @@ export class TheDesk implements AfterViewInit {
         </blockquote>
 
         <h3>St. Patrick's Day</h3>
-        <p>Green vinyl shamrock clings on the window glass, slightly see-through and lit by the time of day, and on the radio, "Irish music of course": The Irish Rover, Minstrel Boy, Garryowen.</p>
+        <p>Green vinyl shamrock clings on the office window and on the balcony's sliding doors, slightly see-through and lit by the time of day. Slide the doors open and the shamrocks go with the glass. On the radio, "Irish music of course": The Irish Rover, Minstrel Boy, Garryowen.</p>
 
         <h3>Thanksgiving</h3>
-        <p>A garland of real autumn leaves across the top of the window, built from photos of a maple leaf and a red oak leaf in three colors each, turned, mirrored, and foreshortened at random. It's backlit: glowing by day, orange-gold at sunset, a dark silhouette at night, and it sways like the bunting. Falling leaves outside the window were tried and rejected. Maple leaves don't fall past palm trees in Southern California.</p>
+        <p>A garland of real autumn leaves along the edge of the balcony's roof, built from photos of a maple leaf and a red oak leaf in three colors each, turned, mirrored, and foreshortened at random. It's backlit: glowing by day, orange-gold at sunset, a dark silhouette at night. It swings in the wind like the bunting, and the leaves flutter on their own. Like the bunting, it started out on the office window. Falling leaves outside the window were tried and rejected. Maple leaves don't fall past palm trees in Southern California.</p>
         <p>The pumpkin on the book stack took the most care of any decoration. Several versions were rejected, including a top-down mini pumpkin and a cluster with a gourd. The one that stayed is a photo I supplied, and I wanted it <em>unmodified</em>. The thin light outline left from its white backdrop is removed by recoloring just the outer edge from the pumpkin just inside it, without touching the shape. Then the light: a shade layer on the pumpkin's left side modeled on the terracotta pot by the curtain, and a shadow on the book modeled on the coffee mug's, spreading left along the cover and carried right out to the book's front edge, where I drew a red line to show it.</p>
 
         <h3>The music</h3>
@@ -799,15 +799,15 @@ export class TheDesk implements AfterViewInit {
         <p>The jumping spider can't be the walking one: a spider on a web is seen from the side, and a spider jumping at you has to face you. So it's a different image, a black spider I supplied, cut off white and split by a script into a body and eight separate legs. Each leg swings around its own hip in an alternating gait, so the legs flail the whole way. The hard part was the hips. Swinging legs open gaps where they meet the body. So a solid black underlay covers the hip zone, each leg carries a black stub that runs in under the body, and the script composites every leg at both extremes of its swing over white to prove no gap ever shows.</p>
 
         <h3>The ghost</h3>
-        <p>A white vinyl ghost cling with an orange "BOO!" sits on the left window. Double-click it and a howl plays and the ghost peels off the glass and flies at you, swaying, see-through and glowing, growing about fourteen times its size and fading away without ever stopping. The "BOO!" stays on the window. The cling fades back in afterward.</p>
+        <p>A white vinyl ghost cling with an orange "BOO!" sits on the left sliding door of the balcony. It started on the office window. Double-click it and a howl plays and the ghost peels off the glass and flies at you, swaying, see-through and glowing, growing about nine times its size and fading away without ever stopping. The "BOO!" stays on the glass. The cling fades back in afterward.</p>
         <blockquote>
           <p>Robb: "the ghost should not pause when it tilts. it should be smoother"</p>
         </blockquote>
         <p>That pause taught me something about CSS animation. Easing in CSS applies <em>per keyframe</em>, so a path with several keyframes and an ease on each one slows to a near-stop at every keyframe. The fix is to give the path, the growth, and the fade each one single animation, and to drive the sway with its own sine-paced animation on top.</p>
 
         <h3>The bats</h3>
-        <p>Five black vinyl bat clings in the strip above the monitor, at different sizes and angles. Double-click any one and you'll hear squeaks and wing flutter, synthesized from scratch in Python, and all five peel off the glass and fly at you, fanning out and down, staggered. Each bat's wings are the same shape clipped into two halves that flap at the shoulders. They stay solid black until they're nearly full size, then fade while still flying.</p>
-        <p>One detail ties the scares back to the rest of the desk. The double-clicks are caught at the page, not on the decorations, so the glass underneath still knocks and the dove still hears it, and the cursor never changes to give the secret away.</p>
+        <p>Eight black vinyl bat clings on the balcony's sliding doors, at different sizes and angles. They began as five above the monitor. Double-click any one and you'll hear squeaks and wing flutter, synthesized from scratch in Python, and all eight peel off the glass and fly at you, fanning out and down, staggered. Each bat's wings are the same shape clipped into two halves that flap at the shoulders. They stay solid black until they're nearly full size, then fade while still flying.</p>
+        <p>One detail ties the scares back to the rest of the desk. The double-clicks are caught at the page, not on the decorations, so the glass underneath still knocks, in the office the dove still hears it, and the cursor never changes to give the secret away.</p>
       `,
     },
     {

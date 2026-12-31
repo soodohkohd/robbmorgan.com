@@ -14,9 +14,22 @@ glass = lambda: np.asarray(Image.open(P + 'music-s-mask.png').getchannel('A')) /
 yy, xx = np.mgrid[:1024, :1536]
 PANES = ((470, 668), (876, 1078))
 PALM, TREE = (488, 200, 88, 172), (898, 226, 152, 148)          # x, y, w, h: ROOM for them to move in (hill-trees.ts has the same)
+_W = {}
+def coast(b, t):
+    """The sea's horizon and the headland behind the right pane stood up to 7 px elsewhere from hour to hour: the afternoon's line for all, in the hour's colours."""
+    prof = lambda z: nd.gaussian_filter1d(np.median(z[:330, 1040:1062], 1), .6, axis=0); hor = lambda p: 262 + int(np.abs(np.diff(p[262:300], axis=0)).sum(1).argmax())
+    if not _W:
+        r = op(f'{H}/music/hill-bare-afternoon.png'); p = prof(r); h = hor(p); d = np.abs(r[:330] - p[:, None]).max(2); box = (xx[:330] >= 868) & (xx[:330] < 1086) & (yy[:330] < 312)
+        low = r[:330].mean(2); head = box & (yy[:330] > 262) & (yy[:330] <= h) & (d > 14) & (r[:330, :, 2] > r[:330, :, 1] + 6)              # the blue headland, over the horizon
+        clear = box & ((d < 16) | head | (yy[:330] < 250)); lab, n = nd.label(clear); clear = lab == lab[150, 1050]; clear = nd.binary_closing(clear, iterations=1) & box
+        _W.update(h=h, clear=G(nd.binary_erosion(clear, iterations=1).astype(float), .7), head=G(head.astype(float), .6))
+        assert .1 < clear.sum() / box.sum() < .95, clear.sum() / box.sum()
+    p = prof(b); h, k = _W['h'], hor(p); y = np.arange(330.); w = np.where(y > h, 1, np.clip(1 - (h - y) / 60, 0, 1)); q = np.stack([np.interp(y + (k - h) * w, y, p[:, c]) for c in range(3)], 1)
+    land = np.median(b[k - 5:k - 1, 884:898].reshape(-1, 3), 0); new = q[:, None] * (1 - _W['head'][..., None]) + land * _W['head'][..., None]; m = _W['clear'][..., None]
+    noise = b[:330] - nd.gaussian_filter(b[:330], (2, 2, 0)); b = b.copy(); b[:330] = b[:330] * (1 - m) + (new + .5 * np.clip(noise, -4, 4)) * m; print(f'   coast {t}: horizon {k} -> {h}'); return b
 def fitted(a, t):
     """The bare picture in the colours of picture a (it is a new painting: a touch different), measured beside the trees."""
-    b = op(f'{H}/music/hill-bare-{t}.png'); near = np.zeros((1024, 1536), bool)
+    b = coast(op(f'{H}/music/hill-bare-{t}.png'), t); near = np.zeros((1024, 1536), bool)
     for x, y, w, h in (PALM, TREE): near[y:y + h, x:x + w] = True
     w = (glass() > .98) & ~near; f = lambda z: np.dstack([G(z[..., k] * w, 26) for k in range(3)]) / np.maximum(G(w.astype(float), 26), 1e-4)[..., None]
     return b * np.clip(f(a) / np.maximum(f(b), 1), .85, 1.18)

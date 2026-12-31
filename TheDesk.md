@@ -2058,19 +2058,20 @@ time and weather. The story of that is back in the Time of Day chapter.
 
 ### Fireworks
 
-New Year's Eve and the Fourth of July share a fireworks show over the bay
-in the left window, at night. Rockets rise from the shoreline and burst as
+New Year's Eve and the Fourth of July share a fireworks show over the bay in
+the left window, after sunset. Rockets rise from the shoreline and burst as
 peonies, chrysanthemums, willows, rings, and crackle shells, with gravity,
 drag, glow, and a flash that lights the sky. They're limited to the open
-part of the left pane, softened where you see them through the curtain,
-and reflected on the water:
+part of the left pane, softened where you see them through the curtain, and
+reflected on the water:
 
 > Robb: "is there a way to show reflections off the water where
 > appropriate?"
 
-Yes: a third canvas, masked to the water, with the reflection rippling.
-New Year's burns gold, silver, and green. The Fourth is red, white, and
-blue.
+Yes: a third canvas, masked to the water, with the reflection rippling. New
+Year's burns gold, silver, and green. The Fourth is red, white, and blue.
+The show starts at sunset, San Diego's real one for that day. On December 31
+it runs until 5 in the morning, and on the Fourth until midnight.
 
 You hear them the way you'd hear a show from inside a house: a soft thud a
 moment after each burst, because sound is slower than light. The show
@@ -2080,17 +2081,20 @@ Come back and the sky is already full.
 
 ### The Fourth of July
 
-A desk flag in the succulent pot, red, white, and blue bunting across the
-top of the window, Sousa on the radio. The flag has a story. I gave Claude
-a photo of the flag I wanted. It drew one instead:
+A desk flag in the succulent pot, red, white, and blue bunting out on the
+balcony, Sousa on the radio. The flag has a story. I gave Claude a photo of
+the flag I wanted. It drew one instead:
 
 > Robb: "WHAT??? are you serious? i gave you an image to use."
 
 The flag on the desk now is that photo, cut out of its white background,
-with the stick's base slipping behind the real leaves of the plant. Later
-it became three flags fanned in the pot. The bunting is pleated fabric in
-nine swags with rosettes, run through a cloth filter so it doesn't look
-drawn, and each swag sways in its own small room breeze.
+with the stick's base slipping behind the real leaves of the plant. Later it
+became three flags fanned in the pot. The bunting is pleated fabric in swags
+with rosettes, run through a cloth filter so it doesn't look drawn. It first
+hung across the top of the office window. Once the desk had a whole
+apartment around it, the bunting moved outside, along the edge of the
+balcony's roof, where each swag swings in the same wind that moves the
+balcony's plants.
 
 ### Light from the window
 
@@ -2105,13 +2109,13 @@ the reference for everything after it.
 
 ### New Year's
 
-A gold "HAPPY NEW YEAR" letter banner across the middle window, cut from a
-photo I supplied. A bouquet of foil balloons, also from my photo, tied to
-the succulent,
-the strings running down into the plant and the real leaves drawn back
-over them, each cluster swaying on its own period. A tinsel garland was
-built first and retired when the banner replaced it. Blue Danube and Auld
-Lang Syne on the radio.
+Blue Danube and Auld Lang Syne on the radio, and fireworks over the bay.
+There used to be more. A tinsel garland was built first and retired when a
+gold "HAPPY NEW YEAR" letter banner, cut from a photo I supplied, replaced
+it across the middle window. A bouquet of foil balloons, also from my photo,
+was tied to the succulent, the strings running down into the plant and the
+real leaves drawn back over them. The banner and the balloons have since
+come down too.
 
 The monitor counts down. All day on December 31 its clock reads the time
 left until *your* midnight, and from 23:59:50 the screen shows a big
@@ -2130,18 +2134,21 @@ reference. Several rounds later:
 
 ### St. Patrick's Day
 
-Green vinyl shamrock clings on the window glass, slightly see-through and
-lit by the time of day, and on the radio, "Irish music of course": The
-Irish Rover, Minstrel Boy, Garryowen.
+Green vinyl shamrock clings on the office window and on the balcony's
+sliding doors, slightly see-through and lit by the time of day. Slide the
+doors open and the shamrocks go with the glass. On the radio, "Irish music
+of course": The Irish Rover, Minstrel Boy, Garryowen.
 
 ### Thanksgiving
 
-A garland of real autumn leaves across the top of the window, built from
-photos of a maple leaf and a red oak leaf in three colors each, turned,
+A garland of real autumn leaves along the edge of the balcony's roof, built
+from photos of a maple leaf and a red oak leaf in three colors each, turned,
 mirrored, and foreshortened at random. It's backlit: glowing by day,
-orange-gold at sunset, a dark silhouette at night, and it sways like the
-bunting. Falling leaves outside the window were tried and rejected. Maple
-leaves don't fall past palm trees in Southern California.
+orange-gold at sunset, a dark silhouette at night. It swings in the wind
+like the bunting, and the leaves flutter on their own. Like the bunting, it
+started out on the office window. Falling leaves outside the window were
+tried and rejected. Maple leaves don't fall past palm trees in Southern
+California.
 
 The pumpkin on the book stack took the most care of any decoration. Several
 versions were rejected, including a top-down mini pumpkin and a cluster
@@ -2224,11 +2231,12 @@ its swing over white to prove no gap ever shows.
 
 ### The ghost
 
-A white vinyl ghost cling with an orange "BOO!" sits on the left window.
-Double-click it and a howl plays and the ghost peels off the glass and
-flies at you, swaying, see-through and glowing, growing about fourteen
-times its size and fading away without ever stopping. The "BOO!" stays on
-the window. The cling fades back in afterward.
+A white vinyl ghost cling with an orange "BOO!" sits on the left sliding
+door of the balcony. It started on the office window. Double-click it and a
+howl plays and the ghost peels off the glass and flies at you, swaying,
+see-through and glowing, growing about nine times its size and fading away
+without ever stopping. The "BOO!" stays on the glass. The cling fades back
+in afterward.
 
 > Robb: "the ghost should not pause when it tilts. it should be smoother"
 
@@ -2240,18 +2248,18 @@ its own sine-paced animation on top.
 
 ### The bats
 
-Five black vinyl bat clings in the strip above the monitor, at different
-sizes and angles. Double-click any one and you'll hear squeaks and wing
-flutter, synthesized from scratch in Python, and all five peel off the
-glass and fly at you, fanning out and down, staggered. Each bat's wings
-are the same shape clipped into two halves that flap at the shoulders. They
-stay solid black until they're nearly full size, then fade while still
-flying.
+Eight black vinyl bat clings on the balcony's sliding doors, at different
+sizes and angles. They began as five above the monitor. Double-click any one
+and you'll hear squeaks and wing flutter, synthesized from scratch in
+Python, and all eight peel off the glass and fly at you, fanning out and
+down, staggered. Each bat's wings are the same shape clipped into two halves
+that flap at the shoulders. They stay solid black until they're nearly full
+size, then fade while still flying.
 
 One detail ties the scares back to the rest of the desk. The double-clicks
 are caught at the page, not on the decorations, so the glass underneath
-still knocks and the dove still hears it, and the cursor never changes to
-give the secret away.
+still knocks, in the office the dove still hears it, and the cursor never
+changes to give the secret away.
 
 ---
 
