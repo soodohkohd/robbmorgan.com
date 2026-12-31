@@ -11,6 +11,7 @@ q = importlib.util.spec_from_file_location('wm', H + 'wall-map.py'); WM = import
 T = ('afternoon', 'morning', 'evening', 'night'); save = lambda a, f: Image.fromarray(a.clip(0, 255).round().astype('uint8')).save(f)
 if not os.path.exists(H + 'map-clean.png'): WM.clean()
 M = Image.open(H + 'map-clean.png').convert('RGB'); big = np.asarray(M.resize((WM.WW, WM.HH), Image.LANCZOS)).astype(float)
+q = importlib.util.spec_from_file_location('doors', H + 'doors.py'); DO = importlib.util.module_from_spec(q); q.loader.exec_module(DO)      # (the bath's and closet's doors, wider)
 look = lambda u, v, a=big: np.dstack([nd.map_coordinates(a[..., c], (v, u), order=1, mode='nearest') for c in range(3)])
 day = {v: op(f'bed-{v}-afternoon.png') for v in 'nesw'}; front = WM.front(day['n']); os.makedirs(H + 'closed', exist_ok=True)
 # the wall as the living room sees it through the door: 24.75 ft off, from (21, 12); on the map's own px
@@ -26,7 +27,7 @@ lum = ln @ [.3, .59, .11]; leaf = np.maximum(np.clip((1.24 - r[..., 0] / r[..., 
 farwall = farwall * (1 - pot) * (1 - bowl) * (1 - leaf)
 for t in T:
     a = {v: day[v] if t == 'afternoon' else O.fit(op(f'bed-{v}-{t}.png'), day[v], 'bed-' + v, say=f'bed-{v} {t}') for v in 'nes'}
-    n, e = tone.match(a['n'].copy(), 'bed-n', t), a['e']; plain = np.median(n[150:420, 900:1200].reshape(-1, 3), 0)
+    n, e = tone.match(a['n'].copy(), 'bed-n', t), DO.widen(a['e']); plain = np.median(n[150:420, 900:1200].reshape(-1, 3), 0)
     art = np.zeros((1024, 1536, 3)); art[:WM.Y0 + WM.HH, WM.X0:] = big[-WM.Y0:, :1536 - WM.X0]; save(WM.printed(n, front, art, plain, np.ones((1024, 1536))), f'{A}views/bed-n-{t}.png')
     k = 768 / (768. - np.minimum(xx, 760)); base = 442.4 + (885 - 442.4) / k; on = np.clip(113 - xx + .5, 0, 1) * np.clip(base - yy + .5, 0, 1); w = np.median(e[150:350, 20:95].reshape(-1, 3), 0)
     save(WM.printed(e, np.zeros(on.shape), look(768 + 768 * k - WM.X0, 442.4 + (yy - 442.4) * k - WM.Y0), w, on), f'{A}views/bed-e-{t}.png'); save(a['s'], f'{A}views/bed-s-{t}.png')

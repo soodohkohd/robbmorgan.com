@@ -38,6 +38,7 @@ def finish():
         im = Image.open(f'{P}rooms/{v}-{"xmas-" * xmas}morning.webp').convert('RGBA')      # (with the Christmas things on the island: they catch the strike themselves, or the bottles behind flash THROUGH them)
         a = np.asarray(im).astype(float) / 255; ph, al = a[..., :3], a[..., 3]; lum = ph @ [.3, .59, .11]
         f = np.asarray(Image.open(f'{H}/renders/flash-{v}.png')).astype(float) / 65535; f = np.asarray(Image.fromarray(f.astype('float32'), 'F').resize((1536, 1024), Image.LANCZOS)).astype(float); f = np.clip(f, 0, None)
+        if v == 'bed-e': sp = importlib.util.spec_from_file_location('doors', H + '/bedroom/doors.py'); DO = importlib.util.module_from_spec(sp); sp.loader.exec_module(DO); f = DO.widen(f)      # (the model's doors are the narrow ones)
         # the light snapped to the PHOTOGRAPH's own edges (guided filter): its things stand a pixel or two off the model's
         q = .55 * guided(lum, f, 13, .0009) + .45 * G(f, 1.6); q = np.clip(q, 0, None); q = q / np.percentile(q, 93); q = q / (1 + .32 * q) * 1.32
         if xmas:

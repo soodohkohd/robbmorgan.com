@@ -93,9 +93,9 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
     w: { name: 'the ocean window', things: [] },
     n: { name: 'the map', things: [] },
     e: { name: 'the bed', things: [
-      { key: 'door-bath', label: 'Bath', box: [9.9, 10.9, 15.1, 76.6], shut: true },
+      { key: 'door-bath', label: 'Bath', box: [7.9, 10.9, 17.5, 77.6], shut: true },
       { key: 'bed-photo', label: 'Photos', box: [38.05, 11.8, 24, 25.4], route: '/photos' },
-      { key: 'door-closet', label: 'Closet', box: [74.7, 10.9, 15.4, 76.6], shut: true },
+      { key: 'door-closet', label: 'Closet', box: [74.5, 10.9, 17.6, 77.6], shut: true },
     ] },
     s: { name: 'the living room door', things: [
       { key: 'door-living-from-bed', label: 'Living room', box: [.6, 3.6, 25, 91.6], to: { room: 'living', dir: 's' } },
