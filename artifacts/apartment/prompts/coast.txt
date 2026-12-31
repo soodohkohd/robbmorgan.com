@@ -1,0 +1,4 @@
+Use your built-in image generation tool to make ONE image by editing the first attached image. Do not write code to make the image, and do not browse.
+Image 1 is a real photograph of a Southern California coast looking west from a fourth floor. Parts of it are blanked out in flat mid grey (128,128,128). Paint ONLY the grey parts, so the whole becomes one seamless, completely real photograph. Everything that is not grey stays exactly as it is: same position, same colours, same softness, same scale.
+NO tall palms, no buildings in the foreground, no window, frame, railing or furniture, no people, boats, birds, clouds, text or watermark. The horizon stays one straight level line at exactly the height it already has. The grey must be gone completely, right into the corners.
+Size 1536x1024, landscape.

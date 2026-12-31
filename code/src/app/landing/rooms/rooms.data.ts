@@ -4,7 +4,7 @@ import { outline } from '../outline';
  * the four sides of a cube and turning between them is a real turn. The desk is the office's west side.
  * Pictures: public/rooms/<room>-<dir>-<time>.webp, from artifacts/apartment/ (README there). */
 export type Dir = 'n' | 'e' | 's' | 'w';
-export type Room = 'office' | 'living' | 'music' | 'bed' | 'kitchen';
+export type Room = 'office' | 'living' | 'music' | 'bed' | 'kitchen' | 'balcony';
 export interface Look { room: Room; dir: Dir; }
 
 /** Something to click in a view. `box`: left, top, width, height in % of the view. */
@@ -20,6 +20,10 @@ export interface Thing {
   href?: string;
   /** ... or a doorway to walk through: where you come out, and which way you face. */
   to?: Look;
+  /** (the way there goes straight ahead through an open door: how much nearer things come) */
+  zoom?: number;
+  /** (out on the balcony, through the sliding doors, which open first) */
+  out?: true;
   /** ... or the balcony's sliding doors, which slide open and shut ... */
   doors?: true;
   /** ... or one of the songs (sections/music/tracks.ts), played in the room ... */
@@ -59,6 +63,8 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
   },
   living: {
     w: { name: 'the balcony', things: [
+      // (its rail and its floor, through the doors: the glass above them still knocks)
+      { key: 'balcony', label: 'Balcony', ...traced('28.1,50.1 85.8,50.1 85.8,97.3 28.1,97.3'), to: { room: 'balcony', dir: 'w' }, out: true },
       { key: 'sliding-doors', label: 'Sliding doors', box: [51.1, 44.1, 11, 22], doors: true },
     ] },
     s: { name: 'the office door', things: [
@@ -109,6 +115,22 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'kitchen-photo-4', label: 'Photos', ...traced('75.55,28.5 86.9,22 86.9,49.7 75.55,47.4'), route: '/photos' },
     ] },
   },
+  // at the rail: the whole coast (Robb); north and south along it, and back in through the open doors
+  balcony: {
+    w: { name: 'the ocean', things: [] },
+    n: { name: 'the coast to the north', things: [
+      { key: 'door-living-from-balcony-n', label: 'Living room', box: [82.3, 0, 17.7, 100], to: { room: 'living', dir: 'n' }, zoom: 1.9 },
+    ] },
+    s: { name: 'the hillside to the south', things: [] },
+    e: { name: 'the living room', things: [
+      { key: 'door-living-from-balcony', label: 'Living room', ...traced('7,99.6 28.6,70.8 32.2,70.8 31.4,56 35,51.6 57,51.6 60.4,56 59.7,70.8 63.2,70.8 76.2,99.6'), to: { room: 'living', dir: 'e' }, zoom: 1.9 },
+      { key: 'door-kitchen-from-balcony', label: 'Kitchen', ...traced('33.1,28.4 55.2,28.4 55.2,51.3 28.5,51.3 28.5,48.2 33.1,47.6'), to: { room: 'kitchen', dir: 'e' } },
+      { key: 'door-music-from-balcony', label: 'Music room', ...traced('74.1,24.2 81,20 81,68.2 74.1,62.7'), to: { room: 'music', dir: 'e' } },
+      { key: 'door-office-from-balcony', label: 'Office', ...traced('90.2,14 96.3,8.9 96.3,86.8 90.2,81.6'), to: { room: 'office', dir: 'e' } },
+      { key: 'balcony-photo-1', label: 'Photos', ...traced('8.2,27.2 18.1,30.2 18.1,46.2 8.2,47.5'), route: '/photos' },
+      { key: 'balcony-photo-2', label: 'Photos', ...traced('81.6,25.6 89.1,23.2 89.1,49.8 81.6,48.1'), route: '/photos' },
+    ] },
+  },
   // the bed faces the sea; its closet and bath do not open yet
   bed: {
     w: { name: 'the ocean window', things: [] },
@@ -138,6 +160,8 @@ export const LAMPS: Record<string, { at: readonly (readonly [number, number, num
   'bed-e': { at: [[30.35, 56.5, 5.6], [69.2, 56.5, 5.6]], lit: ['afternoon', 'evening', 'night'] },
   'kitchen-w': { at: [[3.5, -14.5, 25], [39.4, -14.5, 25.7], [77.1, -14.5, 25.8], [68.8, 24.9, 8.2]], lit: ['afternoon', 'evening', 'night'] },
   'kitchen-s': { at: [[101.7, -20, 31]], lit: ['afternoon', 'evening', 'night'] },
+  'balcony-e': { at: [[24.4, 30.5, 6], [37.7, 33.1, 3.8], [43.1, 33.1, 3.8], [48.6, 33.1, 3.8]], lit: ['afternoon', 'evening', 'night'] },
+  'balcony-n': { at: [[92, 49.8, 4.2]], lit: ['afternoon', 'evening', 'night'] },
   'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['afternoon', 'evening', 'night'] },
 };
 
@@ -151,7 +175,7 @@ export const same = (a: Look, b: Look): boolean => a.room === b.room && a.dir ==
 export interface Place { key: string; name: string; area: readonly [number, number, number, number]; text: readonly [number, number]; to?: Look; }
 export const PLACES: readonly Place[] = [
   { key: 'office', name: 'Office', area: [0, 0, 13, 13], text: [6.3, 10.45], to: { room: 'office', dir: 'w' } },
-  { key: 'balcony', name: 'Balcony', area: [13, 0, 31, 5], text: [19, 2.5], to: { room: 'living', dir: 'w' } },
+  { key: 'balcony', name: 'Balcony', area: [13, 0, 31, 5], text: [16, 2.5], to: { room: 'balcony', dir: 'w' } },
   { key: 'living', name: 'Living room', area: [13, 5, 31, 19], text: [21.8, 7.6], to: { room: 'living', dir: 'n' } },
   { key: 'kitchen', name: 'Kitchen', area: [18, 19, 31, 32], text: [24, 22.7], to: { room: 'kitchen', dir: 'e' } },
   { key: 'bed', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 1.9], to: { room: 'bed', dir: 'w' } },
@@ -175,6 +199,8 @@ export const GLASS: Record<string, readonly { at: readonly (readonly [number, nu
     { at: [[28, 0], [55.7, 0], [55.7, 97.5], [28, 97.5]], door: true }, { at: [[57.9, 0], [85.9, 0], [85.9, 97.5], [57.9, 97.5]], door: true },
     { at: [[88.9, 0], [100, 0], [100, 97.5], [88.9, 97.5]] },
   ],
+  // (from the balcony: the fixed panes beside the open doors)
+  'balcony-n': [{ at: [[66.6, 6], [75, 0], [75, 100], [66.6, 86]] }], 'balcony-s': [{ at: [[10.6, 0], [27.2, 0], [27.2, 90], [10.6, 100]] }],
   'music-s': [
     { at: [[30.8, 2.8], [42.7, 2.8], [42.7, 40.8], [35.2, 40.8], [34.6, 33], [31.8, 33], [30.8, 40.8]] },
     { at: [[43.7, 2.8], [56.3, 2.8], [56.3, 40.8], [43.7, 40.8]] },

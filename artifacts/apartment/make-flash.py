@@ -12,11 +12,13 @@ def render(views):
     sp = importlib.util.spec_from_file_location('music', H + '/make-music.py'); M = importlib.util.module_from_spec(sp); sp.loader.exec_module(M); R = M.R
     sp = importlib.util.spec_from_file_location('bedroom', H + '/make-bedroom.py'); B = importlib.util.module_from_spec(sp); sp.loader.exec_module(B)
     sp = importlib.util.spec_from_file_location('kitchen', H + '/make-kitchen-room.py'); K = importlib.util.module_from_spec(sp); sp.loader.exec_module(K)
-    for room in ('office', 'living', 'music', 'bed', 'kitchen'):
+    sp = importlib.util.spec_from_file_location('balcony', H + '/make-balcony.py'); BA = importlib.util.module_from_spec(sp); sp.loader.exec_module(BA)
+    for room in ('office', 'living', 'music', 'bed', 'kitchen', 'balcony'):
         vs = [v for v in views if (v.startswith('bed') or v == 'living-n') == (room == 'bed') and (room == 'bed' or v.startswith(room))]      # (living-n: with the bedroom's door open)
         if not vs: continue
-        R = K.R if room == 'kitchen' else B.R if room == 'bed' else M.R; bpy.ops.wm.read_factory_settings(use_empty=True); R.DOOR = 6.7 if room == 'office' else 7.4
+        R = BA.R if room == 'balcony' else K.R if room == 'kitchen' else B.R if room == 'bed' else M.R; bpy.ops.wm.read_factory_settings(use_empty=True); R.DOOR = 6.7 if room == 'office' else 7.4
         if room == 'kitchen': K.scene(light=False); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.type == 'LIGHT']
+        elif room == 'balcony': BA.K.scene(light=False); BA.balcony(); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.type == 'LIGHT']
         else: R.mats(); R.build(); (B.bedroom if room == 'bed' else M.music)()
         s = bpy.context.scene
         w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 0, 1)
@@ -38,7 +40,7 @@ def finish(only=None):
     from scipy.ndimage import gaussian_filter as G, uniform_filter as U, white_tophat as T
     def guided(I, p, r, e): mI, mp = U(I, r), U(p, r); c = (U(I * p, r) - mI * mp) / (U(I * I, r) - mI ** 2 + e); return U(c, r) * I + U(mp - c * mI, r)
     def shine(l): return np.clip(T(l, 9) - .035, 0, None) * 1.7 + np.clip(T(l, 25) - .1, 0, None) * .5      # small bright things only: chrome, glaze, creases of leather (no halos)
-    for v, xmas in [(v, 0) for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w', 'bed-n', 'bed-e', 'bed-s', 'bed-w', 'kitchen-n', 'kitchen-e', 'kitchen-s', 'kitchen-w')] + [('living-e', 1), ('office-n', 1), ('kitchen-w', 1)]:
+    for v, xmas in [(v, 0) for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w', 'bed-n', 'bed-e', 'bed-s', 'bed-w', 'kitchen-n', 'kitchen-e', 'kitchen-s', 'kitchen-w', 'balcony-w', 'balcony-n', 'balcony-s', 'balcony-e')] + [('living-e', 1), ('office-n', 1), ('kitchen-w', 1), ('balcony-e', 1)]:
         if only and v not in only: continue
         im = Image.open(f'{P}rooms/{v}-{"xmas-" * xmas}morning.webp').convert('RGBA')      # (with the Christmas things on the island: they catch the strike themselves, or the bottles behind flash THROUGH them)
         a = np.asarray(im).astype(float) / 255; ph, al = a[..., :3], a[..., 3]; lum = ph @ [.3, .59, .11]
@@ -47,7 +49,7 @@ def finish(only=None):
         # the light snapped to the PHOTOGRAPH's own edges (guided filter): its things stand a pixel or two off the model's
         q = .55 * guided(lum, f, 13, .0009) + .45 * G(f, 1.6); q = np.clip(q, 0, None); q = q / np.percentile(q, 93); q = q / (1 + .32 * q) * 1.32
         if xmas:
-            m = np.clip(np.asarray(Image.open(f'{H}/renders/xmas-{v}.png')) / 255, 0, 1); m = np.where(np.arange(1024)[:, None] < {'living-e': 560, 'office-n': 372}.get(v, 1024), m, 0); q = q * (1 - m) + m * 1.05 * np.median({'living-e': q[440:540, 300:800], 'office-n': q[300:365, 1290:1400]}.get(v, q[730:900, 200:1300]))
+            m = np.clip(np.asarray(Image.open(f'{H}/renders/xmas-{v}.png')) / 255, 0, 1); m = np.where(np.arange(1024)[:, None] < {'living-e': 560, 'office-n': 372}.get(v, 1024), m, 0); q = q * (1 - m) + m * 1.05 * np.median({'living-e': q[440:540, 300:800], 'office-n': q[300:365, 1290:1400], 'balcony-e': q[494:499, 560:640]}.get(v, q[730:900, 200:1300]))
         if v == 'bed-s':      # (the globe: its map turns, so the strike lights bare paper there, never a land that has gone round. make-globe.py)
             sp = importlib.util.spec_from_file_location('globe', H + '/make-globe.py'); GL = importlib.util.module_from_spec(sp); sp.loader.exec_module(GL); x0, y0, w_, h_ = GL.BOX; g = GL.mask()[..., None]; ball = np.asarray(Image.open(f'{P}rooms/globe-morning.webp').convert('RGB').resize((w_, h_), Image.LANCZOS)) / 255; ph = ph.copy(); ph[y0:y0 + h_, x0:x0 + w_] = ph[y0:y0 + h_, x0:x0 + w_] * (1 - g) + ball * .72 * g; lum = ph @ [.3, .59, .11]
         base = np.clip(guided(lum, lum, 41, .02), .1, 1); surf = ph * (.42 / base[..., None]) ** .42                   # the photograph's own light evened out, edges kept
@@ -71,7 +73,7 @@ def finish(only=None):
             if v == w: glint[y0:y1, x0:x1] *= .04
         if v == 'bed-w': side = np.clip(np.maximum(276 - np.arange(1536), np.arange(1536) - 1330) / 6, 0, 1)[None]; q = q * (1 - side) + side * (.62 + .25 * (lum - G(lum, 30)) * 4).clip(.3, 1)      # (the curtains, lit from behind by the strike)
         out = (surf * .78 * (q ** 1.25)[..., None] + glint[..., None] * (.25 + q[..., None])) * np.array([.80, .90, 1.10])
-        out = 1 - np.exp(-1.25 * out); out *= np.where(al > .5, 1, al)[..., None] if v in ('living-w', 'bed-w', 'kitchen-w') else 1
+        out = 1 - np.exp(-1.25 * out); out *= np.where(al > .5, 1, al)[..., None] if v in ('living-w', 'bed-w', 'kitchen-w', 'balcony-w', 'balcony-n', 'balcony-s') else 1
         Image.fromarray((out * 255).clip(0, 255).astype('uint8')).save(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp', 'webp', quality=82, method=6); print(v, round(float(q.mean()), 2), os.path.getsize(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp') // 1024, 'KB')
 def desk():
     """The desk's own picture has no model: lit from the window behind it, so what flares is the desk top, falling off toward the

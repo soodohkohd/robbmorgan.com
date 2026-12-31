@@ -13,11 +13,15 @@ const CQW = 100 / 1670;
  *  balcony's view, in desk-scene px; `pane`, the window beside the desk, in that view's own px. Box, and the row the
  *   moving water begins. One clock (T0) and one storm for all of them. `cove`: the DESK'S LEFT WINDOW, a piece of the wide sea's plane (`of`): the
  *  same fronts at the same moment as from the balcony, on the desk picture's own calm water. */
-export type SeaView = 'desk' | 'wide' | 'pane' | 'cove';
-const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number]; of?: readonly [number, number, number, number] }> = {
+export type SeaView = 'desk' | 'wide' | 'pane' | 'cove' | 'rail' | 'railn';
+const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number]; of?: readonly [number, number, number, number]; from?: number }> = {
   desk: { box: BOX, horizon: HORIZON, files: '' },
   wide: { box: [290, 212, 1510, 476], horizon: 256, files: 'wide-' },
   pane: { box: [-3, 381, 272, 562], horizon: 393, files: 'pane-', water: [1640, 244, 444, 310] },
+  // from the balcony's rail (apartment/coast/build.py): the wide sea carried on to the view's right edge, and round the corner to the north, in that view's
+  // own px, where the wide sea's plane runs on past that edge (`from`): the fronts and their clock go on across the corner
+  rail: { box: [290, 212, 1690, 476], horizon: 256, files: 'rail-' },
+  railn: { box: [0, 212, 660, 476], horizon: 256, files: 'railn-', from: 1380 },
   cove: { box: [378, 206, 530, 346], horizon: 256, files: 'cove-', of: [290, 212, 1510, 476] },
 };
 
@@ -398,14 +402,14 @@ export class OceanFlow {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     // (the window beside the desk is drawn in the DESK's own measures: `pane` in the shader)
-    const { box: own, horizon: line, water, of } = this.sea(), box = water ? BOX : own, horizon = water ? HORIZON : line;
+    const { box: own, horizon: line, water, of, from = 0 } = this.sea(), box = water ? BOX : own, horizon = water ? HORIZON : line;
     gl.uniform4fv(gl.getUniformLocation(prog, 'pane'), water ? [own[0], own[1], own[2] - own[0], own[3] - own[1]] : [0, 0, 0, 0]);
-    gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : of ? [box[0] - of[0], box[1] - of[1], box[2] - box[0], box[3] - box[1]] : [0, 0, box[2] - box[0], box[3] - box[1]]);
-    gl.uniform2f(gl.getUniformLocation(prog, 'orig'), of ? box[0] - of[0] : 0, of ? box[1] - of[1] : 0);
+    gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : of ? [box[0] - of[0], box[1] - of[1], box[2] - box[0], box[3] - box[1]] : [from, 0, box[2] - box[0], box[3] - box[1]]);
+    gl.uniform2f(gl.getUniformLocation(prog, 'orig'), of ? box[0] - of[0] : from, of ? box[1] - of[1] : 0);
     gl.uniform1f(gl.getUniformLocation(prog, 'tall'), of ? of[3] - of[1] : box[3] - box[1]);
     gl.uniform2f(gl.getUniformLocation(prog, 'size'), box[2] - box[0], box[3] - box[1]);
     gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), horizon - (of ?? box)[1]);
-    gl.uniform1f(gl.getUniformLocation(prog, 'bay'), this.view() === 'wide' || of ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(prog, 'bay'), this.view() === 'wide' || this.view() === 'rail' || of ? 1 : 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);

@@ -38,8 +38,8 @@ export const inOffice = computed(() => look().room === 'office');
 export const mapOpen = signal(false);
 
 /** The views that show the kitchen island's Christmas things (make-trees.py). */
-const XMAS = new Set(['living-e', 'office-n', 'kitchen-w']);
-const TURN_MS = 950, ROUND_MS = 1500, WALK_MS = 1250, JUMP_MS = 650;
+const XMAS = new Set(['living-e', 'office-n', 'kitchen-w', 'balcony-e']);
+const TURN_MS = 950, ROUND_MS = 1500, WALK_MS = 1250, OUT_MS = 1900, JUMP_MS = 650;
 /** The horizon (the eye's own height), in % down each view: the turn swings round it. At the desk the visitor looks a little
  *  DOWN; the office's side views are taken from the very same spot and reach further down than they show, so in a turn
  *  they meet the desk with the horizons level (desk edge, window post and sea run straight on) and the eyes come up on the way. */
@@ -47,7 +47,7 @@ const level = (l: Look): number => isDesk(l) ? 19300 / 941 : l.room === 'office'
 
 /** Dev only: ?look=living-n */
 function devLook(): Look | null {
-  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music|bed|kitchen)-([nesw])/.exec(location.search) : null;
+  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music|bed|kitchen|balcony)-([nesw])/.exec(location.search) : null;
   return m ? { room: m[1] as Room, dir: m[2] as Dir } : null;
 }
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -61,9 +61,13 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
       @for (f of faces(); track f.id) {
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
-          @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" [whole]="stepping()" /> }
           @if (f.id === 'kitchen-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @if (f.id === 'bed-w') { <app-outside view="bed" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          <!-- (at the balcony's rail; the lights along it hang on its far side, behind its picture) -->
+          @if (f.id === 'balcony-w') { <app-outside view="rail" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="w" /> }
+          @if (f.id === 'balcony-n') { <app-outside view="north" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="n" /> }
+          @if (f.id === 'balcony-s') { <app-outside view="hillside" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="s" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
           <!-- (the kitchen island's glass trees go out with the lamps; UNDER the dark of the dip) -->
           @if (weather() === 'storm' && f.xmas && (time() === 'evening' || time() === 'night')) { <img class="treeless" [src]="'/rooms/' + f.id + '-xmas-off-' + light() + '.webp'" alt="" /> }
@@ -159,6 +163,8 @@ export class Rooms {
   protected doorsOpen = doorsOpen;
   protected here = look.asReadonly();
   protected busy = signal(false);
+  /** On the way out to the balcony's rail. */
+  protected stepping = signal(false);
   protected said = signal('');
   /** The faces being turned or walked to (a half-turn passes one on the way), while on the way. */
   private coming = signal<readonly Look[]>([]);
@@ -192,13 +198,13 @@ export class Rooms {
     effect(() => {
       const l = look(), on = this.radio.playing();
       untracked(() => {
-        this.radio.setDistance(l.room === 'office' ? null : l.room === 'kitchen' ? { cut: 620, level: l.dir === 'w' ? 0.12 : 0.1 } : l.room === 'bed' ? { cut: l.dir === 's' ? 700 : 520, level: l.dir === 's' ? 0.09 : 0.06 } : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
-        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'kitchen' ? (l.dir === 's' ? 0.36 : 0.28) : l.room === 'bed' ? (l.dir === 's' ? 0.2 : 0.14) : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
+        this.radio.setDistance(l.room === 'office' ? null : l.room === 'balcony' ? { cut: l.dir === 'e' ? 900 : 700, level: l.dir === 'e' ? 0.13 : 0.1 } : l.room === 'kitchen' ? { cut: 620, level: l.dir === 'w' ? 0.12 : 0.1 } : l.room === 'bed' ? { cut: l.dir === 's' ? 700 : 520, level: l.dir === 's' ? 0.09 : 0.06 } : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
+        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'balcony' ? (l.dir === 'e' ? 0.32 : 0.24) : l.room === 'kitchen' ? (l.dir === 's' ? 0.36 : 0.28) : l.room === 'bed' ? (l.dir === 's' ? 0.2 : 0.14) : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
       });
       void on;
     });
     // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
-    effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room === 'kitchen' ? 0.45 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
+    effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room === 'kitchen' ? 0.45 : l.room === 'balcony' ? 1 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
     // A PHONE ON ITS SIDE: a swipe turns the head, as the arrows do. As no finger hovers, what can be tapped shows itself for a moment: in
     // each view the first time it is seen, and whenever something that does nothing is tapped.
     effect(stop => {
@@ -231,7 +237,7 @@ export class Rooms {
       clearTimeout(t);
       t = setTimeout(() => untracked(() => {
         const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
-        for (const n of next) if (!isDesk(n)) { void this.fetch(this.src(n, time)); if (n.room !== 'office' && n.dir === 'w' && n.room !== 'music') void this.fetch(`/rooms/out-${time}.webp`); }
+        for (const n of next) if (!isDesk(n)) { void this.fetch(this.src(n, time)); if (n.room !== 'office' && n.dir === 'w' && n.room !== 'music') void this.fetch(`/rooms/${n.room === 'balcony' ? 'coast' : 'out'}-${time}.webp`); }
       }), isDesk(l) ? 2500 : 200);
     });
     // A storm reaches every room: the flash comes in through the windows, and when the power dips the lights do too. The
@@ -283,14 +289,15 @@ export class Rooms {
     if (to.some(isDesk)) this.desk()?.classList.remove('looked-away');       // (from room to room it stays away: it must not show behind them)
     await wait(0); await new Promise<void>(r => requestAnimationFrame(() => r()));
     // (the world outside a window takes a moment to be there: its sea and sky are drawn)
-    for (let i = 0; i < 40 && [...this.host.querySelectorAll('.face.coming app-outside app-ocean-flow')].some(o => !o.classList.contains('on')); i++) await wait(30);
+    for (let i = 0; i < 40 && [...this.host.querySelectorAll<HTMLElement>('.face.coming app-outside app-ocean-flow, .face.coming app-outside app-sky-sprites')].some(o => !o.classList.contains('on') && !(o.localName === 'app-sky-sprites' && (this.weather() === 'storm' || this.weather() === 'fog'))); i++) await wait(30);
     const shown = pics.flatMap(l => [...this.el(l)?.querySelectorAll('img:not(.flash, .treeless, .glow)') ?? []].map(i => (i as HTMLImageElement).decode().catch(() => undefined)));
     await Promise.race([Promise.all(shown), wait(1500)]);
   }
   /** The move is over. The page is brought up to date AT ONCE (the view left behind is gone, the new one stands by itself),
    *  so that the caller can take its animations off: a frame later they would let go of a view still lying there. */
   private arrive(to: Look): void {
-    this.glow.set(false); look.set(to); this.coming.set([]); this.busy.set(false);
+    if (to.room === 'balcony') doorsOpen.set(true);       // (one came out through them)
+    this.stepping.set(false); this.glow.set(false); look.set(to); this.coming.set([]); this.busy.set(false);
     this.said.set(`Looking at ${VIEWS[to.room][to.dir].name}`);
     this.cdr.detectChanges();
   }
@@ -360,7 +367,7 @@ export class Rooms {
       // Up to the doorway until it fills the view, and only then into the room beyond (a dissolve any earlier is two
       // rooms on top of each other). The doorway moves to the middle no faster than the picture's growing edge allows,
       // or the dark behind the picture would show.
-      const [x, , w] = t.box, o = x + w / 2, k = 78 / w, N = 30;
+      const [x, , w] = t.box, o = t.zoom ? 50 : x + w / 2, k = t.zoom ?? 78 / w, N = 30;
       a.style.transformOrigin = `${o}% ${level(from)}%`; b.style.zIndex = '2';
       const steps = Array.from({ length: N + 1 }, (_, i) => {
         const u = i / N, z = Math.pow(k, u * u * (3 - 2 * u)), room = (z - 1) * (o > 50 ? 100 - o : o);
@@ -374,6 +381,35 @@ export class Rooms {
       this.arrive(to);
       runs.forEach(r => r.cancel());
       a.style.transformOrigin = b.style.zIndex = '';
+    } else this.arrive(to);
+  }
+
+  /** Out on the balcony: the doors slide open, and one walks up to the rail. What is far away stays where it is; the doors, the walls and the
+   *  floor come toward one and pass by, and the rail ends where it is seen from there (12 ft away, then 2: OUT times as large). */
+  private async stepOut(to: Look): Promise<void> {
+    if (this.busy()) return;
+    const from = look(), OUT = 5.4;
+    this.busy.set(true);
+    this.analytics.track('room_enter', { room: to.room });
+    const shut = !doorsOpen(); doorsOpen.set(true);
+    await Promise.race([this.fetch(`/rooms/coast-${this.time()}.webp`), wait(3000)]); this.stepping.set(true);
+    await Promise.all([this.prepare(to), shut && !this.still() ? wait(1050) : null]);
+    const a = this.el(from), b = this.el(to), sky = a?.querySelector<HTMLElement>('app-outside');
+    if (a && b && sky && !this.still()) {
+      const N = 60, at = Array.from({ length: N + 1 }, (_, i) => { const u = i / N, w = u * u * (3 - 2 * u); return 1 / (1 - w * (1 - 1 / OUT)); }), gone = at.map(s => (1 - 1 / s) / (1 - 1 / OUT));      // (at an even walk things grow by one over their distance)
+      a.style.transformOrigin = sky.style.transformOrigin = `50% ${level(from)}%`; b.style.zIndex = '2';
+      const t = { duration: OUT_MS, fill: 'both' as const };
+      const runs = [
+        a.animate(at.map(s => ({ transform: `scale(${s})` })), t), sky.animate(at.map(s => ({ transform: `scale(${1 / s})` })), t),
+        // (the palms are a hundred feet off: a tenth nearer from the rail. The sky is drawn in its true height there: it settles to that on the way)
+        ...[...sky.querySelectorAll<HTMLElement>('.world:has(> .palm)')].map(p => { p.style.transformOrigin = '50% 11.557cqw'; return p.animate(gone.map(w => ({ transform: `scale(${1 / (1 - w * (1 - 1 / 1.1))})` })), t); }),
+        ...[...sky.querySelectorAll<HTMLElement>('.sky')].map(p => p.animate(gone.map(w => ({ transform: `scaleY(${1.46 - 0.46 * w})` })), t)),
+        b.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1, offset: 0.96 }, { opacity: 1 }], t),
+      ];
+      await Promise.race([Promise.all(runs.map(r => r.finished)).catch(() => undefined), wait(OUT_MS + 900)]);
+      this.arrive(to);
+      runs.forEach(r => r.cancel());
+      a.style.transformOrigin = sky.style.transformOrigin = b.style.zIndex = '';
     } else this.arrive(to);
   }
 
@@ -424,6 +460,7 @@ export class Rooms {
     this.analytics.track('room_click', { thing: t.key });
     if (t.spin) { if (!ev?.detail) this.globe()?.push(); }      // (a hand on it: globe.ts; here the keyboard)
     else if (t.to && isDesk(t.to)) void this.jump(t.to);        // (the desk is no side of a cube to walk up to)
+    else if (t.to && t.out) void this.stepOut(t.to);
     else if (t.to) void this.walk(t, t.to);
     else if (t.doors) { doorsOpen.update(v => !v); this.said.set(doorsOpen() ? 'The doors are open' : 'The doors are closed'); }
     else if (t.song !== undefined) this.music.play(t.song);

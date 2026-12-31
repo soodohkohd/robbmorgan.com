@@ -112,6 +112,29 @@ def kitchens():
         if t in ('evening', 'night', 'dull-evening'): sv(kitchen(a, 0)[0], f'kitchen-w-xmas-off-{t}')
         print('kitchen-w', t, flush=True)
     Image.fromarray((solid * 255).clip(0, 255).astype('uint8')).save(f'{H}/renders/xmas-kitchen-w.png')
+# ---- and from the BALCONY, in through the open doors (balcony-e): the same plan, twice as far off
+BE = {}
+def balcony(base, glow):
+    z, solid = base.copy(), np.zeros((HH, W)); cam = (21.0, 2.2); bx, by = 768 - 768 * (24.02 - 21) / (22.65 - 2.2), 484.5; f = 9.8 / 19.6 * 1.04; k = .82 * np.median(base[494:499, 560:640].reshape(-1, 3), 0) / 215
+    if not BE:
+        for n, (src, a, b, *_r) in SET.items():
+            fx, fy, h, r = seen(n, cam, 1); c, q = cut(src, a, b); bb = box(q); off, m = fit(c, q, bb, h); lit = None
+            if src == 'off': cl, ql = cut('lit', a, b); cl = np.where(ql[..., None] > .6, cl, c); lit = fit(cl, q, bb, h)[0]
+            x0, x1, y0, y1 = bb; foot = np.nonzero(q[y1 - max(4, (y1 - y0) // 40)] > .5)[0].mean(); BE[n] = (off, lit, m, round(fx - (foot - x0) * h / (y1 - y0)), round(fy + 1 - m.shape[0]), fx, fy, r)
+        c, q = cut('heap'); BE['heap'] = fit(c, q, box(q), 47 * f)
+    stone = np.clip((yy - 492) / 2, 0, 1) * np.clip((506 - yy) / 2, 0, 1)
+    hc, hq = BE['heap']; X, Y = round(bx - hc.shape[1] / 2), round(by + 6 - hc.shape[0]); rim = by + 2.6 * np.sqrt(np.clip(1 - ((xx - bx) / 22.5) ** 2, 0, 1)); c, q = full(hc * k, X, Y), full(hq, X, Y) * np.clip(rim - yy + .5, 0, 1) * (np.abs(xx - bx) < 22.5); z = z * (1 - q[..., None]) + c * q[..., None]; solid = np.maximum(solid, q)
+    for n in sorted(SET, key=lambda n: -PLAN[n][1]):
+        off, lit, m, X, Y, fx, fy, r = BE[n]; col = shine(lit, off * k, glow) if lit is not None and glow else off * k * .9; z *= (1 - stone * .3 * np.exp(-np.clip(np.hypot((xx - fx) / (r * 1.2), (yy - fy + 1) / 2.4) - .8, 0, 9) ** 2 / .4))[..., None]
+        if glow and n != 'pot': hue = (lit * m[..., None]).reshape(-1, 3).sum(0) / m.sum(); g = np.exp(-np.hypot((xx - fx) / (r * 2.1), (yy - fy) / 7) ** 2 * 1.1) * stone * glow * .36; z = 255 - (255 - z) * (1 - g[..., None] * hue / 255)
+        c, q = full(col, X, Y), full(m, X, Y); z = z * (1 - q[..., None]) + c.clip(0, 255) * q[..., None]; solid = np.maximum(solid, q)
+    return z, solid
+def balconies():
+    for t in ('morning', 'afternoon', 'evening', 'night', 'dull-afternoon', 'dull-evening'):
+        a = np.asarray(Image.open(f'{P}balcony-e-{t}.webp').convert('RGB')).astype(float); z, solid = balcony(a, GLOW.get(t, 0)); save(z, f'balcony-e-xmas-{t}')
+        if t in ('evening', 'night', 'dull-evening'): save(balcony(a, 0)[0], f'balcony-e-xmas-off-{t}')
+    Image.fromarray((solid * 255).clip(0, 255).astype('uint8')).save(f'{H}/renders/xmas-balcony-e.png'); print('balcony-e')
+if __name__ == '__main__' and sys.argv[1:] == ['balcony']: balconies(); sys.exit()
 if __name__ == '__main__' and sys.argv[1:] == ['kitchen']: kitchens(); sys.exit()
 if __name__ == '__main__':
     op = lambda v, t: np.asarray(Image.open(f'{P}{v}-{t}.webp').convert('RGB')).astype(float)
@@ -119,5 +142,5 @@ if __name__ == '__main__':
         z, m, solid, k = compose(op('living-e', t), GLOW.get(t, 0)); save(z, f'living-e-xmas-{t}'); zo, mo = door(op('office-n', t), GLOW.get(t, 0), k); save(zo, f'office-n-xmas-{t}'); print(t, 'light', k.round(2), flush=True)
         if t in ('night', 'dull-evening'): z, _, _, k = compose(op('living-e', t), 0); save(z, f'living-e-xmas-off-{t}'); save(door(op('office-n', t), 0, k)[0], f'office-n-xmas-off-{t}')
     for v, q in (('living-e', solid), ('office-n', mo)): Image.fromarray((q * 255).clip(0, 255).astype('uint8')).save(f'{H}/renders/xmas-{v}.png')          # (where the things themselves are: make-flash.py)
-    kitchens()
+    kitchens(); balconies()
     Image.fromarray(((m > .004) * 255).astype('uint8')).save(H + '/renders/xmas-touched.png')

@@ -25,9 +25,13 @@
 /* (the music room's window) */
 .face[data-face='music-s'] b { display: block; -webkit-mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; }
 /* (the balcony's picture is cut out: the room's light on the room only; the view behind it has its own, outside.scss) */
-.face[data-face='bed-w'] i { -webkit-mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; }
-.face[data-face='kitchen-w'] i { -webkit-mask: url(/rooms/kitchen-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/kitchen-w-mask.png) 0 0 / 100% 100%; }
-.face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
+.face:is([data-face='bed-w'], [data-face='living-w'], [data-face='kitchen-w'], [data-face^='balcony-']:not([data-face='balcony-e'])) i { -webkit-mask: var(--cut) 0 0 / 100% 100%; mask: var(--cut) 0 0 / 100% 100%; }
+.face[data-face='bed-w'] { --cut: url(/rooms/bed-w-mask.png); }
+.face[data-face='kitchen-w'] { --cut: url(/rooms/kitchen-w-mask.png); }
+.face[data-face='balcony-w'] { --cut: url(/rooms/balcony-w-mask.png); }
+.face[data-face='balcony-n'] { --cut: url(/rooms/balcony-n-mask.png); }
+.face[data-face='balcony-s'] { --cut: url(/rooms/balcony-s-mask.png); }
+.face[data-face='living-w'] { --cut: url(/rooms/living-w-mask.png); }
 /* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
 .face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }
 /* a light behind the novels, breathing: three slow pulses in five seconds, never quite out between them (make-novels-glow.py) */

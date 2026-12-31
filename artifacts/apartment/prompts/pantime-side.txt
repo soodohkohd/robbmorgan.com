@@ -1,0 +1,4 @@
+Use your built-in image generation tool to make ONE image by editing the first attached image. Do not write code to make the image, and do not browse.
+Image 1 is a photograph of a coast in daytime. Image 2 shows parts of the very same view at another hour (ignore its flat grey areas): its light, sky colour, sea colour and shadow are exactly what is wanted.
+Relight image 1 to that hour. It must be the SAME photograph by the same locked-off camera. Image 2 is the view right next to it at that hour, without grey areas.: the horizon, coastline, beach, hills, town, every shrub and palm stay in exactly the same place, same size, same shape. Change only light and colour. The two must look like one photograph side by side. A cloudless sky: a smooth gradient, no clouds, no sun disc, no moon, no stars. No people, boats, birds, text or watermark. A completely real photograph, soft and natural.
+Size 1536x1024, landscape.

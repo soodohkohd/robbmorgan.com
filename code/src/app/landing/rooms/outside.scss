@@ -15,6 +15,41 @@
 .plate.past { left: -57.42cqw; transform: scaleX(-1); clip-path: inset(0 0 0 0); }
 @keyframes come { from { opacity: 0; } }
 
+/* ---- standing at the balcony's rail: the whole coast, and no roof: 206 rows more of the sky, in its true height (elsewhere it is drawn taller: here the
+   moon is seen, and it is round) ---- */
+:host(.rail) .plate, .plate.all { left: -1.216cqw; top: -5.405cqw; width: 102.482cqw; height: 49.694cqw; }
+:host(.rail) .sky { top: -12.335cqw; height: 24.311cqw; transform: none; }
+/* (nothing before the palms' feet from here: they go down among the bushes) */
+:host(.rail) .world:has(> .palm) { top: 0; border-top: 12.108cqw solid transparent; -webkit-mask: linear-gradient(to bottom, #000 40.7cqw, transparent 42.3cqw) border-box; mask: linear-gradient(to bottom, #000 40.7cqw, transparent 42.3cqw) border-box; }
+/* (a hair wider than the view on both sides, as its pictures are: in a turn a line of nothing stood between two sides) */
+:host(:is(.rail, .north, .hillside)) .glass { overflow: visible; clip-path: inset(0 -0.15cqw); }
+:host(.rail) app-sky-sprites { scale: 1.003 1; }
+:host(.rail) .sky img { left: -0.15cqw; width: 100.3cqw; }
+:host(.rail) app-ocean-flow { clip-path: inset(0 -1px 0 0); }
+/* On the way out from the living room (rooms.ts stepOut) its roof goes by: the sky goes on above, and the clouds' upper edge there is soft. */
+.sky img.overhead { inset: auto; left: 0; top: -12.335cqw; width: 100%; height: 12.6cqw; object-fit: cover; object-position: 0 0; animation: none; }
+:host(.whole) .sky app-sky-sprites { -webkit-mask: linear-gradient(to bottom, transparent, #000 16%); mask: linear-gradient(to bottom, transparent, #000 16%); }
+/* (a view that is still being got ready: its clouds are simply there when it is turned to) */
+:host-context(.face.coming) app-sky-sprites { transition: none; }
+/* ... and along the coast to either side of it (the picture's own box, 1536 x 1024; only the part that shows past the end wall is there) */
+.along { position: absolute; left: -0.15%; top: -9.122%; width: 41.792%; height: 118.245%; animation: come 700ms ease both; }
+.along:first-of-type { animation: none; }
+:host(.hillside) .along { left: 58.62%; width: 41.53%; }
+.along.stars { left: -0.15%; width: 100.3%; height: 51.732%; opacity: 0; transition: opacity 1.2s ease; animation: none; }
+:host(.hillside) .along.stars { left: -0.15%; width: 100.3%; }
+:host(:is([data-wx='clear'], [data-wx='wind'])) .along.stars { opacity: 0.8; }
+:host(.north) app-ocean-flow { margin-top: 12.108cqw; }
+:host(.north) .corner { transform: translateY(12.108cqw) perspective(50cqw) translateZ(50cqw) rotateY(90deg) translateZ(-50cqw); }
+:host(:is(.north, .hillside)) .air { top: 12.108cqw; }
+.along.land { -webkit-mask: url(/rooms/coast-south-mask.png) 0 0 / 100% 100%; mask: url(/rooms/coast-south-mask.png) 0 0 / 100% 100%; animation: none; }
+/* (the desk's plane before its left edge, turned round that corner; far along the hillside the clouds thin away) */
+:host(.hillside) .corner.left {
+  left: -31.138cqw; width: 31.5cqw; top: -12.335cqw; height: 24.311cqw; transform-origin: 81.138cqw 23.892cqw; overflow: visible;
+  transform: translateY(12.108cqw) perspective(50cqw) translateZ(50cqw) rotateY(-90deg) translateZ(-50cqw);
+  -webkit-mask: linear-gradient(to right, transparent 30%, #000 85%); mask: linear-gradient(to right, transparent 30%, #000 85%);
+  app-sky-sprites { scale: 1.0116 1; transform-origin: 0 50%; }
+}
+
 /* ---- the window beside the desk: the desk's plane past its right edge, turned round the corner ---- */
 /* (from a hair LEFT of the view, as far as the room's own picture reaches: that sliver, without its weather, stood at the corner as a pale line) */
 :host(.pane) .glass { clip-path: polygon(-0.13% 0, 16.3% 0, 16.3% 57.1%, -0.13% 67.8%); }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, input, viewChild } from '@angular/core';
 import { seasonalShown } from '../../seasonal';
 import { onTick, steady } from '../scene-clock';
 import { COLORS, DIM_LEVEL, DIM_MS, HALLOWEEN } from './holiday-lights';
@@ -34,17 +34,31 @@ const BULBS: readonly { x: number; y: number; turn: number; c: number }[] = (() 
   return out;
 })();
 
+/** The same strand from where one stands at the rail (`from`, a view of the balcony): each bulb is the very one seen from the living room, looked up on the
+ *  rail (63.7 px a foot there, 21 ft north; the wire hangs 2.1 ft before the eye and as far under it as it does there). -> place and size, px of that view. */
+type From = 'living' | 'w' | 'n' | 's';
+function seen(from: From, x: number, y: number): { x: number; y: number; k: number } | null {
+  if (from === 'living') return { x, y, k: 1 };
+  const along = (x - 768) / 63.7, down = (y - 442) / 63.7, near = 2.12;
+  if (from === 'w') return { x: 768 + 768 * along / near, y: 442 + 768 * down / near, k: 768 / near / 63.7 };
+  const z = from === 'n' ? along : -along; if (z < 1.7) return null;
+  return { x: 768 + (from === 'n' ? -1 : 1) * 768 * near / z, y: 442 + 768 * down / z, k: 768 / z / 63.7 };
+}
+const FULL = [0, 79, 1536, 866] as const;
+
 @Component({
   selector: 'app-rail-lights',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@if (show()) { <div><canvas #c aria-hidden="true"></canvas></div> }`,
+  template: `@if (show()) { <div><canvas #c aria-hidden="true" [style.left.%]="box()[0] / 15.36" [style.top.%]="box()[1] / 10.24" [style.width.%]="box()[2] / 15.36" [style.height.%]="box()[3] / 10.24"></canvas></div> }`,
   styles: `
     /* (the picture's own box, as in rooms.scss) */
     div { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; pointer-events: none; }
-    canvas { position: absolute; left: ${BOX[0] / 15.36}%; top: ${BOX[1] / 10.24}%; width: ${BOX[2] / 15.36}%; height: ${BOX[3] / 10.24}%; }
+    canvas { position: absolute; }
   `,
 })
 export class RailLights {
+  readonly from = input<From>('living');
+  protected readonly box = computed(() => (this.from() === 'living' ? BOX : FULL));
   readonly show = computed(() => seasonalShown('christmas-lights') || this.halloween());
   private readonly halloween = computed(() => seasonalShown('halloween-lights'));
   private readonly c = viewChild<ElementRef<HTMLCanvasElement>>('c');
@@ -70,19 +84,20 @@ export class RailLights {
   }
 
   private draw(c: HTMLCanvasElement, g: CanvasRenderingContext2D, level: readonly number[], colors: readonly string[]): void {
-    const k = c.clientWidth * Math.min(devicePixelRatio || 1, 2) / BOX[2], w = Math.round(BOX[2] * k), h = Math.round(BOX[3] * k); if (!w) return;
+    const B = this.box(), from = this.from();
+    const k = c.clientWidth * Math.min(devicePixelRatio || 1, 2) / B[2], w = Math.round(B[2] * k), h = Math.round(B[3] * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -BOX[0] * k, -BOX[1] * k);
-    g.strokeStyle = '#142014'; g.lineWidth = 1.1; g.lineJoin = 'round'; g.beginPath(); WIRE.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -B[0] * k, -B[1] * k);
+    g.strokeStyle = '#142014'; g.lineWidth = 1.1; g.lineJoin = 'round'; g.beginPath(); let on = false; WIRE.forEach(([x, y]) => { const p = seen(from, x, y); if (!p) { on = false; return; } if (on) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); on = true; }); if (from === 'w') g.lineWidth = 5; else if (from !== 'living') g.lineWidth = 2.4; g.stroke();
     BULBS.forEach((b, i) => {
-      const l = level[i], color = colors[b.c];
-      g.save(); g.translate(b.x, b.y); g.rotate(b.turn); g.scale(RAIL.scale, RAIL.scale);
+      const l = level[i], color = colors[b.c], p = seen(from, b.x, b.y); if (!p || p.x < -90 || p.x > 1626) return;
+      g.save(); g.translate(p.x, p.y); g.rotate(from === 's' ? Math.PI - b.turn : b.turn); g.scale(RAIL.scale * p.k, RAIL.scale * p.k);
       const glow = g.createRadialGradient(9, 0, 0, 9, 0, 15); glow.addColorStop(0, color); glow.addColorStop(0.45, color + '66'); glow.addColorStop(1, color + '00');
       g.globalAlpha = l * 0.9; g.fillStyle = glow; g.fillRect(-6, -15, 30, 30);
       g.globalAlpha = 1; g.fillStyle = '#1d3a1f'; g.fillRect(-0.5, -2.3, 4.4, 4.6);
       g.fillStyle = color; g.fill(BULB!); g.fillStyle = `rgba(0,0,0,${(1 - l) * 0.65})`; g.fill(BULB!);
       g.fillStyle = `rgba(255,255,255,${0.55 * l})`; g.beginPath(); g.ellipse(8, -0.6, 2.6, 0.8, 0, 0, 6.3); g.fill(); g.restore();
     });
-    for (const [a, b] of FRAMES) g.clearRect(a, BOX[1], b - a, BOX[3]);
+    if (from === 'living') for (const [a, b] of FRAMES) g.clearRect(a, B[1], b - a, B[3]);
   }
 }

@@ -7,7 +7,7 @@ import { PLACES, VIEWS, same, type Dir, type Look, type Place, type Room } from 
 const VIEW = { x: 0, y: 120, w: 1200, h: 890 };                       // the drawing's viewBox
 const px = (x: number) => 140 + x * 20, py = (y: number) => 330 + y * 20;   // feet on the plan -> the drawing's units
 /** Where the camera of each room stands (feet), as in make-rooms.py; `turn`: its heading, clockwise from the sheet's top. */
-const STAND = { office: [6, 7], living: [21, 12], music: [6.7, 18.2], bed: [38.5, 5.7], kitchen: [24.5, 25.8] } as const;
+const STAND = { office: [6, 7], living: [21, 12], music: [6.7, 18.2], bed: [38.5, 5.7], kitchen: [24.5, 25.8], balcony: [21, 2.4] } as const;
 const TURN = { w: 0, n: 90, e: 180, s: 270 } as const;
 
 @Component({

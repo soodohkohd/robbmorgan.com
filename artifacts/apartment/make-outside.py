@@ -75,8 +75,10 @@ def bend(x0, y0, H_, W_):
     """The water inside the bend, for the moving water's own picture."""
     from PIL import ImageDraw
     im = Image.new('L', (W_, H_)); ImageDraw.Draw(im).polygon([(u - x0, v - y0) for u, v in [*COVE, (700, 206), (640, 206)]], fill=255); return np.asarray(im) > 0
-def water(name, box, hz, get, edge_deg):
-    """Textures for ocean-flow.ts, box in the view's own px (1:1). hz: the row the moving water begins."""
+def water(name, box, hz, get, edge_deg, join=None):
+    """Textures for ocean-flow.ts, box in the view's own px (1:1). hz: the row the moving water begins. `rail`: the wide sea carried on to the right, as from the
+    balcony's rail; `railn`: round the corner to the north of it (join: where the shore has to start at the corner). (coast/build.py)"""
+    bay, far = name in ('wide', 'rail'), name in ('wide', 'rail', 'railn')
     x0, y0, x1, y1 = box; a = get('afternoon'); r, gr, b = a[..., 0], a[..., 1], a[..., 2]; lum = a.mean(2)
     blue = (b > r + 16) & (b > gr - 6); foam = (lum > 140) & (r - b < 18); w = blue.copy()
     for _ in range(12): w |= foam & flow.grow(w, 3)
@@ -90,26 +92,30 @@ def water(name, box, hz, get, edge_deg):
     w = keep | (flow.shrink(flow.grow(keep, 9), 9) & (lum > 105)); w0 = w.copy(); H_, W_ = w.shape                       # (surf the colour test missed, not the palms)
     ys = np.where(w.any(0), H_ - 1 - np.argmax(w[::-1], 0), 0).astype(float); xs = np.arange(W_); e = np.array([np.percentile(ys[max(0, x - 40):x + 41], 85) for x in xs])
     edge = np.polyval(np.polyfit(xs, e, edge_deg), xs); edge += np.percentile(e - edge, 90)
-    if name == 'wide':
+    if far:
         # ONE smooth waterline: the traced edge had steps in it, and every wave was cut off at them (Robb, between the chair and
         # the table). The sand's own edge, medianed and smoothed; all water above it is in, but not the shore palms.
         # (a cubic through it: its little bends made S-shaped waves, and a shore palm at the right end curled them up)
         med = np.array([np.median(ys[max(0, x - 45):x + 46]) for x in xs]); ok = (med > 8) & (xs < 1135)
         for _ in range(4):
             fit = np.polyfit(xs[ok], med[ok], 3); ok &= np.abs(np.polyval(fit, xs) - med) < 7
-        edge = np.polyval(fit, xs) + 1.5; top = int(edge.argmax()); edge[top:] = edge[top]
+        edge = np.polyval(fit, xs) + 1.5; top = int(edge[:1220].argmax())
+        if bay: edge[top:] = edge[top]
+        if join is not None: edge = 193 + np.maximum(join - 193 - .2686 * xs, 10) - y0      # (straight on: coast/build.py has the same line)
         green = flow.shrink(flow.grow((gr > b + 6) & (lum < 128), 1), 1); below = np.arange(H_)[:, None] > edge[None]; palm = below & green
         while True:                                                     # (a palm stands ON the shore: dark patches out in the waves are waves)
             nx = flow.grow(palm, 1) & green
             if nx.sum() == palm.sum(): break
             palm = nx
         w = ~below & (np.arange(H_)[:, None] > hz - y0) & ~flow.grow(palm, 1) & (edge[None] > hz - y0 + 3)
-    shore = np.clip((edge[None] - np.arange(H_)[:, None]) / flow.SHORE_RANGE, 0, 1) * 255
-    show = g(flow.shrink(w, 1).astype(float), 1.1) * (np.clip((edge[None] - np.arange(H_)[:, None]) / 5, 0, 1) if name == 'wide' else 1) * np.clip((np.arange(y0, y1) - hz) / 10, 0, 1)[:, None]
+    # (round the corner the beach runs straight away from the eye: every front with it, narrower and narrower toward the horizon)
+    apart = 1 if name != 'railn' else ((edge[0] + y0 - 193) / np.maximum(edge + y0 - 193, 12))[None]
+    shore = np.clip((edge[None] - np.arange(H_)[:, None]) * apart / flow.SHORE_RANGE, 0, 1) * 255
+    show = g(flow.shrink(w, 1).astype(float), 1.1) * (np.clip((edge[None] - np.arange(H_)[:, None]) / 5, 0, 1) if far else 1) * np.clip((np.arange(y0, y1) - hz) / 10, 0, 1)[:, None]
     shadeless = np.zeros_like(show)
-    if name == 'wide': shore, show, shadeless = cove(x0, y0, H_, W_, shore, show, hz)
+    if bay: shore, show, shadeless = cove(x0, y0, H_, W_, shore, show, hz)
     # (it eases out at the sides of its box: beside it the still plate carries on)
-    side = np.minimum(xs + 1, W_ - xs) / 14 if name == 'wide' else np.ones(W_); show = show * np.clip(side, 0, 1)[None]
+    side = np.minimum(xs + 1, W_ - xs) / 14 if name == 'wide' else (xs + 1) / 14 if name == 'rail' else np.ones(W_); show = show * np.clip(side, 0, 1)[None]
     Image.fromarray(np.dstack([show * 255, shore, shadeless * 255]).astype('uint8'), 'RGB').save(f'{P}ocean/{name}-mask.png', optimize=True)
     if name == 'wide':       # the bay's water alone, for the fireworks' reflections (WIDE_REFL in fireworks.ts: scene px 290, 205, 660 x 215)
         al = np.zeros((215, 660)); al[y0 - 205:] = np.maximum(show, 0)[:420 - y0, :660]; fade = np.clip((660 - np.arange(660)) / 60, 0, 1)[None]
@@ -118,8 +124,8 @@ def water(name, box, hz, get, edge_deg):
         sea = (full[..., 2] > full[..., 0] + 22) & (full[..., 2] > full[..., 1] - 4); sea[:2] = False; sea[75:] = False; sea = flow.grow(flow.shrink(flow.shrink(flow.grow(sea, 1), 1), 2), 2)
         al = np.maximum(al, g(sea.astype(float), 1.2))
         z = Image.new('RGBA', (660, 215), (255, 255, 255, 0)); z.putalpha(Image.fromarray((al * fade * 255).clip(0, 255).astype('uint8'))); z.save(f'{P}rooms/bay-mask.png', optimize=True)
-    if name == 'wide': w0 = w0 | flow.shrink(bend(x0, y0, H_, W_), 1); w = w | flow.shrink(bend(x0, y0, H_, W_), 1)
-    tx = {t: flow.paint_out(get(t), flow.shrink(w0 if name == 'wide' else w, 2)) for t in T}; la = tx['afternoon'].mean(2)
+    if bay: w0 = w0 | flow.shrink(bend(x0, y0, H_, W_), 1); w = w | flow.shrink(bend(x0, y0, H_, W_), 1)
+    tx = {t: flow.paint_out(get(t), flow.shrink(w0 if far else w, 2)) for t in T}; la = tx['afternoon'].mean(2)
     white = np.clip((la - 150) / 45, 0, 1) * np.clip((84 - (tx['afternoon'][..., 2] - tx['afternoon'][..., 0])) / 40, 0, 1)
     fw = np.clip(g(white * (shore < flow.FOAM_ZONE / flow.SHORE_RANGE * 255), 1.5), 0, 1); src = (flow.shrink(w, 3) & (fw < .1)).astype(float)
     for t in T:
@@ -128,7 +134,7 @@ def water(name, box, hz, get, edge_deg):
             den = g(src, rad); e2 = np.dstack([g(z[..., c] * src, rad) for c in range(3)]) / np.maximum(den, 1e-4)[..., None]; loc = e2 if loc is None else np.where((have > .08)[..., None], loc, e2); have = den if rad == 16 else np.maximum(have, den)
         loc = np.where((have > .01)[..., None], loc, z); det = z - np.dstack([g(z[..., c], 3) for c in range(3)])
         calm = z * (1 - fw[..., None]) + (loc + .5 * det) * fw[..., None]; im8(z).save(f'{P}ocean/{name}-water-{t}.webp', 'webp', quality=90, method=6); im8(calm).save(f'{P}ocean/{name}-calm-{t}.webp', 'webp', quality=90, method=6)
-    print(name, 'shore', [(x0 + int(x), y0 + int(edge[x])) for x in range(0, W_, max(1, W_ // 6))])
+    print(name, 'shore', [(x0 + int(x), y0 + int(edge[x])) for x in range(0, W_, max(1, W_ // 6))]); return y0 + float(edge[-1])
 # where the bare pots' picture is used: round the two plants, eased in (never over the window's post)
 PLOT = np.zeros((1024, 1536)); PLOT[552:712, 236:397] = 1; PLOT[526:700, 494:660] = 1; PLOT = np.clip(g(PLOT, 2), 0, 1)[..., None]
 def leaf_matte(): return np.maximum(*[np.load(f'{H}/renders/plant-{n}.npy').astype(float) for n in (1, 2)])       # (make-plants.py, run before this)
