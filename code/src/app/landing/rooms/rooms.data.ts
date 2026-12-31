@@ -66,7 +66,9 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'living-photo-2', label: 'Photos', box: [75.67, 17, 15.33, 35.7], route: '/photos' },
     ] },
     e: { name: 'the kitchen', things: [
-      { key: 'door-front', label: 'Front door', box: [65.44, 29.4, 2.46, 33.3], shut: true },
+      { key: 'door-front', label: 'Front door', box: [65.35, 28.06, 3.25, 34.7], shut: true },
+      { key: 'door-laundry', label: 'Laundry', ...traced('70,27.6 73.1,25.5 73.1,66.5 70,63'), shut: true },
+      { key: 'door-guest-bath', label: 'Guest bath', ...traced('75.2,23.8 81.6,19.3 81.6,75.5 75.2,69.05'), shut: true },
     ] },
     n: { name: 'the bedroom door', things: [
       { key: 'living-photo-3', label: 'Photos', box: [20, 22.2, 12.26, 28.7], route: '/photos' },

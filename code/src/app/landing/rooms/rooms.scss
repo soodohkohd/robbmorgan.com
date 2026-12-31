@@ -90,10 +90,12 @@
 .thing polygon { pointer-events: all; fill: transparent; stroke: rgba(242, 201, 120, 0.9); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-opacity: 0; transition: stroke-opacity 260ms ease, fill 260ms ease; }
 .thing.shaped:is(:hover, :focus-visible) polygon { stroke-opacity: 1; fill: rgba(242, 201, 120, 0.08); }
 .thing.shaped:is(:hover, :focus-visible) svg { filter: drop-shadow(0 0 7px rgba(242, 201, 120, 0.55)); }
+/* (a door that does not open yet, seen at an angle: as faint as the others) */
+.thing.shut.shaped:is(:hover, :focus-visible) polygon { stroke-opacity: 0.35; fill: transparent; }
 /* (the doors: only the words, no frame drawn in the open air) */
 .thing.bare:is(:hover, :focus-visible) { box-shadow: none; }
 .thing.shut { cursor: default; }
-.thing.shut:is(:hover, :focus-visible) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.3); }
+.thing.shut:not(.shaped):is(:hover, :focus-visible) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.3); }
 
 .turn, .map {
   position: absolute; z-index: 3; display: flex; align-items: center; gap: 0.5em; height: 48px; padding: 0 12px; border: 0; border-radius: 24px;

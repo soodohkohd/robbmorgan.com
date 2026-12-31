@@ -191,7 +191,7 @@ def pendant(a, v, src):
     a[Y:Y + h, X:X + w, :3] = a[Y:Y + h, X:X + w, :3] * (1 - m) + c * m
 def globes(a, W0=1536):
     """office-n: the kitchen's globe (right) through the doorway are lit by day too, as they are in the kitchen: the evening's, a little whiter."""
-    e = np.asarray(Image.open(f'{HERE}/views/office-n-evening.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) * np.array([1.02, 1.12, 1.3]); yy, xx = np.mgrid[:H, :W]
+    e = np.asarray(Image.open(f'{HERE}/views/office-n-evening.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) * np.array([1.06, 1.02, 1.12]); yy, xx = np.mgrid[:H, :W]
     d = np.hypot(xx - 1416.5, yy - 248) - 18.3; m = (np.clip(.5 - d, 0, 1) * (xx < 1412))[..., None]; a[:] = a * (1 - m) + np.maximum(a, e.clip(0, 250)) * m      # (the glass alone, cut by the door jamb)
 def lamp_back(a, raw, t):
     """living-n: the pendant hangs in FRONT of the photo's upper right corner; the mount was laid over it (Robb)."""

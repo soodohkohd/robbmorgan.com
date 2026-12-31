@@ -159,7 +159,7 @@ def balcony():
         col = np.where(((m < .97) | bar)[..., None], near * q + dark * (1 - q), a)
         # the top rail's highlight: a running median along it (dark ticks were left where the key had broken it)
         strip = col[508:520, 444:1310].copy(); pad = np.pad(strip, ((0, 0), (35, 35), (0, 0)), 'edge'); col[508:520, 444:1310] = np.median(np.lib.stride_tricks.sliding_window_view(pad, 71, 1), -1)
-        TONE[t] = tone.gain(col, 'living-w', t); col = tone.lay(col.astype(float).copy(), TONE[t])
+        TONE[t] = tone.gain(col, 'living-w', t); col = tone.lay(col.astype(float).copy(), TONE[t], tone.shade(col, 'living-w') @ [.3, .59, .11])
         Image.fromarray(np.dstack([col, m * 255]).clip(0, 255).astype('uint8'), 'RGBA').save(f'{P}rooms/living-w-{t}.webp', 'webp', quality=88, method=6)
     # the sliding doors' two meeting stiles, with their handles: from the picture with the doors closed (views/doors-closed.png)
     shut = op(f'{H}/views/doors-closed.png'); steel = lambda z: z[300:480, 402:432].reshape(-1, 3).mean(0) + 2; day = steel(op(f'{H}/views/living-w-afternoon.png'))

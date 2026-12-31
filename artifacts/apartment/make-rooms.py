@@ -258,7 +258,7 @@ def build():
     model('tea_set_01', 23.2, 31.2, 5.33, 0, .75); model('ceramic_vase_02', 26.5, 31.2, 5.33); model('brass_vase_01', 28.4, 31.25, 5.33, 0, .5); model('wooden_bowl_01', 29.8, 31.2, 5.33, 0, .9)
     model('ceramic_vase_01', 22.4, 31.2, 6.63, 0, .8); model('wicker_basket_01', 25, 31.2, 6.63); model('potted_plant_04', 27.4, 31.2, 6.63); 
     box(20.4, 21.9, .1, 27.6, 23.9, 2.9, WALNUT); box(20.2, 21.4, 2.9, 27.8, 24.2, 3.05, STONE, .015)
-    for x in (21.5, 23.2, 24.9, 26.5): model('bar_chair_round_01', x, 20.7, 0, 180, .95)
+    for x in (21.5, 23.2, 24.9, 26.5): model('bar_chair_round_01', x, 20.7, 0, 0, 1.12)      # (backs toward the living room, Robb)
     model('wooden_bowl_01', 24.2, 22.7, 3.05)
     for x in (21.8, 24, 26.2): model('modern_ceiling_lamp_01', x, 22.8, 6.0, 0, .96)
     model('modern_ceiling_lamp_01', 28.2, 16.3, 5.8, 0, 1.02)
