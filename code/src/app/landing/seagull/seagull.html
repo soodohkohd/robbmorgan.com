@@ -3,10 +3,10 @@
 
 <!-- Every window pane: tap it (knock sound); two quick taps scare the gull.
      Under the hotspots in DOM order, so the desk objects still click through. -->
-<div class="glass glass-left" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
-<div class="glass glass-top" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
-<div class="glass glass-mid" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
-<div class="glass glass-right" (pointerdown)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-left" (pointerdown)="tapGlass($event)" (click)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-top" (pointerdown)="tapGlass($event)" (click)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-mid" (pointerdown)="tapGlass($event)" (click)="tapGlass($event)" aria-hidden="true"></div>
+<div class="glass glass-right" (pointerdown)="tapGlass($event)" (click)="tapGlass($event)" aria-hidden="true"></div>
 
 <div class="layer" aria-hidden="true">
   @if (phase() !== 'away') {

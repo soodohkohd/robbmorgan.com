@@ -222,3 +222,4 @@
 /* The link goes back to the room it was left from; phones have no rooms, only the desk's cards. */
 .to-desk { display: none; }
 @media (max-width: 759px) { .to-home { display: none; } .to-desk { display: inline; } }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) { .to-home { display: inline; } .to-desk { display: none; } }

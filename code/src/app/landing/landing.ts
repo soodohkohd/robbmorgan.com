@@ -34,6 +34,7 @@ import { Sailboat } from './sailboat/sailboat';
 import { DeskTerminal } from './desk-terminal/desk-terminal';
 import { Rooms, atDesk, inOffice, mapOpen } from './rooms/rooms';
 import type { Look } from './rooms/rooms.data';
+import { fillPhone, phoneWide } from './screen';
 import { Seagull } from './seagull/seagull';
 import { WeatherFx, type Weather } from './weather/weather';
 import { SanDiegoWeather } from './weather/san-diego-weather.service';
@@ -659,6 +660,13 @@ export class Landing {
     // New Year's: an open terminal closes when the countdown starts (it would cover it)
     effect(() => { if (this.monitorLocked()) untracked(() => this.terminalOpen.set(false)); });
     this.scheduleRadioHint();
+    // a phone on its side: the scene fills it, and starts a little way down (what does not fit is mostly sky)
+    effect(stop => { if (phoneWide()) stop(fillPhone()); });
+    effect(() => {
+      if (!phoneWide() || !this.sceneReady()) return;
+      const down = () => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.4);
+      requestAnimationFrame(down); setTimeout(down, 350);      // (once more when the phone has done turning)
+    });
 
     // Seed slot A with the initial scene; slot B gets a 1x1 blank
     // until it picks up its first real src on the first swap.

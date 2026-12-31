@@ -132,3 +132,4 @@
   .hint { display: none; }
   .input input { font-size: 16px; } /* no iOS focus-zoom */
 }
+@media (pointer: coarse) { .input input { font-size: 16px; } }

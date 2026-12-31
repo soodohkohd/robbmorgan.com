@@ -119,4 +119,26 @@
 .turn.busy, .map.busy { opacity: 0; pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 759px) { :host { display: none; } }
+/* a phone on its side (styles.scss has the rest): the views scroll with the page, the buttons stay on the screen. (A container
+   holds what is `fixed` inside it: here the faces are the container, not the host) */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  :host { display: block; container-type: normal; }
+  .faces { container-type: inline-size; }
+  .edge { display: none; }
+  .turn, .map { position: fixed; height: 40px; padding: 0 9px; font-size: 12px; background: rgba(20, 13, 8, 0.45); }
+  .turn { top: calc(50% - 20px); }
+  .turn.left { left: max(10px, env(safe-area-inset-left)); }
+  .turn.right { right: max(10px, env(safe-area-inset-right)); }
+  .map { left: max(10px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); }
+  .map.scene-btn { right: max(10px, env(safe-area-inset-right)); }
+  .turn svg, .map svg { width: 20px; height: 20px; }
+  .turn span { display: none; }
+  .thing span { font-size: 11px; padding: 0.3em 0.7em; }
+  :host-context(.stage.hints) .thing span { opacity: 1; }
+  /* (three narrow doors in a row: their names one under the other) */
+  .thing[data-thing='door-front'] span { top: 22%; }
+  .thing[data-thing='door-guest-bath'] span { top: 66%; }
+  :host-context(.stage.hints) .thing:not(.shaped):not(.bare) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.7), 0 0 20px 2px rgba(242, 201, 120, 0.25); }
+  :host-context(.stage.hints) .thing.shaped polygon { stroke-opacity: 0.8; }
+}
 @media (prefers-reduced-motion: reduce) { .face > img, .record i { animation: none; } .doors s { transition: none; } }

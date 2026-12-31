@@ -1,0 +1,13 @@
+{
+  "name": "Robb Morgan",
+  "short_name": "Robb Morgan",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#150c08",
+  "theme_color": "#150c08",
+  "icons": [
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

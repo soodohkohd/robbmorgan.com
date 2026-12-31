@@ -15,6 +15,7 @@ import { Plants } from './plants';
 import { RoofGarland } from './roof-garland';
 import { RoomMusic } from './room-music';
 import { knock } from '../knock';
+import { cards, isTap, phoneWide } from '../screen';
 import { LAMPS, VIEWS, onGlass, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
 
 /* Look round from the desk, and walk through the open doors.
@@ -27,6 +28,8 @@ import { LAMPS, VIEWS, onGlass, isDesk, same, turned, type Look, type Room, type
  * Where you are looking is module scope: a certificate opened from the wall comes back to the wall, not to the desk. */
 const look = signal<Look>(devLook() ?? { room: 'office', dir: 'w' });
 /** Is the visitor at the desk itself (not looking elsewhere, not on the way)? The desk's own keys and taps ask this. */
+/** The views that have shown what can be tapped in them. */
+const hinted = new Set<string>();
 export const atDesk = computed(() => isDesk(look()));
 /** In the office at all, whichever way they look: what lies on the desk is heard there and nowhere else. */
 export const inOffice = computed(() => look().room === 'office');
@@ -109,7 +112,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
     <p class="sr" aria-live="polite">{{ said() }}</p>
   `,
   styleUrl: './rooms.scss',
-  host: { '(pointerdown)': 'onTap($event)', '(document:keydown)': 'onKey($event)', '[class.away]': '!atDesk() || busy()' },
+  host: { '(pointerdown)': 'onTap($event)', '(click)': 'onTap($event)', '(document:keydown)': 'onKey($event)', '[class.away]': '!atDesk() || busy()' },
 })
 export class Rooms {
   time = input.required<TimeOfDay>();
@@ -130,6 +133,8 @@ export class Rooms {
   private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private analytics = inject(Analytics);
   private cdr = inject(ChangeDetectorRef);
+  /** Show for so long what can be tapped (a phone on its side only). */
+  private hint: ((ms: number) => void) | null = null;
   private radio = inject(AmbientAudioService);
   protected music = inject(RoomMusic);
   protected atDesk = atDesk;
@@ -176,10 +181,33 @@ export class Rooms {
     });
     // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
     effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
+    // A PHONE ON ITS SIDE: a swipe turns the head, and as no finger hovers, what can be tapped shows itself for a moment: in
+    // each view the first time it is seen, and whenever something that does nothing is tapped.
+    effect(stop => {
+      if (!phoneWide()) return;
+      const stage = this.host.parentElement!; let t: ReturnType<typeof setTimeout> | undefined, from: { x: number; y: number; at: number; id: number } | null = null;
+      const show = (ms: number) => { clearTimeout(t); stage.classList.add('hints'); t = setTimeout(() => stage.classList.remove('hints'), ms); };
+      this.hint = show;
+      const own = (el: Element) => el.closest('input, dialog, .time-picker, .picker-away');
+      const down = (e: PointerEvent) => { from = e.isPrimary && !own(e.target as Element) ? { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId } : null; };
+      const up = (e: PointerEvent) => {
+        if (!from || e.pointerId !== from.id) return;
+        const x = e.clientX - from.x, y = e.clientY - from.y, quick = e.timeStamp - from.at < 900; from = null;
+        if (quick && Math.abs(x) > 44 && Math.abs(x) > 1.5 * Math.abs(y)) { stage.classList.remove('hints'); this.turn(x < 0 ? 1 : -1); }
+      };
+      const lost = () => { from = null; };                       // (the browser has taken the finger, to scroll)
+      const click = (e: MouseEvent) => { if (!(e.target as Element).closest('button, a, .glass') && !own(e.target as Element)) show(2200); };
+      stage.addEventListener('pointerdown', down); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', lost); stage.addEventListener('click', click);
+      stop(() => { this.hint = null; clearTimeout(t); stage.classList.remove('hints'); stage.removeEventListener('pointerdown', down); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', lost); stage.removeEventListener('click', click); });
+    });
+    effect(stop => {
+      const l = look(), id = `${l.room}-${l.dir}`; if (!phoneWide() || this.busy() || !this.enabled() || hinted.has(id)) return;
+      const t = setTimeout(() => { hinted.add(id); this.hint?.(2600); }, isDesk(l) ? 900 : 200); stop(() => clearTimeout(t));
+    });
     // The views either side of this one, ready before they are asked for.
     let t: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
-      const l = look(), time = this.time(); this.dull(); if (!this.ready() || matchMedia('(max-width: 759px)').matches) return;      // (phones have the cards, no rooms)
+      const l = look(), time = this.time(); this.dull(); if (!this.ready() || cards()) return;      // (a phone held upright has the cards, no rooms)
       clearTimeout(t);
       t = setTimeout(() => untracked(() => {
         const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
@@ -275,7 +303,7 @@ export class Rooms {
         const x = i / N, t = x * x * x * (x * (6 * x - 15) + 10), a = Math.min(t, 1 - t) * sides * 90, c = Math.min(45, a) * Math.PI / 180;
         return { t, zoom: 1.01 * (Math.cos(c) + Math.sin(c)) - 0.01 * (1 - Math.min(1, a / 10)) };
       });
-      const h = this.host.clientHeight, at = way.findIndex(isDesk), from = way[0];
+      const h = this.host.clientWidth * 941 / 1670, at = way.findIndex(isDesk), from = way[0];
       // (a strip that carries the desk's sky and curtain on upward goes with it, for when the eyes come up)
       const above = at < 0 ? null : this.host.querySelector<HTMLElement>('.above'), who = above ? [...way.keys(), at] : [...way.keys()];
       const all = above ? [...els, above] : els;
@@ -376,8 +404,8 @@ export class Rooms {
   }
 
   /** A tap on any window's glass knocks, as on the desk's (Robb). */
-  onTap(ev: PointerEvent): void {
-    const el = ev.target as Element; if (this.busy() || this.atDesk() || el.closest('button, dialog, input')) return;
+  onTap(ev: MouseEvent): void {
+    const el = ev.target as Element; if (!isTap(ev) || this.busy() || this.atDesk() || el.closest('button, dialog, input')) return;
     const face = Array.from(this.host.querySelectorAll<HTMLElement>('.face:not(.coming)')).at(-1); if (!face) return;
     const r = face.getBoundingClientRect(); if (onGlass(face.dataset['face']!, (ev.clientX - r.left) / r.width * 100, (ev.clientY - r.top) / r.height * 100, doorsOpen())) knock();
   }

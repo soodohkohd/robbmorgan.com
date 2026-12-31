@@ -1,4 +1,5 @@
 import { knock } from '../knock';
+import { cards, isTap } from '../screen';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, input,
   isDevMode, signal, untracked, viewChild,
@@ -146,7 +147,7 @@ export class Seagull {
       this.later(Math.max(0, nextVisitAt - now), () => this.visit());
       // its pictures (1.2 MB), in hand well before it comes, but never in the way of the desk's own loading
       this.later(Math.max(4000, Math.min(20000, nextVisitAt - now - 12000)), () => {
-        if (matchMedia('(max-width: 759px)').matches) return;      // (phones have the cards, no windowsill)
+        if (cards()) return;      // (a phone held upright has the cards, no windowsill)
         for (const f of ['hover', 'hover-slow', 'hover-flare', 'takeoff', 'perched']) new Image().src = `/seagull/${f}.webp`;
       });
     }
@@ -380,7 +381,8 @@ export class Seagull {
 
   /* ---------- tapping on the glass ---------- */
 
-  tapGlass(ev: PointerEvent): void {
+  tapGlass(ev: MouseEvent): void {
+    if (!isTap(ev)) return;
     knock();
     const now = Date.now();
     const double = now - this.lastTap < DOUBLE_TAP_MS;
