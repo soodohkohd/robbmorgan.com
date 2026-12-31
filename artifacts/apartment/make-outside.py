@@ -39,6 +39,27 @@ def plates(P_):
     m = g(land.astype(float), 1.0); y0, y1 = int((Y0 + 150) * K), int((Y1 + 150) * K)
     for t in T:
         rgba = np.dstack([P_[t], m * 255])[y0:y1]; Image.fromarray(rgba.clip(0, 255).astype('uint8'), 'RGBA').save(f'{P}rooms/out-{t}.webp', 'webp', quality=86, method=6)
+COVE = [(560, 216), (530, 220), (497, 226.5), (470, 230), (447, 234.5), (425, 239.5), (407, 246), (394, 253), (387.5, 260), (388, 267), (393, 273), (407, 280.5), (437, 290), (467, 299), (513, 312.5), (567, 326), (633, 341), (700, 356)]
+def cove(x0, y0, H_, W_, shore, show, hz):
+    """The far end of the bay, where the beach bends round (Robb: the waves go on round the bend and a little way up the far beach, smaller, slowly, and in an
+    organic curve). NOT the distance to the nearest shore: between two arms so close together that comes to a point, and the point races. Each front is the
+    SHORE'S OWN CURVE moved out into the bay: at the bend straight out and not far (it is far off: narrow gaps, slow), along the near beach more and more up
+    the picture, until it is the plain distance. -> how far out each point is, where the layer shows, and where the fronts cast no shade (the mask's blue)."""
+    from scipy.interpolate import splprep, splev, griddata, PchipInterpolator
+    from PIL import ImageDraw
+    p = np.array([*COVE, (760, 368.5), (820, 379)], float); tck, _ = splprep(p.T, s=14); q = np.array(splev(np.linspace(0, 1, 260), tck)); n = 420; Y, X = np.mgrid[y0:y0 + H_, x0:x0 + n].astype(float)
+    nose = int(q[0].argmin()); along = np.where(np.arange(260) < nose, -(q[0] - q[0].min()), q[0] - q[0].min())             # px along x from the bend: < 0 the far beach, > 0 the near one
+    dx = PchipInterpolator([-190, -60, 0, 50, 130, 250, 340, 450], [.46, .5, .52, .46, .3, .1, 0, 0])(along); dy = PchipInterpolator([-190, -60, 0, 50, 130, 250, 340, 450], [.05, .07, -.02, -.17, -.36, -.8, -1, -1])(along)
+    out = np.arange(-24, 186, 3.); px = (q[0][None] + dx[None] * out[:, None]).ravel(); py = (q[1][None] + dy[None] * out[:, None]).ravel(); field = griddata((px, py), np.repeat(out, 260), (X, Y), 'linear')
+    field = np.where(np.isfinite(field), field, 185); im = Image.new('L', (n * 4, H_ * 4)); ImageDraw.Draw(im).polygon([((u - x0) * 4, (v - y0) * 4) for u, v in [*q.T, (820, 150), (560, 150)]], fill=255); inside = np.asarray(im.resize((n, H_), Image.BOX)) / 255.
+    ease = lambda v, a, b: (lambda z: z * z * (3 - 2 * z))(np.clip((v - a) / (b - a), 0, 1)); field = g(np.pad(field, 20, 'edge'), 2.2)[20:-20, 20:-20].clip(0, 185); t = ease(X, 610, 700)
+    shore = shore.astype(float); shore[:, :n] = (field * 255 / flow.SHORE_RANGE).clip(0, 255) * (1 - t) + shore[:, :n] * t
+    own = inside * np.clip(field / 6, 0, 1) * ease(Y, y0 + 5, y0 + 16) * (1 - ease(X, 445, 520) * (1 - ease(Y, 250, 272))) * (1 - ease(X, 480, 548)); show = show.copy(); show[:, :n] = np.maximum(own, show[:, :n] * ease(X, 440, 500))
+    return shore, show, 1 - ease(np.arange(x0, x0 + W_), 580, 800)[None].repeat(H_, 0)
+def bend(x0, y0, H_, W_):
+    """The water inside the bend, for the moving water's own picture."""
+    from PIL import ImageDraw
+    im = Image.new('L', (W_, H_)); ImageDraw.Draw(im).polygon([(u - x0, v - y0) for u, v in [*COVE, (700, 206), (640, 206)]], fill=255); return np.asarray(im) > 0
 def water(name, box, hz, get, edge_deg):
     """Textures for ocean-flow.ts, box in the view's own px (1:1). hz: the row the moving water begins."""
     x0, y0, x1, y1 = box; a = get('afternoon'); r, gr, b = a[..., 0], a[..., 1], a[..., 2]; lum = a.mean(2)
@@ -70,9 +91,11 @@ def water(name, box, hz, get, edge_deg):
         w = ~below & (np.arange(H_)[:, None] > hz - y0) & ~flow.grow(palm, 1) & (edge[None] > hz - y0 + 3)
     shore = np.clip((edge[None] - np.arange(H_)[:, None]) / flow.SHORE_RANGE, 0, 1) * 255
     show = g(flow.shrink(w, 1).astype(float), 1.1) * (np.clip((edge[None] - np.arange(H_)[:, None]) / 5, 0, 1) if name == 'wide' else 1) * np.clip((np.arange(y0, y1) - hz) / 10, 0, 1)[:, None]
+    shadeless = np.zeros_like(show)
+    if name == 'wide': shore, show, shadeless = cove(x0, y0, H_, W_, shore, show, hz)
     # (it eases out at the sides of its box: beside it the still plate carries on)
     side = np.minimum(xs + 1, W_ - xs) / 14 if name == 'wide' else np.ones(W_); show = show * np.clip(side, 0, 1)[None]
-    Image.fromarray(np.dstack([show * 255, shore, np.zeros_like(show)]).astype('uint8'), 'RGB').save(f'{P}ocean/{name}-mask.png', optimize=True)
+    Image.fromarray(np.dstack([show * 255, shore, shadeless * 255]).astype('uint8'), 'RGB').save(f'{P}ocean/{name}-mask.png', optimize=True)
     if name == 'wide':       # the bay's water alone, for the fireworks' reflections (WIDE_REFL in fireworks.ts: scene px 290, 205, 660 x 215)
         al = np.zeros((215, 660)); al[y0 - 205:] = np.maximum(show, 0)[:420 - y0, :660]; fade = np.clip((660 - np.arange(660)) / 60, 0, 1)[None]
         # (the moving water begins at row 256; the bay itself runs on up to the far shore's lights: its blue, down from row 207)
@@ -80,6 +103,7 @@ def water(name, box, hz, get, edge_deg):
         sea = (full[..., 2] > full[..., 0] + 22) & (full[..., 2] > full[..., 1] - 4); sea[:2] = False; sea[75:] = False; sea = flow.grow(flow.shrink(flow.shrink(flow.grow(sea, 1), 1), 2), 2)
         al = np.maximum(al, g(sea.astype(float), 1.2))
         z = Image.new('RGBA', (660, 215), (255, 255, 255, 0)); z.putalpha(Image.fromarray((al * fade * 255).clip(0, 255).astype('uint8'))); z.save(f'{P}rooms/bay-mask.png', optimize=True)
+    if name == 'wide': w0 = w0 | flow.shrink(bend(x0, y0, H_, W_), 1); w = w | flow.shrink(bend(x0, y0, H_, W_), 1)
     tx = {t: flow.paint_out(get(t), flow.shrink(w0 if name == 'wide' else w, 2)) for t in T}; la = tx['afternoon'].mean(2)
     white = np.clip((la - 150) / 45, 0, 1) * np.clip((84 - (tx['afternoon'][..., 2] - tx['afternoon'][..., 0])) / 40, 0, 1)
     fw = np.clip(g(white * (shore < flow.FOAM_ZONE / flow.SHORE_RANGE * 255), 1.5), 0, 1); src = (flow.shrink(w, 3) & (fw < .1)).astype(float)
@@ -202,7 +226,7 @@ def skies():
 if __name__ == '__main__':
     do = sys.argv[1:] or ['skies', 'pan', 'pane', 'balcony', 'palms']
     if 'pan' in do:
-        P_ = pans(); PAN.update(P_); plates(P_); b = (290, 244, 1510, 476)
+        P_ = pans(); PAN.update(P_); plates(P_); b = (290, 212, 1510, 476)      # (ocean-flow.ts has the same box)
         water('wide', b, 256, lambda t: np.asarray(im8(P_[t]).resize((1240, 827), Image.LANCZOS)).astype(float)[b[1] + 150:b[3] + 150, b[0] - X0:b[2] - X0], 3)
     if 'pane' in do: pane()
     if 'skies' in do: skies()

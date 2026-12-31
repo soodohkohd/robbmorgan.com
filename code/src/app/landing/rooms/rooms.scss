@@ -25,6 +25,7 @@
 /* (the music room's window) */
 .face[data-face='music-s'] b { display: block; -webkit-mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; }
 /* (the balcony's picture is cut out: the room's light on the room only; the view behind it has its own, outside.scss) */
+.face[data-face='bed-w'] i { -webkit-mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; }
 .face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
 /* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
 .face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }

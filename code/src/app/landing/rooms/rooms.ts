@@ -46,7 +46,7 @@ const level = (l: Look): number => isDesk(l) ? 19300 / 941 : l.room === 'office'
 
 /** Dev only: ?look=living-n */
 function devLook(): Look | null {
-  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music)-([nesw])/.exec(location.search) : null;
+  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music|bed)-([nesw])/.exec(location.search) : null;
   return m ? { room: m[1] as Room, dir: m[2] as Dir } : null;
 }
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -61,6 +61,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
           @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'bed-w') { <app-outside view="bed" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
           <!-- (the kitchen island's glass trees go out with the lamps; UNDER the dark of the dip) -->
           @if (weather() === 'storm' && f.xmas && (time() === 'evening' || time() === 'night')) { <img class="treeless" [src]="'/rooms/' + f.id + '-xmas-off-' + light() + '.webp'" alt="" /> }
@@ -170,13 +171,14 @@ export class Rooms {
   constructor() {
     // While looking elsewhere the desk is not drawn (its clocks run on, so nothing falls out of step).
     effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); });
+    // (The bedroom is the furthest from both: softer still than the living room. Robb.)
     // The radio stands in the office: from the living room it is music through an open door (clearest facing that door), and
     // in the music room, with a wall between, hardly there at all (Robb: even less), a little more facing the doorway. The songs of the music room the other way round.
     effect(() => {
       const l = look(), on = this.radio.playing();
       untracked(() => {
-        this.radio.setDistance(l.room === 'office' ? null : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
-        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
+        this.radio.setDistance(l.room === 'office' ? null : l.room === 'bed' ? { cut: l.dir === 's' ? 700 : 520, level: l.dir === 's' ? 0.09 : 0.06 } : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
+        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'bed' ? (l.dir === 's' ? 0.2 : 0.14) : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
       });
       void on;
     });
@@ -214,7 +216,7 @@ export class Rooms {
       clearTimeout(t);
       t = setTimeout(() => untracked(() => {
         const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
-        for (const n of next) if (!isDesk(n)) { void this.fetch(this.src(n, time)); if (n.room === 'living' && n.dir === 'w') void this.fetch(`/rooms/out-${time}.webp`); }
+        for (const n of next) if (!isDesk(n)) { void this.fetch(this.src(n, time)); if (n.room !== 'office' && n.dir === 'w' && n.room !== 'music') void this.fetch(`/rooms/out-${time}.webp`); }
       }), isDesk(l) ? 2500 : 200);
     });
     // A storm reaches every room: the flash comes in through the windows, and when the power dips the lights do too. The

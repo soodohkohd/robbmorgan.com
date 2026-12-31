@@ -25,12 +25,15 @@ import type { Weather, WorldStrike } from '../weather/weather';
  *  balcony  the living room looks the same way as the desk, 16 ft further along the wall. What is far away (sea, boat, plane,
  *           sky, coast) stands at the SAME place against the horizon; what is near moves to the left: the three palms and
  *           the birds. All of it is behind the room's cut-out picture. The horizon is 202 px lower in that view.
+ *  bed      the bedroom's window: the same, 33 ft along the wall. Its shade, curtains and sill hide what this world has no picture of.
  *  pane     the window beside the desk looks north: it shows the piece of the world PAST the desk's right edge, turned
  *           round the corner, exactly as the desk swings away in a turn. A boat leaving the desk's right edge comes in there. */
 const PX = 1 / 16.7;                                     // scene px -> cqw
 const PLATE = { x: 280, y: -90, w: 1240, h: 650 };       // rooms/out-<time>.webp (artifacts/apartment/make-outside.py)
 /** How much further left near things stand from the balcony, px: 15.8 ft of wall over their distance. */
 const PALM_SHIFT = -122, BIRD_SHIFT = -130;
+/** ... and from the bedroom, 33.3 ft along it. */
+const BED_PALMS = -257, BED_BIRDS = -274;
 /** The desk's three palms from here: crown hub, foot, size (their crowns are the picture of the middle one). */
 const PALMS = [
   { hub: [1128, 92], foot: [1096, 474], size: 1.12, flip: true, sway: 2.4, dur: 6, delay: 0 },
@@ -104,11 +107,11 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
   selector: 'app-outside',
   imports: [HillTrees, NgTemplateOutlet, OceanFlow, Sailboat, SkyPlane, SkySprites],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': 'view()', '[attr.data-time]': 'time()', '[attr.data-wx]': 'weather()', '[class.windy]': "weather() === 'wind' || weather() === 'storm'" },
+  host: { '[class]': 'west() ? "west " + view() : view()', '[attr.data-time]': 'time()', '[attr.data-wx]': 'weather()', '[class.windy]': "weather() === 'wind' || weather() === 'storm'" },
   template: `
     <div class="glass">
       <div class="seen">
-        @if (view() === 'balcony') {
+        @if (west()) {
           <div class="world">
             <div class="sky">@for (src of skies(); track src) { <img [src]="src" alt="" /> }<app-sky-sprites view="wide" [time]="time()" [starMinutes]="stars()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div>
             <ng-container *ngTemplateOutlet="planes" />
@@ -142,9 +145,9 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
         <svg class="bolt" #bolt viewBox="0 0 1670 941" preserveAspectRatio="none">@for (d of strike().bolt; track $index) { <path [attr.d]="d" [attr.stroke-width]="$first ? 1.7 : 0.9" [attr.opacity]="$first ? 1 : 0.7" /> }</svg>
       </div>
       <!-- the palms are NEAR: in front of the far haze (and of the lightning: silhouettes), with an even haze of their own (hazed) -->
-      @if (view() === 'balcony') {
+      @if (west()) {
         <div class="world">
-            @for (p of palms; track $index) {
+            @for (p of palms(); track $index) {
               <div class="palm" [style.left.cqw]="p.x" [style.top.cqw]="p.y" [style.rotate.deg]="p.lean" [style.--h]="p.h" [style.--dur]="p.dur" [style.--delay]="p.delay" [style.--late]="p.late">
                 <ng-container *ngTemplateOutlet="trunk; context: { $implicit: p, k: 0 }" />
               </div>
@@ -154,7 +157,7 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
       <div class="air"><canvas #rain></canvas></div>
     </div>
     @if (view() !== 'balcony') { <canvas #drops class="drops"></canvas> }
-    @if (view() === 'balcony') { <i class="hour mul"></i><i class="hour dodge"></i> }
+    @if (west()) { <i class="hour mul"></i><i class="hour dodge"></i> }
 
     <ng-template #planes>
       <app-sky-plane route="east" [open]="true" [time]="time()" [storm]="weather() === 'storm'" /><app-sky-plane route="west" [open]="true" [time]="time()" [storm]="weather() === 'storm'" />
@@ -190,7 +193,9 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
   styleUrl: './outside.scss',
 })
 export class Outside {
-  readonly view = input.required<'balcony' | 'pane' | 'south'>();
+  readonly view = input.required<'balcony' | 'bed' | 'pane' | 'south'>();
+  /** The windows that look the way the desk's does, further along the wall. */
+  protected readonly west = computed(() => this.view() === 'balcony' || this.view() === 'bed');
   readonly time = input.required<'morning' | 'afternoon' | 'evening' | 'night'>();
   readonly weather = input.required<Weather>();
   /** The picker's time (minutes) or null = live: where the stars stand. */
@@ -201,7 +206,7 @@ export class Outside {
   protected readonly flight = computed(() => (this.weather() === 'storm' ? null : this.state.birds()));
   protected readonly rough = computed(() => (this.weather() === 'storm' || this.weather() === 'wind' ? 1 : 0));
   protected readonly tint = computed(() => {
-    const air = AIR[`${this.weather()}-${this.time()}`]?.[this.view() === 'balcony' ? 0 : 1] ?? 'none';
+    const air = AIR[`${this.weather()}-${this.time()}`]?.[this.west() ? 0 : 1] ?? 'none';
     // (over the hillside no change at the sea's horizon: it drew a line across the hills)
     return this.view() === 'south' ? air.replace(/rgba\([^)]*\) 34\.\d%, /g, '') : air;
   });
@@ -209,30 +214,30 @@ export class Outside {
   /** The picture on show and, while a new time of day dissolves in over it, the one before. */
   private last: string[] = [];
   protected readonly plates = computed(() => {
-    const src = `/rooms/${{ balcony: 'out', pane: 'office-n', south: 'music-s' }[this.view()]}-${this.time()}.webp`;
+    const src = `/rooms/${{ balcony: 'out', bed: 'out', pane: 'office-n', south: 'music-s' }[this.view()]}-${this.time()}.webp`;
     return (this.last = this.last.at(-1) === src ? this.last : [...this.last.filter(s => s !== src).slice(-1), src]);
   });
   private lastSky: string[] = [];
   protected readonly skies = computed(() => { const src = `/sky/open-${this.time()}.webp`; return (this.lastSky = this.lastSky.at(-1) === src ? this.lastSky : [...this.lastSky.filter(s => s !== src).slice(-1), src]); });
-  protected readonly palms = PALMS.map((p, i) => {
+  protected readonly palms = computed(() => PALMS.map((p, i) => {
     // (the trunk's top is a little way up into the crown)
     const top = [p.hub[0] + 0.5, p.hub[1] + 48 * p.size], dx = top[0] - p.foot[0], dy = p.foot[1] - top[1];
-    return { ...p, x: (p.foot[0] + PALM_SHIFT) * PX, y: p.foot[1] * PX, h: `${(Math.hypot(dx, dy) * PX / 4).toFixed(3)}cqw`, lean: Math.atan2(dx, dy) * 180 / Math.PI, dur: `${p.dur}s`, delay: `${p.delay}s`, late: `${i * 0.7}s`, branches: branches(i + 11), bulbs: trunkBulbs(Math.hypot(dx, dy) / 4, i), nth: i * 7 };
-  });
+    return { ...p, x: (p.foot[0] + (this.view() === 'bed' ? BED_PALMS : PALM_SHIFT)) * PX, y: p.foot[1] * PX, h: `${(Math.hypot(dx, dy) * PX / 4).toFixed(3)}cqw`, lean: Math.atan2(dx, dy) * 180 / Math.PI, dur: `${p.dur}s`, delay: `${p.delay}s`, late: `${i * 0.7}s`, branches: branches(i + 11), bulbs: trunkBulbs(Math.hypot(dx, dy) / 4, i), nth: i * 7 };
+  }));
 
   protected readonly crownBulbs = CROWN_BULBS;
   protected readonly palmLights = computed(() => this.time() === 'night' && seasonalShown('palm-lights'));
 
   /** Fireworks over the bay: the desk's own show, copied frame by frame (its launch site is far off: the same place from here). */
-  protected readonly show = computed(() => (this.view() === 'balcony' && showTheme() ? fireworksShow() : null));
+  protected readonly show = computed(() => (this.west() && showTheme() ? fireworksShow() : null));
   private readonly fire = viewChild<ElementRef<HTMLCanvasElement>>('fire');
   private readonly water = viewChild<ElementRef<HTMLCanvasElement>>('water');
   /** The palms' two pictures, as they look through the air between here and them. */
   protected readonly pics = signal({ crown: 'none', trunk: 'none' });
   /** Drops on the window beside the desk (that glass, view px: down to the sill), as on the desk's own. */
   private readonly drops = viewChild<ElementRef<HTMLCanvasElement>>('drops');
-  private readonly glassBox = computed(() => (this.view() === 'south' ? [646, 359] : [272, 640]) as [number, number]);
-  private readonly beads_ = computed(() => (this.view() === 'south' ? new GlassDrops([[1, 0, 197, 357], [218, 0, 429, 357], [446, 0, 645, 357]], 0.5) : new GlassDrops([[2, 0, 271, 560], [2, 560, 150, 610]], 0.37)));
+  private readonly glassBox = computed(() => (this.view() === 'south' ? [646, 359] : this.view() === 'bed' ? [1150, 590] : [272, 640]) as [number, number]);
+  private readonly beads_ = computed(() => (this.view() === 'south' ? new GlassDrops([[1, 0, 197, 357], [218, 0, 429, 357], [446, 0, 645, 357]], 0.5) : this.view() === 'bed' ? new GlassDrops([[1, 0, 247, 588], [300, 0, 757, 588], [811, 0, 1149, 588]], 0.45) : new GlassDrops([[2, 0, 271, 560], [2, 560, 150, 610]], 0.37)));
   private get beads(): GlassDrops { return this.beads_(); }
   private readonly glow = viewChild.required<ElementRef<HTMLElement>>('glow');
   private readonly lit = viewChild.required<ElementRef<HTMLElement>>('lit');
@@ -242,7 +247,7 @@ export class Outside {
   constructor() {
     const gone = inject(DestroyRef);
     effect(stop => {
-      if (this.view() !== 'balcony') return;
+      if (!this.west()) return;
       const t = this.time(), air = AIR[`${this.weather()}-${t}`]?.[0], wet = this.weather() === 'rain' || this.weather() === 'storm';
       let old = false; stop(() => { old = true; });
       void Promise.all([hazed(`/rooms/palm-${t}.webp`, air, false, wet), hazed(`/rooms/palm-trunk-${t}.webp`, air, true, wet)]).then(([crown, trunk]) => { if (!old) this.pics.set({ crown, trunk }); });
@@ -252,7 +257,7 @@ export class Outside {
       const f = this.flight(); if (!f) return;
       this.host.querySelectorAll<HTMLElement>('.bird').forEach(el => {
         if (el.getAnimations().length) return;
-        const i = Number(el.dataset['i']), at = (p: { x: number; y: number }) => `translate(${p.x + (this.view() === 'balcony' ? BIRD_SHIFT * PX : 0)}cqw, ${p.y * 0.5635}cqw)`, [a, b] = birdPath(i, f.starts[i]);
+        const i = Number(el.dataset['i']), at = (p: { x: number; y: number }) => `translate(${p.x + (this.view() === 'bed' ? BED_BIRDS * PX : this.view() === 'balcony' ? BIRD_SHIFT * PX : 0)}cqw, ${p.y * 0.5635}cqw)`, [a, b] = birdPath(i, f.starts[i]);
         el.animate([{ transform: at(a) }, { transform: at(b) }], { duration: BIRDS_MS, fill: 'both' }).currentTime = Date.now() - f.started;
       });
     });
@@ -284,7 +289,7 @@ export class Outside {
     if (this.weather() !== 'storm') return;
     // (on the desk a bolt over the middle goes down behind the monitor: here it is seen all the way to the water)
     const bolt = s.ground && s.x > 35 && s.x < 63 && s.bolt.length ? [`${s.bolt[0]} l${(s.x % 7) - 3},22 l${5 - (s.x % 9)},21 l${(s.x % 5) - 2},${28}`, ...s.bolt.slice(1)] : s.bolt;
-    const pane = this.view() !== 'balcony';
+    const pane = !this.west();
     this.strike.set({ x: pane ? 0 : s.x, y: s.y, bolt: pane ? [] : bolt });
     const k = pane ? (s.x > 60 ? 0.9 : 0.55) : 1, frames = (g: number): Keyframe[] => s.beats.map(([offset, o]) => ({ offset, opacity: Math.min(1, o * g) })), t = { duration: s.dur };
     requestAnimationFrame(() => requestAnimationFrame(() => {

@@ -15,7 +15,7 @@ const CQW = 100 / 1670;
 export type SeaView = 'desk' | 'wide' | 'pane';
 const SEAS: Record<SeaView, { box: readonly [number, number, number, number]; horizon: number; files: string; water?: readonly [number, number, number, number] }> = {
   desk: { box: BOX, horizon: HORIZON, files: '' },
-  wide: { box: [290, 244, 1510, 476], horizon: 256, files: 'wide-' },
+  wide: { box: [290, 212, 1510, 476], horizon: 256, files: 'wide-' },
   pane: { box: [-3, 381, 272, 562], horizon: 393, files: 'pane-', water: [1640, 244, 444, 310] },
 };
 
@@ -53,6 +53,7 @@ uniform sampler2D tex, mask, calm;
 uniform float t;
 uniform vec2 size;
 uniform float horizon;
+uniform float bay;       // 1: the wide sea, whose mask says in blue where fronts cast no shade (the far end of the bay: a dark band ran before each wave. Robb)
 uniform vec3 foamColor;
 uniform float foamTint;
 uniform float warm;
@@ -102,7 +103,11 @@ void main() {
   //  wave either way, slowly, differently along the shore and with distance out, so some come in close behind one
   //  another and some far apart, and none is a ruled line)
   float wander = storm * (0.55 * noise(vec2(px.x * 0.0045 - t * 0.02, s * 0.011 + 5.0)) + 0.3 * noise(vec2(px.x * 0.013 + 9.0, s * 0.03 - t * 0.05)) - 0.42);
-  float w = u / SWELL_GAP + t / SWELL_PERIOD + bend + wander;
+  float away = bay * m.b, lit = 1.0 - away;       // away: 1 at the far end of the bay, 0 near by
+  float rough = clamp(storm * 2.5, 0.0, 1.0);     // (the wide sea is given 0.4 in wind and storm: that is a full gale here)
+  // (there a front wavers along its length, more in a rough sea: never a drawn curve)
+  float waver = away * (0.2 + 0.16 * rough) * (noise(px * vec2(0.05, 0.09) + vec2(t * 0.03, 2.0)) + 0.5 * noise(px * vec2(0.13, 0.22) - vec2(t * 0.05, 7.0)) - 0.75);
+  float w = u / SWELL_GAP + t / SWELL_PERIOD + bend + wander + waver;
   float k = floor(w), f = fract(w);                 // f = 0 at the front, growing seaward behind it
   // open water: each swell is a soft band of shade (its steep front) and
   // light (its back) sliding toward the beach
@@ -116,8 +121,9 @@ void main() {
   // (in a rough sea the SHADED side of a swell is held back, most of all far out toward the horizon: on the pale storm
   //  water a long dark band came and went there. Robb's red circle. The lit side keeps its strength.)
   float shade = mix(1.0, mix(0.18, 0.5, smoothstep(0.1, 0.6, d)), storm);
-  float sw2 = swell > 0.0 ? swell : swell * shade;
-  c *= 1.0 + SWELL_LIGHT * (1.0 + 0.5 * storm) * sw2 * out_sea * smoothstep(0.2, 0.75, noise(vec2((px.x + t * PEEL) * 0.012 + k * 5.3, k * 2.1)) + 0.25);
+
+  float sw2 = swell > 0.0 ? swell : swell * shade * lit;
+  c *= 1.0 + SWELL_LIGHT * (1.0 + 0.5 * storm) * sw2 * out_sea * lit * smoothstep(0.2, 0.75, noise(vec2((px.x + t * PEEL) * 0.012 + k * 5.3, k * 2.1)) + 0.25);
   // the surf: nearing the beach the front steepens into a WHITE CREST that
   // breaks, leaving foam that spreads behind it and fades. Each wave has its
   // own strength and breaks in patches along its length.
@@ -128,6 +134,8 @@ void main() {
   // foam-less copy), and builds again as the next wave comes in.
   float live = max(1.0 - smoothstep(0.06, 0.55, f), smoothstep(0.8, 1.0, f));
   live = mix(0.12, 1.0, live);                     // (no per-wave strength here: it changes where f wraps, and showed as a cut)
+  // (at the far end of the bay the foam-less water is a darker blue than the shallows: it ran before each wave as a dark band. Robb)
+  live = mix(live, 0.7 + 0.12 * live, away);
   c = mix(q, c, mix(1.0, live, smoothstep(FOAM_ZONE, FOAM_ZONE * 0.7, s)));
   float patchy = smoothstep(0.25, 0.7, noise(vec2((px.x + t * PEEL) * 0.022 + k * 13.1, k * 1.7)) + 0.35 * strength);
   // (near the beach in a rough sea the foam only THINS where it is patchy: gone altogether, the gap ran through the whole
@@ -149,6 +157,19 @@ void main() {
   // (storm: a deeper band of white behind each front; forced to zero before f wraps, see the note on cuts below)
   float body = smoothstep(0.0, 0.13, f) * exp(-pow(f / ((0.2 + 0.14 * rise) * (1.0 + 0.7 * storm)), 1.5)) * (1.0 - smoothstep(0.78, 0.97, f));
   float foam = smoothstep(0.12, 0.95, body * rise * strength * patchy * (1.9 + 1.3 * storm) * (0.45 + 0.9 * tex));
+  // THE FAR END OF THE BAY, some 600 m off: a wave is as large as the houses beside it say (Robb: neither a thick band nor a
+  // thin line). A soft strip a few px deep that comes up as a whole, faint at first, uneven in depth and broken into stretches
+  // along its length (which at the bend runs up the picture). Wind and storm: it breaks further out, deeper, whiter and more of
+  // it, with torn white between the fronts, still in the houses' measure.
+  if (away > 0.0) {
+    float run = 0.62 * noise(px * vec2(0.045, 0.085) + vec2(k * 4.7, k * 2.9 - t * 0.02)) + 0.38 * noise(px * vec2(0.12, 0.2) + vec2(k * 9.1 + t * 0.03, k));
+    float deep = (0.14 + 0.24 * run + 0.13 * rough) * mix(0.8, 1.15, hash(vec2(k, 4.1)));
+    float strip = smoothstep(0.0, 0.2, f) * exp(-pow(f / deep, 1.7)) * (1.0 - smoothstep(0.78, 0.97, f)) * 2.1;
+    float come = smoothstep(brk, brk * 0.35, s) * smoothstep(0.0, 1.5, s);
+    float torn = rough * 0.34 * come * smoothstep(0.45, 0.8, tex + 0.25 * run) * smoothstep(0.0, 0.2, f) * (1.0 - smoothstep(0.6, 0.95, f));
+    float there = strip * come * smoothstep(mix(0.3, 0.16, rough), mix(0.6, 0.44, rough), run) * (0.55 + 0.6 * tex) * mix(0.62 + 0.3 * strength, 0.95, rough);
+    foam = mix(foam, clamp(max(there, torn), 0.0, 0.95), away);
+  }
   // STORM SPRAYS (the sprays list below). Each starts on a whitecap and is the top of that wave torn off by the wind
   // and thrown TOWARD THE SHORE (right -> left, the way the waves run; Robb's own description): a veil standing on the
   // crest, HIGHEST AT ITS MIDDLE and lower toward both ends, its top carried over to the left as it rises, the whole
@@ -176,7 +197,7 @@ void main() {
   // (a BUMP that is back to zero before f wraps: every term here must be
   // equal at f = 0 and f = 1, or the wrap shows as a hairline cut along
   // each wave front; this one and the wash both jumped)
-  c *= 1.0 - 0.14 * rise * strength * patchy * smoothstep(0.78, 0.9, f) * (1.0 - smoothstep(0.9, 1.0, f));
+  c *= 1.0 - 0.14 * lit * rise * strength * patchy * smoothstep(0.78, 0.9, f) * (1.0 - smoothstep(0.9, 1.0, f));
   // the white water takes a hint of the light it lies in (the water's own
   // colour, lifted): plain foam looked pasted on the sunset sea
   vec3 fcol = mix(foamColor, min(c * 1.9 + 0.12, vec3(1.0)), foamTint);
@@ -376,6 +397,7 @@ export class OceanFlow {
     gl.uniform4fv(gl.getUniformLocation(prog, 'tbox'), water ? [water[0] - BOX[0], water[1] - BOX[1], water[2], water[3]] : [0, 0, box[2] - box[0], box[3] - box[1]]);
     gl.uniform2f(gl.getUniformLocation(prog, 'size'), box[2] - box[0], box[3] - box[1]);
     gl.uniform1f(gl.getUniformLocation(prog, 'horizon'), horizon - box[1]);
+    gl.uniform1f(gl.getUniformLocation(prog, 'bay'), this.view() === 'wide' ? 1 : 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'tex'), 0);
     gl.uniform1i(gl.getUniformLocation(prog, 'mask'), 1);
     gl.uniform1i(gl.getUniformLocation(prog, 'calm'), 2);

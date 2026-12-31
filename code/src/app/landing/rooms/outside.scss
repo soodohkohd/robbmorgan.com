@@ -4,8 +4,8 @@
 .world { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.347cqw; }
 
 /* ---- the balcony: the same direction, the horizon 202 px lower ---- */
-:host(.balcony) .glass { overflow: hidden; }
-:host(.balcony) .world { top: 12.108cqw; }
+:host(.west) .glass { overflow: hidden; }
+:host(.west) .world { top: 12.108cqw; }
 /* (the balcony sees 83 px more sky above than the desk's picture has: the sky is drawn that much taller, from the horizon) */
 .sky { position: absolute; left: 0; top: 0; width: 100cqw; height: 11.98cqw; transform-origin: 0 11.557cqw; transform: scaleY(1.46); }
 .sky img { position: absolute; inset: 0; width: 100%; height: 100%; animation: come 700ms ease both; }
@@ -40,6 +40,8 @@
 .bird { position: absolute; left: 0; top: 0; height: auto; }
 
 /* ---- the palms ---- */
+/* (from the bedroom nothing stands before their feet: they go down behind the bushes) */
+:host(.bed) .world:has(> .palm) { -webkit-mask-image: linear-gradient(to bottom, #000 26.6cqw, transparent 27.9cqw); mask-image: linear-gradient(to bottom, #000 26.6cqw, transparent 27.9cqw); }
 .palm { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
 .tr {
   position: absolute; left: 0; bottom: calc(100% - 0.06cqw); width: 0.72cqw; height: calc(var(--h) + 0.06cqw);
@@ -79,7 +81,7 @@
 :host([data-wx='storm']) .seen { filter: blur(0.09cqw) saturate(0.35); }
 :host([data-wx='fog']) .seen { filter: saturate(0.9); }
 .air { position: absolute; left: 0; top: 0; width: 100cqw; height: 56.347cqw; }
-:host(.balcony) .air { top: 12.108cqw; }
+:host(.west) .air { top: 12.108cqw; }
 :host(.pane) .air { top: 8.204cqw; left: -0.3cqw; width: 100.3cqw; }
 .air > * { position: absolute; left: 0; right: 0; top: -12.2cqw; bottom: 0; width: 100%; height: auto; opacity: 0; transition: opacity 1.2s ease; }
 .air > canvas { height: 68.5cqw; }
@@ -91,6 +93,7 @@
 :host([data-wx='rain']) canvas, :host([data-wx='storm']) canvas { opacity: 1; }
 /* drops on the glass itself, in front of everything outside; the panes down to the sill */
 .drops { position: absolute; left: 0; top: 0; width: 16.287cqw; height: 38.323cqw; opacity: 0; transition: opacity 1.2s ease; clip-path: polygon(0 0, 99.6% 0, 99.6% 83.6%, 0 99.4%); }
+:host(.bed) .drops { left: 17.75cqw; top: 7.75cqw; width: 68.9cqw; height: 35.35cqw; clip-path: none; }
 /* lightning */
 .glow {
   background: radial-gradient(ellipse 42% 36% at var(--fx) calc(17.8% + var(--fy) * 0.82), rgba(216, 228, 255, 0.75), rgba(170, 190, 240, 0.3) 55%, rgba(170, 190, 240, 0) 100%), linear-gradient(to bottom, rgba(190, 205, 245, 0.34), rgba(190, 205, 245, 0) 62%);

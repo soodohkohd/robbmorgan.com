@@ -10,20 +10,21 @@ H = os.path.dirname(os.path.abspath(__file__)); P = H + '/../../code/public/'
 def render(views):
     import bpy
     sp = importlib.util.spec_from_file_location('music', H + '/make-music.py'); M = importlib.util.module_from_spec(sp); sp.loader.exec_module(M); R = M.R
-    for room in ('office', 'living', 'music'):
-        vs = [v for v in views if v.startswith(room)]
+    sp = importlib.util.spec_from_file_location('bedroom', H + '/make-bedroom.py'); B = importlib.util.module_from_spec(sp); sp.loader.exec_module(B)
+    for room in ('office', 'living', 'music', 'bed'):
+        vs = [v for v in views if (v.startswith('bed') or v == 'living-n') == (room == 'bed') and (room == 'bed' or v.startswith(room))]      # (living-n: with the bedroom's door open)
         if not vs: continue
-        bpy.ops.wm.read_factory_settings(use_empty=True); R.DOOR = 6.7 if room == 'office' else 7.4; R.mats(); R.build(); M.music(); s = bpy.context.scene
+        R = B.R if room == 'bed' else M.R; bpy.ops.wm.read_factory_settings(use_empty=True); R.DOOR = 6.7 if room == 'office' else 7.4; R.mats(); R.build(); (B.bedroom if room == 'bed' else M.music)(); s = bpy.context.scene
         w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 0, 1)
         m = bpy.data.materials.new('plain'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.6, .6, .6, 1); b.inputs['Roughness'].default_value = .55; s.view_layers[0].material_override = m
         for o in list(bpy.data.objects):
             if o.name.startswith('curtain'): bpy.data.objects.remove(o)
-        for x, y, sx, sy, z in ((6.7, -.6, 12, 7, 5), (22, -1.2, 18, 8.4, 4.6), ('south', 18.2, 5.4, 3.1, 6.1)):                       # the lit sky in each window
+        for x, y, sx, sy, z in ((6.7, -.6, 12, 7, 5), (22, -1.2, 18, 8.4, 4.6), ('south', 18.2, 5.4, 3.1, 6.1), (38.8, -.6, 7.2, 4.1, 4.3)):                       # the lit sky in each window
             d = bpy.data.lights.new('win', 'AREA'); d.shape = 'RECTANGLE'; d.size = sx * R.FT; d.size_y = sy * R.FT; d.energy = 260 * sx * sy / 84; o = bpy.data.objects.new('win', d); s.collection.objects.link(o); o.location = R.P(-.5 if x == 'south' else x, y, z); o.rotation_euler = (0, math.radians(-90), 0) if x == 'south' else (math.radians(-90), 0, 0); o.visible_camera = False
         R.lamp('SUN', -18, -50, 24, 7, (1, 1, 1), aim=(0, 0, 0)).data.angle = math.radians(2.5)          # the bolt itself: low over the sea, off to the left
         for v in vs:
-            _, d = R.VIEWS[v]; cx, cy = R.CAMS[room]; c = bpy.data.cameras.new('c'); c.sensor_width = 36; c.lens = 18; c.clip_start = .03; c.shift_y = (R.HORIZONS[room] - R.H / 2) / R.W
-            o = bpy.data.objects.new('c', c); s.collection.objects.link(o); o.location = R.P(cx, cy, R.EYES[room]); o.rotation_euler = (math.radians(90), 0, math.radians(R.YAW[d])); s.camera = o
+            own, d = R.VIEWS[v]; cx, cy = R.CAMS[own]; c = bpy.data.cameras.new('c'); c.sensor_width = 36; c.lens = 18; c.clip_start = .03; c.shift_y = (R.HORIZONS[own] - R.H / 2) / R.W
+            o = bpy.data.objects.new('c', c); s.collection.objects.link(o); o.location = R.P(cx, cy, R.EYES[own]); o.rotation_euler = (math.radians(90), 0, math.radians(R.YAW[d])); s.camera = o
             r = s.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = R.W, R.H; r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'BW'; r.image_settings.color_depth = '16'
             p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices()
             for q in p.devices: q.use = q.type == 'METAL'
@@ -33,7 +34,7 @@ def finish():
     from scipy.ndimage import gaussian_filter as G, uniform_filter as U, white_tophat as T
     def guided(I, p, r, e): mI, mp = U(I, r), U(p, r); c = (U(I * p, r) - mI * mp) / (U(I * I, r) - mI ** 2 + e); return U(c, r) * I + U(mp - c * mI, r)
     def shine(l): return np.clip(T(l, 9) - .035, 0, None) * 1.7 + np.clip(T(l, 25) - .1, 0, None) * .5      # small bright things only: chrome, glaze, creases of leather (no halos)
-    for v, xmas in [(v, 0) for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w')] + [('living-e', 1), ('office-n', 1)]:
+    for v, xmas in [(v, 0) for v in ('office-s', 'office-n', 'office-e', 'living-n', 'living-e', 'living-s', 'living-w', 'music-n', 'music-e', 'music-s', 'music-w', 'bed-n', 'bed-e', 'bed-s', 'bed-w')] + [('living-e', 1), ('office-n', 1)]:
         im = Image.open(f'{P}rooms/{v}-{"xmas-" * xmas}morning.webp').convert('RGBA')      # (with the Christmas things on the island: they catch the strike themselves, or the bottles behind flash THROUGH them)
         a = np.asarray(im).astype(float) / 255; ph, al = a[..., :3], a[..., 3]; lum = ph @ [.3, .59, .11]
         f = np.asarray(Image.open(f'{H}/renders/flash-{v}.png')).astype(float) / 65535; f = np.asarray(Image.fromarray(f.astype('float32'), 'F').resize((1536, 1024), Image.LANCZOS)).astype(float); f = np.clip(f, 0, None)
@@ -55,8 +56,12 @@ def finish():
             if v == 'office-s': ins = ins * (1 - np.clip((lum < .42) & (xx > 790) & (yy > 545), 0, 1))                   # (not over the lamp)
             if v == 'living-s': ins = ins * (xx < 1089) * (1 - ((xx > 1054) & (yy > 508)))                                 # (behind the door frame, and not over the lamp)
             u = (xx - x0) / w + .32 * (yy - y0) / h; band = np.exp(-((u - .80) / .13) ** 2) + .5 * np.exp(-((u - 1.06) / .05) ** 2); glint = glint * (1 - ins) + .17 * band * ins
+        # (the map is paper: it does not sparkle between its letters)
+        for w, x0, x1, y0, y1 in (('bed-n', 430, 1536, 0, 628), ('bed-e', 0, 113, 0, 960), ('living-n', 578, 803, 306, 470)):
+            if v == w: glint[y0:y1, x0:x1] *= .04
+        if v == 'bed-w': side = np.clip(np.maximum(276 - np.arange(1536), np.arange(1536) - 1330) / 6, 0, 1)[None]; q = q * (1 - side) + side * (.62 + .25 * (lum - G(lum, 30)) * 4).clip(.3, 1)      # (the curtains, lit from behind by the strike)
         out = (surf * .78 * (q ** 1.25)[..., None] + glint[..., None] * (.25 + q[..., None])) * np.array([.80, .90, 1.10])
-        out = 1 - np.exp(-1.25 * out); out *= np.where(al > .5, 1, al)[..., None] if v == 'living-w' else 1
+        out = 1 - np.exp(-1.25 * out); out *= np.where(al > .5, 1, al)[..., None] if v in ('living-w', 'bed-w') else 1
         Image.fromarray((out * 255).clip(0, 255).astype('uint8')).save(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp', 'webp', quality=82, method=6); print(v, round(float(q.mean()), 2), os.path.getsize(f'{P}rooms/flash-{v}{"-xmas" * xmas}.webp') // 1024, 'KB')
 def desk():
     """The desk's own picture has no model: lit from the window behind it, so what flares is the desk top, falling off toward the

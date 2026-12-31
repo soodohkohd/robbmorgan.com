@@ -4,6 +4,7 @@ the wall (a lamp, white paper stay what they are). finish.py calls it for the li
 import numpy as np
 OFFICE = {'morning': (163, 141, 118), 'afternoon': (138, 117, 94), 'evening': (112, 69, 36), 'night': (91, 63, 38)}      # the plaster's shade, the office's two walls together
 WALL = {'living-n': [(520, 330, 560, 560), (870, 200, 1040, 300)], 'living-e': [(1262, 255, 1310, 400), (945, 300, 990, 640), (20, 200, 170, 520)], 'living-s': [(508, 560, 780, 820), (510, 130, 780, 220)], 'living-w': [(130, 150, 200, 500), (1385, 150, 1460, 500)],
+        'bed-n': [(700, 80, 1450, 440)], 'bed-e': [(400, 60, 560, 300), (980, 60, 1130, 300)], 'bed-s': [(700, 60, 860, 420), (1190, 60, 1330, 700)], 'bed-w': [(320, 850, 1280, 1000)],
         'music-n': [(800, 640, 930, 760), (1290, 250, 1400, 560)], 'music-e': [(40, 120, 420, 340), (1100, 120, 1220, 500)], 'music-w': [(250, 660, 1300, 700), (1340, 120, 1470, 640)], 'music-s': [(1160, 150, 1380, 900)]}
 def shade(a, v):
     z = np.concatenate([a[y0:y1, x0:x1].reshape(-1, 3) for x0, y0, x1, y1 in WALL[v]]); L = z @ [.3, .59, .11]; return np.median(z[L <= np.median(L)], 0)

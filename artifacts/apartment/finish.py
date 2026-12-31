@@ -26,6 +26,7 @@ FILL = {
 FILL['music-w'] = [((299 + (i % 4) * 302, 219 if i < 4 else 509), f'{HERE}/music/platinum-{i + 1}.png', 0) for i in range(8)]      # (the songs as platinum records: make-platinum.py)
 FILL['music-e'] = [((759, 300), C + '11-ca-mountain-water.webp', .86)]      # (every picture in the apartment a different one, all from the Photos page. Robb. Also in through())
 FILL['music-s'] = [((715, 662), HERE + '/music/sheet-1.png', 0), ((817, 662), HERE + '/music/sheet-2.png', 0)]      # (make-sheet-music.py)
+FILL['bed-e'] = [((768, 290), C + '29-malibu-myles.webp', .88)]; FILL['bed-s'] = [((1025, 320), C + '22-laguna-beach-flora.webp', .82)]      # (bedroom/build.py; bed-n has Robb's map)
 def through(a, v):
     """Pictures seen THROUGH a doorway: printed on their blank paper in perspective (a multiply, so what stands in front of the paper stays in front)."""
     if v == 'music-n':      # (the lamp the picture had: off the paper before the photo is printed on it, or its lower corners show beside the real one)
@@ -190,6 +191,12 @@ def pendant(a, v, src):
     m = Image.new('L', ((x1 - x0) * 4, (y1 - y0) * 4)); ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in SHADE], fill=255); m = np.asarray(m.resize((w, h), Image.LANCZOS)).astype(float)[..., None] / 255
     c = np.asarray(Image.fromarray(r[y0:y1, x0:x1]).resize((w, h), Image.LANCZOS)).astype(float); X, Y = round(cx - (1231.4 - x0) * k), round(cy - (251.4 - y0) * k); m[:, :max(0, jamb - X)] = 0
     a[Y:Y + h, X:X + w, :3] = a[Y:Y + h, X:X + w, :3] * (1 - m) + c * m
+def bedroom_door(a, src):
+    """music-n: the bedroom's door stands open at the far side of the living room: cut from that room's own finished picture, behind the sofa and the
+    round table (what is near black or stands before the casing keeps its place)."""
+    r = np.asarray(Image.open(f'{PUB}rooms/{src}.webp').convert('RGB')).astype(float); k = 9.75 / 24.05; w, h = round(296 * k), round(626 * k); c = np.asarray(Image.fromarray(r[196:822, 541:837].astype('uint8')).resize((w, h), Image.LANCZOS)).astype(float)
+    X, Y = DOOR_AT; m = np.ones((h, w)); y, x = np.mgrid[Y:Y + h, X:X + w]; m *= (y < np.interp(x, SOFA[0], SOFA[1])) & (x > 479) & (x < 594) & (y > 344); m = np.clip(np.asarray(Image.fromarray((m * 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.6))) / 255., 0, 1)[..., None]; a[Y:Y + h, X:X + w, :3] = a[Y:Y + h, X:X + w, :3] * (1 - m) + c * m
+DOOR_AT = (476, 343); SOFA = ([480, 523.5, 524.5, 526, 534, 547.5, 565, 580, 595], [592.5, 592.5, 591, 584, 577.5, 573.5, 572, 569.5, 567.5])
 def globes(a, W0=1536):
     """office-n: the kitchen's globe (right) through the doorway are lit by day too, as they are in the kitchen: the evening's, a little whiter."""
     e = np.asarray(Image.open(f'{HERE}/views/office-n-evening.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) * np.array([1.06, 1.02, 1.12]); yy, xx = np.mgrid[:H, :W]
@@ -200,12 +207,21 @@ def lamp_back(a, raw, t):
     pts = [(1230, 200), (1160, 200), (1141.8, 250), (1141.8, 261), (1142.4, 273), (1145.4, 286.5), (1150, 299.5), (1156.5 - r / 3, 309.6), (1164 - r, 316.5), (1167.6 - r, 318.8), (1174.5 - r, 321.6), (1188, 323.2), (1209, 323.2), (1230, 322)]
     m = Image.new('L', (150 * 8, 140 * 8)); ImageDraw.Draw(m).polygon([((x - 1100) * 8, (y - 195) * 8) for x, y in pts], fill=255); m = np.asarray(m.resize((150, 140), Image.LANCZOS)).astype(float)[..., None] / 255
     a[195:335, 1100:1250] = a[195:335, 1100:1250] * (1 - m) + raw[195:335, 1100:1250] * m
+def corner(a, v, t):
+    """The bedroom's corners: what runs on from one side into the next (the curtains, the map) is as bright there on both. Everything meets bed-w and bed-n."""
+    from scipy.ndimage import gaussian_filter1d as G1
+    for w, mine, r in {'bed-n': [('bed-w', 0, 1)], 'bed-s': [('bed-w', 1, 0)], 'bed-e': [('bed-n', 0, 1)]}.get(v, []):
+        b = np.asarray(Image.open(f'{PUB}rooms/{w}-{t}.webp').convert('RGB')).astype(float); e = lambda z, right: G1(np.median(z[:, -7:] if right else z[:, :7], 1), 26, axis=0); k = ((e(b, r) + 6) / (e(a, mine) + 6)).clip(.68, 1.45)
+        x = np.arange(1536); d = 1535 - x if mine else x; f = np.clip(1 - d / (113 if v == 'bed-e' else 170), 0, 1); f = f * f * (3 - 2 * f) if v != 'bed-e' else f ** .8; a *= 1 + (k[:, None] - 1) * f[None, :, None]
+    if v in ('bed-s', 'bed-n') and t == 'evening':       # (the sunlit curtain was so bright that the hour's light turned it yellow-green)
+        x = np.arange(1536); c = np.clip((x - 1290) / 30, 0, 1) if v == 'bed-s' else np.clip((240 - x) / 30, 0, 1); m = a.max(2); k = np.where(m > 150, (150 + 62 * (1 - np.exp(-(m - 150) / 62))) / np.maximum(m, 1), 1); a *= (1 + (k - 1) * c[None])[..., None]
 HOURS = {}
 def one_shape(v):
     """Everything stands where it does in the reference hour (oneshape.py), and the pictures are written."""
     k, r = oneshape.keep(v), HOURS[v][oneshape.ref(v)]
     for t, a in HOURS[v].items():
         if t != oneshape.ref(v): a = oneshape.fit(a, r, v, None if k is None else k.clip(0, 1), say=f'{v} {t}')
+        corner(a, v, t)
         Image.fromarray(a.clip(0, 255).astype('uint8')).save(f'{PUB}rooms/{v}-{t}.webp', 'webp', quality=86, method=6)
 if __name__ == '__main__':
     os.makedirs(PUB + 'rooms', exist_ok=True)
@@ -225,8 +241,9 @@ if __name__ == '__main__':
         if v == 'office-n': seaview.lay(a, raw, n.rsplit('-', 1)[1])
         if v == 'office-s': rehang(a, n.rsplit('-', 1)[1])
         if v == 'living-s': rehang_far(a, n.rsplit('-', 1)[1])
-        if not v.startswith('office'): tone.match(a, v, n.rsplit('-', 1)[1])
+        if not v.startswith('office') and v != 'bed-n': tone.match(a, v, n.rsplit('-', 1)[1])
         if v in ('music-n', 'office-n'): pendant(a, v, 'living-n-' + n.rsplit('-', 1)[1])      # (living-n first)
+        if v == 'music-n': bedroom_door(a, 'living-n-' + n.rsplit('-', 1)[1])
         assert np.isfinite(a).all(), n      # (never write a black picture over a good one)
         HOURS.setdefault(v, {})[n.rsplit('-', 1)[1]] = a.clip(0, 255)
         if len(HOURS[v]) == 4: one_shape(v)      # (the whole picture: the rows above and below the view fill the corners in a turn)

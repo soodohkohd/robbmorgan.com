@@ -4,7 +4,7 @@ import { outline } from '../outline';
  * the four sides of a cube and turning between them is a real turn. The desk is the office's west side.
  * Pictures: public/rooms/<room>-<dir>-<time>.webp, from artifacts/apartment/ (README there). */
 export type Dir = 'n' | 'e' | 's' | 'w';
-export type Room = 'office' | 'living' | 'music';
+export type Room = 'office' | 'living' | 'music' | 'bed';
 export interface Look { room: Room; dir: Dir; }
 
 /** Something to click in a view. `box`: left, top, width, height in % of the view. */
@@ -72,7 +72,7 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
     ] },
     n: { name: 'the bedroom door', things: [
       { key: 'living-photo-3', label: 'Photos', box: [20, 22.2, 12.26, 28.7], route: '/photos' },
-      { key: 'door-bedroom', label: 'Bedroom', box: [37.42, 16.9, 14.91, 66.3], shut: true },
+      { key: 'door-bedroom', label: 'Bedroom', box: [35.6, 13.5, 18.75, 71.2], to: { room: 'bed', dir: 'n' } },
       { key: 'living-photo-4', label: 'Photos', ...traced('59.65,24.5 74.68,24.5 74.87,25.5 75.3,26.6 75.78,27.4 76.45,28.0 77.3,28.2 77.8,28.2 77.8,48.2 59.65,48.2'), route: '/photos' },
     ] },
   },
@@ -88,6 +88,20 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'door-music-out', label: 'Living room', box: [25.05, 4.5, 22.85, 95.5], to: { room: 'living', dir: 'n' } },
     ] },
   },
+  // the bed faces the sea; its closet and bath do not open yet
+  bed: {
+    w: { name: 'the ocean window', things: [] },
+    n: { name: 'the map', things: [] },
+    e: { name: 'the bed', things: [
+      { key: 'door-bath', label: 'Bath', box: [9.9, 10.9, 15.1, 76.6], shut: true },
+      { key: 'bed-photo', label: 'Photos', box: [38.05, 11.8, 24, 25.4], route: '/photos' },
+      { key: 'door-closet', label: 'Closet', box: [74.7, 10.9, 15.4, 76.6], shut: true },
+    ] },
+    s: { name: 'the living room door', things: [
+      { key: 'door-living-from-bed', label: 'Living room', box: [.6, 3.6, 25, 91.6], to: { room: 'living', dir: 's' } },
+      { key: 'bed-photo-2', label: 'Photos', box: [57.3, 9.9, 18.8, 43.1], route: '/photos' },
+    ] },
+  },
 };
 
 /** The lamps in each view: middle and size in % of the view (size: of its width), and at which hours they are lit. When the
@@ -99,6 +113,7 @@ export const LAMPS: Record<string, { at: readonly (readonly [number, number, num
   'music-n': { at: [[45, 34.4, 4.8]], lit: ['afternoon', 'evening', 'night'] },
   'music-e': { at: [[31.3, 67.3, 3]], lit: ['afternoon', 'evening', 'night'] },
   'living-e': { at: [[25.2, 25.9, 8.2], [35.8, 25.9, 8.2], [46.1, 25.9, 8.2]], lit: ['afternoon', 'evening', 'night'] },
+  'bed-e': { at: [[30.35, 56.5, 5.6], [69.2, 56.5, 5.6]], lit: ['afternoon', 'evening', 'night'] },
   'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['afternoon', 'evening', 'night'] },
 };
 
@@ -115,7 +130,7 @@ export const PLACES: readonly Place[] = [
   { key: 'balcony', name: 'Balcony', area: [13, 0, 31, 5], text: [19, 2.5], to: { room: 'living', dir: 'w' } },
   { key: 'living', name: 'Living room', area: [13, 5, 31, 19], text: [21.8, 7.6], to: { room: 'living', dir: 'n' } },
   { key: 'kitchen', name: 'Kitchen', area: [18, 19, 31, 32], text: [23.7, 26.8], to: { room: 'living', dir: 'e' } },
-  { key: 'bedroom', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 4.4] },
+  { key: 'bed', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 4.4], to: { room: 'bed', dir: 'w' } },
   { key: 'music', name: 'Music room', area: [0, 13, 13, 23], text: [7.4, 18.8], to: { room: 'music', dir: 'w' } },
   { key: 'closet', name: 'Closet', area: [31, 15, 38, 24], text: [34.8, 19.4] },
   { key: 'bath', name: 'Bath', area: [38, 15, 46, 24], text: [42.6, 18.4] },
@@ -128,6 +143,9 @@ export const PLACES: readonly Place[] = [
  *  what stands in front. `door`: a sliding panel, not there while the doors are open. A new window = its panes here. */
 export const GLASS: Record<string, readonly { at: readonly (readonly [number, number])[]; door?: true }[]> = {
   'office-n': [{ at: [[0, 0], [16.3, 0], [16.3, 57], [0, 67]] }],
+  'bed-w': [
+    { at: [[17.9, 13.9], [32.6, 13.9], [32.6, 76.2], [17.9, 76.2]] }, { at: [[35.8, 13.9], [63.1, 13.9], [63.1, 76.2], [35.8, 76.2]] }, { at: [[66.4, 13.9], [86.6, 13.9], [86.6, 76.2], [66.4, 76.2]] },
+  ],
   'living-w': [
     { at: [[6.9, 0], [25.7, 0], [25.7, 97.5], [9.7, 97.5], [9.7, 80], [13.7, 80], [13.7, 70], [6.9, 70]] },
     { at: [[28, 0], [55.7, 0], [55.7, 97.5], [28, 97.5]], door: true }, { at: [[57.9, 0], [85.9, 0], [85.9, 97.5], [57.9, 97.5]], door: true },
