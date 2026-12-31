@@ -8,6 +8,7 @@ import { doorsOpen, setOpenAir } from '../open-air';
 import { ROOM } from './air.data';
 import { RailLights } from '../holiday-lights/rail-lights';
 import { ShamrockClings } from '../shamrock-clings/shamrock-clings';
+import { BalconyRain } from './balcony-rain';
 import { DoorHalloween } from './door-halloween';
 import { Globe, spinning } from './globe';
 import { HouseMap } from './house-map';
@@ -54,21 +55,23 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 @Component({
   selector: 'app-rooms',
-  imports: [RailLights, Globe, HouseMap, Outside, Plants, RoofGarland, ShamrockClings, DoorHalloween],
+  imports: [BalconyRain, RailLights, Globe, HouseMap, Outside, Plants, RoofGarland, ShamrockClings, DoorHalloween],
   template: `
     <div class="above" [style.--strip]="above()"></div>
     <div class="faces" [style.--lit]="lit()" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
       @for (f of faces(); track f.id) {
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
-          @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" [whole]="stepping()" /> }
-          @if (f.id === 'kitchen-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" [whole]="stepping()" /><app-balcony-rain from="living-w" [behind]="true" [time]="time()" [weather]="weather()" /> }
+          @if (f.id === 'kitchen-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-balcony-rain from="kitchen-w" [behind]="true" [time]="time()" [weather]="weather()" /> }
           @if (f.id === 'bed-w') { <app-outside view="bed" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           <!-- (at the balcony's rail; the lights along it hang on its far side, behind its picture) -->
-          @if (f.id === 'balcony-w') { <app-outside view="rail" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="w" /> }
-          @if (f.id === 'balcony-n') { <app-outside view="north" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="n" /> }
-          @if (f.id === 'balcony-s') { <app-outside view="hillside" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="s" /> }
+          @if (f.id === 'balcony-w') { <app-outside view="rail" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="w" /><app-balcony-rain from="balcony-w" [behind]="true" [time]="time()" [weather]="weather()" /> }
+          @if (f.id === 'balcony-n') { <app-outside view="north" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="n" /><app-balcony-rain from="balcony-n" [behind]="true" [time]="time()" [weather]="weather()" /> }
+          @if (f.id === 'balcony-s') { <app-outside view="hillside" [time]="time()" [weather]="weather()" [stars]="stars()" /><app-rail-lights from="s" /><app-balcony-rain from="balcony-s" [behind]="true" [time]="time()" [weather]="weather()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
+          <!-- rain on the balcony itself: its rail, the front of its floor -->
+          @switch (f.id) { @case ('living-w') { <app-balcony-rain from="living-w" [time]="time()" [weather]="weather()" /> } @case ('balcony-w') { <app-balcony-rain from="balcony-w" [time]="time()" [weather]="weather()" /> } @case ('balcony-n') { <app-balcony-rain from="balcony-n" [time]="time()" [weather]="weather()" /> } @case ('balcony-s') { <app-balcony-rain from="balcony-s" [time]="time()" [weather]="weather()" /> } }
           <!-- (the kitchen island's glass trees go out with the lamps; UNDER the dark of the dip) -->
           @if (weather() === 'storm' && f.xmas && (time() === 'evening' || time() === 'night')) { <img class="treeless" [src]="'/rooms/' + f.id + '-xmas-off-' + light() + '.webp'" alt="" /> }
           @if (f.id === 'office-n') { <app-outside view="pane" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
