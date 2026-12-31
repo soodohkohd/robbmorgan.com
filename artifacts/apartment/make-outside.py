@@ -7,6 +7,7 @@
   rooms/living-w-mask.png    that matte alone;  rooms/palm-<t>.webp, palm-trunk-<t>.webp: one of the desk's palms
 Run after finish.py (the pane is read from its office-n pictures)."""
 import importlib.util, os, sys
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import tone
 import numpy as np
 from PIL import Image, ImageFilter
 H = os.path.dirname(os.path.abspath(__file__)); P = H + '/../../code/public/'; T = ('morning', 'afternoon', 'evening', 'night')
@@ -134,6 +135,7 @@ def pane():
     m0 = np.asarray(Image.open(f'{P}ocean/mask-afternoon.png').convert('RGB')).astype(float)[:, 560:590, 1].mean(1) / 255 * 170; q = np.arange(120, 220); fit = np.polyfit(q, m0[120:220], 1); shore0 = -fit[1] / fit[0] + 244; slope = .15
     edge = shore0 + slope * (dX - 1651); G = np.clip((edge - dY) / flow.SHORE_RANGE, 0, 1); show = (1 - g(keep.astype(float), .8)) * np.clip((dY - 256) / 10, 0, 1) * np.clip((edge - dY) / 5, 0, 1) * np.clip((271.5 - vX) / 1.5, 0, 1)
     Image.fromarray(np.dstack([show * 255, G * 255, np.zeros_like(G)]).clip(0, 255).astype('uint8'), 'RGB').save(f'{P}ocean/pane-mask.png', optimize=True); print('shore at the corner', round(float(shore0 + slope * 19), 1))
+TONE = {}
 def balcony():
     key = op(f'{H}/views/balcony-key.png'); bare = op(f'{H}/views/bare-key.png'); key = key * (1 - PLOT) + bare * PLOT        # (the two plants' leaves are layers of their own: plants())
     ref = op(f'{H}/views/living-w-afternoon.png')
@@ -157,12 +159,14 @@ def balcony():
         col = np.where(((m < .97) | bar)[..., None], near * q + dark * (1 - q), a)
         # the top rail's highlight: a running median along it (dark ticks were left where the key had broken it)
         strip = col[508:520, 444:1310].copy(); pad = np.pad(strip, ((0, 0), (35, 35), (0, 0)), 'edge'); col[508:520, 444:1310] = np.median(np.lib.stride_tricks.sliding_window_view(pad, 71, 1), -1)
+        TONE[t] = tone.gain(col, 'living-w', t); col = tone.lay(col.astype(float).copy(), TONE[t])
         Image.fromarray(np.dstack([col, m * 255]).clip(0, 255).astype('uint8'), 'RGBA').save(f'{P}rooms/living-w-{t}.webp', 'webp', quality=88, method=6)
     # the sliding doors' two meeting stiles, with their handles: from the picture with the doors closed (views/doors-closed.png)
     shut = op(f'{H}/views/doors-closed.png'); steel = lambda z: z[300:480, 402:432].reshape(-1, 3).mean(0) + 2; day = steel(op(f'{H}/views/living-w-afternoon.png'))
     for t in T:
         k = steel(op(f'{H}/views/living-w-{t}.png')) / day; q = shut[24:934, 848:896] * k; al = np.ones(q.shape[:2])          # (the steel only, measured: x 857..888. A pixel more on either side is a line of the old daylight view)
         q[:, :10] = q[:, 10:11]; q[:, 40:] = q[:, 39:40]; al = np.minimum(al, np.clip(np.arange(48) - 7.9, 0, 1)[None]); al = np.minimum(al, np.clip(41.1 - np.arange(48), 0, 1)[None])
+        q = q * TONE[t]
         Image.fromarray(np.dstack([q, al * 255]).clip(0, 255).astype('uint8'), 'RGBA').save(f'{P}rooms/doors-{t}.webp', 'webp', quality=90, method=6)
     m = np.maximum(m, leaf_matte())           # (the hour's light falls on the leaves too)
     z = Image.new('RGBA', (1536, 1024), (255, 255, 255, 0)); z.putalpha(Image.fromarray((m * 255).astype('uint8'))); z.resize((768, 512), Image.LANCZOS).save(f'{P}rooms/living-w-mask.png', optimize=True)

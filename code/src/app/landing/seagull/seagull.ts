@@ -125,9 +125,6 @@ export class Seagull {
   private audio?: AudioContext;
 
   constructor() {
-    for (const f of ['hover', 'hover-slow', 'hover-flare', 'takeoff', 'perched']) {
-      new Image().src = `/seagull/${f}.webp`;             // warm the cache
-    }
     const now = Date.now();
     if (arriving && now - arriving.startedAt >= GLIDE_MS + DROP_MS) {
       // it landed while we were on another page: it's sitting there now
@@ -147,6 +144,11 @@ export class Seagull {
       if (isDevMode() && new URLSearchParams(location.search).has('gull')) nextVisitAt = now + 1500;
       else if (!nextVisitAt) nextVisitAt = now + rand(FIRST_MS);
       this.later(Math.max(0, nextVisitAt - now), () => this.visit());
+      // its pictures (1.2 MB), in hand well before it comes, but never in the way of the desk's own loading
+      this.later(Math.max(4000, Math.min(20000, nextVisitAt - now - 12000)), () => {
+        if (matchMedia('(max-width: 759px)').matches) return;      // (phones have the cards, no windowsill)
+        for (const f of ['hover', 'hover-slow', 'hover-flare', 'takeoff', 'perched']) new Image().src = `/seagull/${f}.webp`;
+      });
     }
     // IN THE AIR the page runs at the screen's full rate. The wingbeats are animated pictures of ~90 frames a second, and
     // the browser moves those on in step with the page's own frames: with the canvas layers on their slower clock

@@ -45,7 +45,7 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
   imports: [HouseMap, Outside, Plants],
   template: `
     <div class="above" [style.--strip]="above()"></div>
-    <div class="faces" [style.--lit]="lit()" [class.wet]="weather() === 'rain' || weather() === 'fog'" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'" [class.dusk]="dull() && time() === 'evening'">
+    <div class="faces" [style.--lit]="lit()" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
       @for (f of faces(); track f.id) {
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
@@ -56,8 +56,8 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           <!-- the record turns while a song plays: its label, and the marks on the vinyl (the shine on it stays where the light is) -->
           @if (f.id === 'music-e') { <div class="record" [class.on]="music.playing()"><i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48.5" /><path d="M-9 -13.6h18M-6 -11.4h12M-5.5 9.8h11M-8 12.2h16M-13 .4h4.6M9 .4h4.2" /><path class="v" d="M21 -9L42 -18M-17 25L-20.5 30M-30 -13L-34.5 -15M8 -33L8.6 -39M30 20L33 22" /></svg></i></div> }
           @if (f.id === 'living-w') {
-            <app-plants [time]="dull() ? 'morning' : time()" [windy]="weather() === 'wind' || weather() === 'storm'" />
-            <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + (dull() ? 'morning' : time()) + '.webp)'"></s></div>
+            <app-plants [time]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" />
+            <div class="doors" [class.open]="doorsOpen()"><s class="l" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s><s class="r" [style.background-image]="'url(/rooms/doors-' + light() + '.webp)'"></s></div>
           }
           <i class="mul"><b></b></i><i class="dodge"><b></b></i>
           <u class="strike"></u><u class="dark"></u>
@@ -163,7 +163,7 @@ export class Rooms {
     // The views either side of this one, ready before they are asked for.
     let t: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
-      const l = look(), time = this.time(); this.dull(); if (!this.ready()) return;
+      const l = look(), time = this.time(); this.dull(); if (!this.ready() || matchMedia('(max-width: 759px)').matches) return;      // (phones have the cards, no rooms)
       clearTimeout(t);
       t = setTimeout(() => untracked(() => {
         const next = [turned(l, 1), turned(l, -1), ...VIEWS[l.room][l.dir].things.flatMap(x => x.to ? [x.to] : [])];
@@ -192,13 +192,14 @@ export class Rooms {
   }
 
   private desk(): HTMLElement | null { return this.host.parentElement?.querySelector<HTMLElement>('.scene') ?? null; }
-  /** The living room under a grey sky: no patches of sun on its walls and deck, so by day the morning's soft light (dimmed, rooms.scss). */
   protected lamps(id: string) { const l = LAMPS[id]; return l?.lit.includes(this.time()) ? l.at : []; }
   /** The sky carried on above the desk's picture (seen as a turn lifts the view), in the weather it stands in. */
   protected above = computed(() => { const w = this.weather(); return `url(/rooms/desk-above-${w === 'rain' || w === 'storm' || w === 'fog' ? w + '-' : ''}${this.time()}.webp)`; });
   protected lit = computed(() => ROOM[`${this.weather()}-${this.time()}`] ?? 1);
   protected dull = computed(() => (this.time() === 'afternoon' || this.time() === 'evening') && (this.weather() === 'rain' || this.weather() === 'storm' || this.weather() === 'fog'));
-  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${l.room !== 'office' && this.dull() ? 'morning' : time}.webp`; }
+/** The light the ROOMS stand in: under a grey sky by day no sun falls on any wall, in ANY room (make-dull.py; Robb: they must line up). */
+  protected light = computed(() => this.dull() ? `dull-${this.time()}` : this.time() as string);
+  private src(l: Look, time: TimeOfDay): string { return `/rooms/${l.room}-${l.dir}-${this.dull() && time === this.time() ? 'dull-' : ''}${time}.webp`; }
   private got = new Map<string, Promise<unknown>>();
   private fetch(src: string): Promise<unknown> {
     let p = this.got.get(src);

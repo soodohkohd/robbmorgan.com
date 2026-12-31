@@ -870,7 +870,7 @@
       aria-label="Tap to change scene time of day"
       (click)="cycleScene()"
     >
-      <img [src]="sceneSrc()" alt="" decoding="async" />
+      <img [src]="sceneSrc().replace('/desk-scene-', '/desk-palms-')" alt="" decoding="async" />
       <span class="mobile-scene-chip" aria-hidden="true">
         <span class="mobile-scene-chip-time">{{ shownTime() }}</span>
         <span class="mobile-scene-chip-arrow">↻</span>

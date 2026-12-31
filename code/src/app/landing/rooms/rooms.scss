@@ -4,15 +4,10 @@
 .faces { position: absolute; inset: 0; }
 /* (the ROOM only: the world outside its windows has weather of its own, outside.ts) */
 .face > img, .doors { transition: filter 1.2s ease; }
-/* the office stands as bright as the desk does then (measured: ROOM in air.data.ts) */
-.face[data-face^='office'] > img { filter: brightness(var(--lit, 1)); }
-.faces.storm .face[data-face^='office'] > img { filter: brightness(var(--lit, 1)) saturate(0.75); }
-.faces.night.storm .face[data-face^='office'] > img { filter: none; }
-.faces.wet .face:not([data-face^='office']) > :is(img, .doors, app-plants) { filter: brightness(0.86) saturate(0.82); }
-.faces.storm .face:not([data-face^='office']) > :is(img, .doors, app-plants) { filter: brightness(0.68) saturate(0.7); }
-.faces.dusk .face:not([data-face^='office']) > :is(img, .doors, app-plants) { filter: brightness(0.5) saturate(0.85) sepia(0.12); }
-.faces.dusk:not(.storm) .face:not([data-face^='office']) > :is(img, .doors, app-plants) { filter: sepia(0.42) saturate(1.25) brightness(0.62); }
-.faces.night:is(.wet, .storm) .face:not([data-face^='office']) > :is(img, .doors, app-plants) { filter: brightness(0.92); }
+/* every room stands as bright as the desk's does then (measured: ROOM in air.data.ts), the same in all of them */
+.face > :is(img, .doors, app-plants) { filter: brightness(var(--lit, 1)); }
+.faces.storm .face > :is(img, .doors, app-plants) { filter: brightness(var(--lit, 1)) saturate(0.75); }
+.faces.night.storm .face > :is(img, .doors, app-plants) { filter: none; }
 /* (the picture is taller than the view, 1536 x 1024 for the 866 rows from 79 on: the rest shows in the corners of a turn) */
 .face { position: absolute; inset: 0; isolation: isolate; }
 /* (the office's pictures sit 35 of 941 rows up, not 86: see `level` in rooms.ts) */

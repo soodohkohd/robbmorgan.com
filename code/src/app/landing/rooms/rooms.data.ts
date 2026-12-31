@@ -91,12 +91,13 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
 /** The lamps in each view: middle and size in % of the view (size: of its width), and at which hours they are lit. When the
  *  power dips in a storm they go out. */
 export const LAMPS: Record<string, { at: readonly (readonly [number, number, number])[]; lit: readonly string[] }> = {
-  'office-s': { at: [[55.6, 67, 4.6]], lit: ['morning', 'afternoon', 'evening', 'night'] },
-  'office-n': { at: [[76.2, 25.5, 3], [92, 25.3, 3]], lit: ['evening', 'night'] },
+  'office-s': { at: [[55.6, 67, 4.6]], lit: ['afternoon', 'evening', 'night'] },
+  'office-n': { at: [[75.3, 25.5, 3.7], [92, 25.3, 3]], lit: ['afternoon', 'evening', 'night'] },
   'living-s': { at: [[69.6, 50, .95]], lit: ['afternoon', 'evening', 'night'] },     // the same lamp, through the doorway
+  'music-n': { at: [[45, 34.4, 4.8]], lit: ['afternoon', 'evening', 'night'] },
   'music-e': { at: [[31.3, 67.3, 3]], lit: ['afternoon', 'evening', 'night'] },
-  'living-e': { at: [[25.2, 25.9, 8.2], [35.8, 25.9, 8.2], [46.1, 25.9, 8.2]], lit: ['night'] },
-  'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['night'] },
+  'living-e': { at: [[25.2, 25.9, 8.2], [35.8, 25.9, 8.2], [46.1, 25.9, 8.2]], lit: ['afternoon', 'evening', 'night'] },
+  'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['afternoon', 'evening', 'night'] },
 };
 
 /** Clockwise: a step to the right. */

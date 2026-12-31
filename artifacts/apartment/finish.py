@@ -7,7 +7,7 @@ of day to the next), starting from where the 3D model says it is, and what goes 
     .venv-blender/bin/python artifacts/apartment/finish.py [view ...]"""
 import glob, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import deskwood, seaview
+import tone, deskwood, seaview
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); PUB = HERE + '/../../code/public/'
@@ -27,8 +27,10 @@ FILL['music-e'] = [((759, 300), C + '04-laguna-palm-water.webp', .86)]
 FILL['music-s'] = [((715, 662), HERE + '/music/sheet-1.png', 0), ((817, 662), HERE + '/music/sheet-2.png', 0)]      # (make-sheet-music.py)
 def through(a, v):
     """Pictures seen THROUGH a doorway: printed on their blank paper in perspective (a multiply, so what stands in front of the paper stays in front)."""
+    if v == 'music-n':      # (the lamp the picture had: off the paper before the photo is printed on it, or its lower corners show beside the real one)
+        a[386:414, 640:729] = a[416:421, 640:729].mean(0)[None] + np.random.default_rng(2).normal(0, .8, (28, 89, 1))
     ph = lambda f, m, ratio: _mounted(Image.open(C + f).convert('RGB'), m, ratio)
-    if v == 'music-n': jobs = [(ph('35-coast-palm-myles.webp', .10, 1.6 / 2.4), [(23.4, 34.2), (29.62, 34.2), (29.62, 45.2), (23.4, 45.2)], (25.2, 29.75), None), (ph('26-laguna-palm-ocean.webp', .10, 1.5), [(40.95, 35.4), (47.75, 35.4), (47.75, 44.3), (40.95, 44.3)], (40.9, 47.75), (45.2, 34.95, 1.85, 2.6))]
+    if v == 'music-n': jobs = [(ph('35-coast-palm-myles.webp', .10, 1.6 / 2.4), [(23.4, 34.2), (29.62, 34.2), (29.62, 45.2), (23.4, 45.2)], (25.2, 29.75), None), (ph('26-laguna-palm-ocean.webp', .10, 1.5), [(40.95, 35.4), (47.75, 35.4), (47.75, 44.3), (40.95, 44.3)], (40.9, 47.75), None)]
     elif v == 'living-s': jobs = [(ph('04-laguna-palm-water.webp', .08, 1.68), [(7.2, 28.9), (16.95, 31.6), (16.95, 43.8), (7.2, 44.5)], (13.35, 17.0), None)]
     else: return
     for im, quad, (x0, x1), lamp in jobs:
@@ -174,6 +176,23 @@ def rehang_far(a, t):
         w, h = round(sw * .24762), round(sh * .24762); p = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float); px, py = round(FX(nx)), round(FY(ny)); wallhere = near[py:py + h, px:min(px + w, jamb)].mean((0, 1)); wallsrc = src[int(sy + sh * .4):int(sy + sh * .6), int(HANG[0][1][0] / 100 * W - 60):int(HANG[0][1][0] / 100 * W - 20)].mean((0, 1)); k = (wallhere / np.maximum(wallsrc, 1)).clip(.4, 1.8); p = p * k * min(1, 226 / np.percentile((p * k).max(2), 90))
         g = 6; sl = np.s_[py - g:py + h + g, px - g:min(px + w + g, jamb)]; a[sl] *= shadow((h + 2 * g, w + 2 * g), g, g, w, h, t, .3)[:, :a[sl].shape[1], None]; v = min(w, jamb - px); a[py:py + h, px:px + v] = p[:, :v]
     stand_far(a, t, moved)
+SHADE = [(186, 175), (227, 175), (228, 205), (250, 213), (283, 222), (320, 245), (350, 285), (366, 325), (370, 355), (365, 390), (350, 420), (325, 443), (300, 452), (250, 459), (180, 461), (130, 460), (100, 452), (95, 445), (75, 420), (60, 390), (55, 360), (58, 325), (75, 285), (105, 245), (135, 228), (160, 215), (186, 205)]
+SHADE = [(1110 + x / 1.75, 60 + y / 1.75) for x, y in SHADE]       # the dining lamp's outline in living-n
+def pendant(a, v, src):
+    """The living room's dining lamp as it is seen from the other rooms: the SAME lamp, cut from that room's own finished picture (`src`: living-n-<light>),
+    at its place and size from there (Robb: a glowing ball from outside, a solid shade lit from below inside). Its middle, scale, and where the jamb hides it."""
+    cx, cy, k, jamb = {'music-n': (690.5, 377, .40, 0), 'office-n': (1155, 258.6, .313, 1161)}[v]
+    if v == 'office-n':                 # the ball that hung there, and its glow on the wall behind, are wall now
+        x = np.arange(1161, 1222); y = np.arange(192, 334); ref = a[y, 1222:1240].mean(1); f = (np.clip((1222 - x) / 40, 0, 1)[None, :] * np.clip(np.minimum(y - 191, 334 - y) / 34, 0, 1)[:, None])[..., None]; keep = a[y][:, x]
+        a[192:334, 1161:1222] = keep * (1 - f) + (ref[:, None] + np.random.default_rng(1).normal(0, 1.2, (len(y), len(x), 1))) * f
+    r = np.asarray(Image.open(f'{PUB}rooms/{src}.webp').convert('RGB')); x0, y0, x1, y1 = 1130, 150, 1334, 334; w, h = round((x1 - x0) * k), round((y1 - y0) * k)
+    m = Image.new('L', ((x1 - x0) * 4, (y1 - y0) * 4)); ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in SHADE], fill=255); m = np.asarray(m.resize((w, h), Image.LANCZOS)).astype(float)[..., None] / 255
+    c = np.asarray(Image.fromarray(r[y0:y1, x0:x1]).resize((w, h), Image.LANCZOS)).astype(float); X, Y = round(cx - (1231.4 - x0) * k), round(cy - (251.4 - y0) * k); m[:, :max(0, jamb - X)] = 0
+    a[Y:Y + h, X:X + w, :3] = a[Y:Y + h, X:X + w, :3] * (1 - m) + c * m
+def globes(a, W0=1536):
+    """office-n: the kitchen's globe (right) through the doorway are lit by day too, as they are in the kitchen: the evening's, a little whiter."""
+    e = np.asarray(Image.open(f'{HERE}/views/office-n-evening.png').convert('RGB').resize((W, H), Image.LANCZOS)).astype(float) * np.array([1.02, 1.12, 1.3]); yy, xx = np.mgrid[:H, :W]
+    d = np.hypot(xx - 1416.5, yy - 248) - 18.3; m = (np.clip(.5 - d, 0, 1) * (xx < 1412))[..., None]; a[:] = a * (1 - m) + np.maximum(a, e.clip(0, 250)) * m      # (the glass alone, cut by the door jamb)
 def lamp_back(a, raw, t):
     """living-n: the pendant hangs in FRONT of the photo's upper right corner; the mount was laid over it (Robb)."""
     r = 3.5 if t == 'night' else 0          # (its glowing rim is a little wider)
@@ -194,9 +213,12 @@ if __name__ == '__main__':
         deskwood.lay(a, v, n.rsplit('-', 1)[1])
         raw = a.copy()
         meet(a, v, n.rsplit('-', 1)[1])
+        if n == 'office-n-afternoon': globes(a)
         if v == 'office-n': seaview.lay(a, raw, n.rsplit('-', 1)[1])
         if v == 'office-s': rehang(a, n.rsplit('-', 1)[1])
         if v == 'living-s': rehang_far(a, n.rsplit('-', 1)[1])
+        if not v.startswith('office'): tone.match(a, v, n.rsplit('-', 1)[1])
+        if v in ('music-n', 'office-n'): pendant(a, v, 'living-n-' + n.rsplit('-', 1)[1])      # (living-n first)
         assert np.isfinite(a).all(), n      # (never write a black picture over a good one)
         im = Image.fromarray(a.clip(0, 255).astype('uint8'))      # whole: the rows above and below the view fill the corners in a turn
         im.save(f'{PUB}rooms/{n}.webp', 'webp', quality=86, method=6)

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, input, signal, viewChild, effect } from '@angular/core';
 import { seasonalShown } from '../../seasonal';
 
 /**
@@ -365,7 +365,13 @@ export class Halloween {
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    for (const f of ['spider-a.png', 'spider-b.png', 'spider-walk.webp', 'spider-walk-back.webp', 'spider-jump-body.webp', 'spider-jump-under.webp', ...['l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'l4', 'r4'].map(l => `spider-leg-${l}.webp`)]) new Image().src = `/halloween/${f}`;
+    // (only while the web hangs there: fetched for every visitor all year round, it was half a megabyte before the desk showed)
+    let warm = false;
+    effect(() => {
+      if (warm || !this.webOn()) return;
+      warm = true;
+      for (const f of ['spider-a.png', 'spider-b.png', 'spider-walk.webp', 'spider-walk-back.webp', 'spider-jump-body.webp', 'spider-jump-under.webp', ...['l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'l4', 'r4'].map(l => `spider-leg-${l}.webp`)]) new Image().src = `/halloween/${f}`;
+    });
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) this.later(rand(6000, 14000), () => this.walk('out'));
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
