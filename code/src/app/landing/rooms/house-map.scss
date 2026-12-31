@@ -23,6 +23,16 @@ button.shut span { color: rgba(242, 247, 255, 0.72); }
 button.shut:is(:hover, :focus-visible) { background: rgba(120, 180, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(242, 247, 255, 0.45); }
 small { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: max(1.4cqw, 11px); opacity: 0; transition: opacity 160ms ease; }
 button.shut:is(:hover, :focus-visible) small { opacity: 1; }
+/* one arrow a view, round the spot where one stands; its name when pointed at */
+.look { --d: max(2.7cqw, 17px); --s: max(2.5cqw, 19px); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); translate: calc(var(--x) * var(--d)) calc(var(--y) * var(--d)); border-radius: 50%; background: rgba(18, 58, 124, 0.82); box-shadow: 0 0 0 1.5px rgba(242, 247, 255, 0.6); transition: background 160ms ease, box-shadow 160ms ease; }
+.look svg { display: block; width: 100%; height: 100%; }
+.look path { fill: #f2f7ff; }
+.look.now { background: #ffc45c; box-shadow: 0 0 0 1.5px #17458f; }
+.look.now path { fill: #17458f; }
+.look:is(:hover, :focus-visible) { outline: none; background: #f2f7ff; box-shadow: 0 0 0 2px #ffc45c; z-index: 2; }
+.look:is(:hover, :focus-visible) path { fill: #17458f; }
+.look i { position: absolute; left: 50%; bottom: calc(100% + 5px); transform: translateX(-50%); padding: 0.15em 0.6em 0.25em; border-radius: 4px; background: #f2f7ff; color: #17458f; font-style: normal; font-size: max(1.5cqw, 11px); line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.look:is(:hover, :focus-visible) i { opacity: 1; }
 /* you are here, looking that way */
 .you { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .you path { fill: rgba(255, 196, 92, 0.38); }

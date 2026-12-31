@@ -4,7 +4,7 @@ import { outline } from '../outline';
  * the four sides of a cube and turning between them is a real turn. The desk is the office's west side.
  * Pictures: public/rooms/<room>-<dir>-<time>.webp, from artifacts/apartment/ (README there). */
 export type Dir = 'n' | 'e' | 's' | 'w';
-export type Room = 'office' | 'living' | 'music' | 'bed';
+export type Room = 'office' | 'living' | 'music' | 'bed' | 'kitchen';
 export interface Look { room: Room; dir: Dir; }
 
 /** Something to click in a view. `box`: left, top, width, height in % of the view. */
@@ -26,6 +26,8 @@ export interface Thing {
   song?: number;
   /** ... or the turntable: the song on it stops and goes on ... */
   deck?: true;
+  /** ... or the globe, which spins (globe.ts) ... */
+  spin?: true;
   /** ... or a door that does not open yet. */
   shut?: true;
 }
@@ -66,6 +68,7 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'living-photo-2', label: 'Photos', box: [75.67, 17, 15.33, 35.7], route: '/photos' },
     ] },
     e: { name: 'the kitchen', things: [
+      { key: 'door-kitchen', label: 'Kitchen', ...traced('24.4,21.2 57.4,21.2 58,31.2 58,65.4 53.4,70.6 13.2,70.6 12.2,52.9 24.4,49'), to: { room: 'kitchen', dir: 'e' } },
       { key: 'door-front', label: 'Front door', box: [65.35, 28.06, 3.25, 34.7], shut: true },
       { key: 'door-laundry', label: 'Laundry', ...traced('70,27.6 73.1,25.5 73.1,66.5 70,63'), shut: true },
       { key: 'door-guest-bath', label: 'Guest bath', ...traced('75.2,23.8 81.6,19.3 81.6,75.5 75.2,69.05'), shut: true },
@@ -88,6 +91,24 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
       { key: 'door-music-out', label: 'Living room', box: [25.05, 4.5, 22.85, 95.5], to: { room: 'living', dir: 'n' } },
     ] },
   },
+  // between the island and the counter; west, over the island, the whole living room and the sea
+  kitchen: {
+    e: { name: 'the stove and sink', things: [] },
+    n: { name: 'the counter', things: [
+      { key: 'kitchen-photo-1', label: 'Photos', box: [48.3, 5.4, 26.2, 34.6], route: '/photos' },
+    ] },
+    s: { name: 'the refrigerator', things: [
+      { key: 'kitchen-photo-2', label: 'Photos', box: [33.1, 6, 29.7, 39], route: '/photos' },
+      { key: 'door-music-from-kitchen', label: 'Music room', box: [83.3, 17.3, 16.2, 56.7], to: { room: 'music', dir: 's' } },
+    ] },
+    w: { name: 'the living room', things: [
+      { key: 'door-living-from-kitchen', label: 'Living room', box: [22.5, 22.9, 42.3, 50.4], to: { room: 'living', dir: 'w' } },
+      { key: 'door-office-from-kitchen', label: 'Office', box: [9.7, 22.2, 8.3, 47], to: { room: 'office', dir: 'w' } },
+      { key: 'door-bedroom-from-kitchen', label: 'Bedroom', box: [68.9, 31.8, 5.1, 25.4], to: { room: 'bed', dir: 'w' } },
+      { key: 'kitchen-photo-3', label: 'Photos', box: [1, 26.1, 8.1, 22.8], route: '/photos' },
+      { key: 'kitchen-photo-4', label: 'Photos', ...traced('75.55,28.5 86.9,22 86.9,49.7 75.55,47.4'), route: '/photos' },
+    ] },
+  },
   // the bed faces the sea; its closet and bath do not open yet
   bed: {
     w: { name: 'the ocean window', things: [] },
@@ -99,6 +120,7 @@ export const VIEWS: Record<Room, Record<Dir, View>> = {
     ] },
     s: { name: 'the living room door', things: [
       { key: 'door-living-from-bed', label: 'Living room', box: [.6, 3.6, 25, 91.6], to: { room: 'living', dir: 's' } },
+      { key: 'globe', label: 'Spin the globe', spin: true, ...traced('73.12,71.07 72.97,73.80 72.51,76.41 71.77,78.78 70.77,80.82 69.57,82.43 68.21,83.55 66.76,84.12 65.27,84.12 63.82,83.55 62.46,82.43 61.26,80.82 60.26,78.78 59.52,76.41 59.06,73.80 58.91,71.07 59.06,68.35 59.52,65.74 60.26,63.36 61.26,61.33 62.46,59.71 63.82,58.60 65.27,58.03 66.76,58.03 68.21,58.60 69.57,59.71 70.77,61.33 71.77,63.36 72.51,65.74 72.97,68.35') },
       { key: 'bed-photo-2', label: 'Photos', box: [57.3, 9.9, 18.8, 43.1], route: '/photos' },
     ] },
   },
@@ -114,6 +136,8 @@ export const LAMPS: Record<string, { at: readonly (readonly [number, number, num
   'music-e': { at: [[31.3, 67.3, 3]], lit: ['afternoon', 'evening', 'night'] },
   'living-e': { at: [[25.2, 25.9, 8.2], [35.8, 25.9, 8.2], [46.1, 25.9, 8.2]], lit: ['afternoon', 'evening', 'night'] },
   'bed-e': { at: [[30.35, 56.5, 5.6], [69.2, 56.5, 5.6]], lit: ['afternoon', 'evening', 'night'] },
+  'kitchen-w': { at: [[3.5, -14.5, 25], [39.4, -14.5, 25.7], [77.1, -14.5, 25.8], [68.8, 24.9, 8.2]], lit: ['afternoon', 'evening', 'night'] },
+  'kitchen-s': { at: [[101.7, -20, 31]], lit: ['afternoon', 'evening', 'night'] },
   'living-n': { at: [[80.2, 20.3, 14.5]], lit: ['afternoon', 'evening', 'night'] },
 };
 
@@ -126,12 +150,12 @@ export const same = (a: Look, b: Look): boolean => a.room === b.room && a.dir ==
 /** A place on the map. `area` (x0, y0, x1, y1) and `text` (the middle of its name) in feet on the blueprint; no `to`: not open yet. */
 export interface Place { key: string; name: string; area: readonly [number, number, number, number]; text: readonly [number, number]; to?: Look; }
 export const PLACES: readonly Place[] = [
-  { key: 'office', name: 'Office', area: [0, 0, 13, 13], text: [6.3, 9.7], to: { room: 'office', dir: 'w' } },
+  { key: 'office', name: 'Office', area: [0, 0, 13, 13], text: [6.3, 10.45], to: { room: 'office', dir: 'w' } },
   { key: 'balcony', name: 'Balcony', area: [13, 0, 31, 5], text: [19, 2.5], to: { room: 'living', dir: 'w' } },
   { key: 'living', name: 'Living room', area: [13, 5, 31, 19], text: [21.8, 7.6], to: { room: 'living', dir: 'n' } },
-  { key: 'kitchen', name: 'Kitchen', area: [18, 19, 31, 32], text: [23.7, 26.8], to: { room: 'living', dir: 'e' } },
-  { key: 'bed', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 4.4], to: { room: 'bed', dir: 'w' } },
-  { key: 'music', name: 'Music room', area: [0, 13, 13, 23], text: [7.4, 18.8], to: { room: 'music', dir: 'w' } },
+  { key: 'kitchen', name: 'Kitchen', area: [18, 19, 31, 32], text: [24, 22.7], to: { room: 'kitchen', dir: 'e' } },
+  { key: 'bed', name: 'Bedroom', area: [31, 0, 46, 15], text: [38.5, 1.9], to: { room: 'bed', dir: 'w' } },
+  { key: 'music', name: 'Music room', area: [0, 13, 13, 23], text: [6.7, 14.7], to: { room: 'music', dir: 'w' } },
   { key: 'closet', name: 'Closet', area: [31, 15, 38, 24], text: [34.8, 19.4] },
   { key: 'bath', name: 'Bath', area: [38, 15, 46, 24], text: [42.6, 18.4] },
   { key: 'guest-bath', name: 'Guest bath', area: [0, 23, 13, 28], text: [6.8, 26.2] },

@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 H = os.path.dirname(os.path.abspath(__file__)); op = lambda n: np.asarray(Image.open(f'{H}/kitchen/{n}.png').convert('RGB').resize((1536, 1024), Image.LANCZOS)).astype(float); yy, xx = np.mgrid[:1024, :1536]
-BOWL = 18           # how far right of where the pictures have it the wooden bowl stands (Robb); make-trees.py puts the ornaments in it there
+BOWL, UP = 12, 3           # how far right of where the pictures have it the wooden bowl stands (Robb); make-trees.py puts the ornaments in it there
 def move_bowl(a):
     """The same few pixels at every hour: lifted off with its soft shadow, what is behind it made good (drawers from just above, stone from both sides)."""
     pts = [(492.5, 535), (497, 532.5), (508, 530.8), (524, 529.6), (540, 529), (556, 529.6), (570, 531), (580, 532.6), (584.5, 534.5), (582.5, 541), (577, 549.5), (569, 555.5), (560, 559), (548, 561), (530, 561), (514, 558.5), (503, 552.5), (496, 544)]
@@ -19,7 +19,7 @@ def move_bowl(a):
     fill = row.copy(); fill[:22] *= joints.clip(.6, 1.3); fill += nd.gaussian_filter(grain, (.6, .6, 0)) * 1.4; clean[8:, x0:x1] = fill[8:]
     e = np.clip(np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1]) / 8, 0, 1)[None, :, None]; clean[8:, x0:x1] = z[8:, x0:x1] * (1 - e) + clean[8:, x0:x1] * e; clean[8:10] = clean[8:10] * .5 + z[8:10] * .5 * (1 - m[8:10]) + clean[8:10] * .5 * m[8:10]
     shade = np.ones_like(z); shade[22:, x0:x1] = (z[22:, x0:x1] / np.maximum(clean[22:, x0:x1], 1)).clip(.3, 1.15); shade = shade * (1 - m) + m; shade = nd.gaussian_filter(shade, (.6, .8, 0))
-    sh = lambda q: np.roll(q, BOWL, 1); a[521:571] = (clean * sh(shade)) * (1 - sh(m)) + sh(z) * sh(m); return a
+    sh = lambda q: np.roll(np.roll(q, BOWL, 1), -UP, 0); a[521:571] = (clean * sh(shade)) * (1 - sh(m)) + sh(z) * sh(m); return a
 SHIFT = {'afternoon': {'bottles': (-7, 0), 'stool4': (3, 0)}, 'evening': {'bottles': (-5, 0), 'tap': (4, 0)}, 'night': {'bottles': (-8, 0), 'stool4': (3, 0)}}      # where the hour's picture had them, against the morning's (px)
 PART = {'bottles': (376, 452, 452, 519), 'tap': (474, 540, 445, 513), 'stool4': (672, 822, 578, 700)}
 MASTER = None

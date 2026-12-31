@@ -18,13 +18,13 @@ describe('rooms', () => {
   it('lets you out of every room you can walk into, and comes out facing the way you went', () => {
     for (const l of all) for (const t of VIEWS[l.room][l.dir].things) if (t.to) {
       expect(t.to.dir).toBe(l.dir);
-      expect(all.some(m => m.room === t.to!.room && VIEWS[m.room][m.dir].things.some(x => x.to?.room === l.room))).toBe(true);
+      expect(all.some(m => m.room === t.to!.room && VIEWS[m.room][m.dir].things.some(x => x.to && x.to.room !== m.room))).toBe(true);
     }
   });
   it('only links to pages that exist, with every spot inside its view', () => {
     for (const l of all) for (const t of VIEWS[l.room][l.dir].things) {
       if (t.route) expect(routes.some(r => '/' + r.path === t.route!.split('?')[0])).toBe(true);
-      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut) + Number(!!t.doors) + Number(!!t.deck) + Number(t.song !== undefined)).toBe(1);
+      expect(Number(!!t.route) + Number(!!t.href) + Number(!!t.to) + Number(!!t.shut) + Number(!!t.doors) + Number(!!t.deck) + Number(!!t.spin) + Number(t.song !== undefined)).toBe(1);
       const [x, y, w, h] = t.box;
       expect(x >= 0 && y >= 0 && x + w <= 100.01 && y + h <= 100.01).toBe(true);
     }

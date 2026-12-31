@@ -27,6 +27,7 @@ FILL['music-w'] = [((299 + (i % 4) * 302, 219 if i < 4 else 509), f'{HERE}/music
 FILL['music-e'] = [((759, 300), C + '11-ca-mountain-water.webp', .86)]      # (every picture in the apartment a different one, all from the Photos page. Robb. Also in through())
 FILL['music-s'] = [((715, 662), HERE + '/music/sheet-1.png', 0), ((817, 662), HERE + '/music/sheet-2.png', 0)]      # (make-sheet-music.py)
 FILL['bed-e'] = [((768, 290), C + '29-malibu-myles.webp', .88)]; FILL['bed-s'] = [((1025, 320), C + '22-laguna-beach-flora.webp', .82)]      # (bedroom/build.py; bed-n has Robb's map)
+FILL['kitchen-n'] = [((943, 275), C + '30-malibu-shore.webp', .86)]; FILL['kitchen-s'] = [((735, 299), C + '13-cliffs-sunset.webp', .86)]      # (kitchen-room/build.py)
 def through(a, v):
     """Pictures seen THROUGH a doorway: printed on their blank paper in perspective (a multiply, so what stands in front of the paper stays in front)."""
     if v == 'music-n':      # (the lamp the picture had: off the paper before the photo is printed on it, or its lower corners show beside the real one)
@@ -44,6 +45,30 @@ def through(a, v):
         a *= 1 - m[..., None] + m[..., None] * art.clip(0, 1.02)
 def _mounted(im, m, ratio):
     w, h = round(600 * ratio), 600; p = round(min(w, h) * m); o = Image.new('RGB', (w, h), (246,) * 3); o.paste(cover(im, w - 2 * p, h - 2 * p), (p, p)); return o
+def from_afar(a, v):
+    """The kitchen's two photographs as they are seen from the living room and, a sliver of one, through the office's door: walnut frame, mount, picture, in the
+    light that lies on the wall there. (Worked out from the cameras; the image model's walls stand up to 9 px from the 3D model's.)"""
+    from scipy.ndimage import gaussian_filter as G
+    if v == 'living-e':
+        X = lambda x, y: 768 - (x - 21) / (y - 12) * 768; Y = lambda z, y: 442 - (z - 4.6) / (y - 12) * 768
+        jobs = [('30-malibu-shore.webp', 30.75, -8, (25.6, 28.8), 5.95, (1.6, 1.18), 1.5, -1), ('13-cliffs-sunset.webp', 18.25, 0, (27.86, 24.24), 5.75, (1.81, 1.335), 1.5, 1)]
+    elif v == 'office-n': X = lambda x, y: 768 + (y - 4.7) / (x - 5.2) * 768; Y = lambda z, x: 336 - (z - 4.08) / (x - 5.2) * 768; jobs = [('30-malibu-shore.webp', 30.75, 0, (25.6, 28.8), 5.95, (1.6, 1.18), 1.5, 0)]
+    else: return
+    wall = np.dstack([G(a[..., c], 2.5) for c in range(3)])
+    for f, at, dx, (y0, y1), z, (hw, hh), ratio, _ in jobs:
+        def quad(e):
+            u = (y1 - y0) * e / (2 * hw); p, q = (y0 + u * np.sign(1), y1 - u) if y1 > y0 else (y0 + u, y1 - u); h = hh - e
+            if v == 'living-e': return [(X(at, p) + dx, Y(z + h, p)), (X(at, q) + dx, Y(z + h, q)), (X(at, q) + dx, Y(z - h, q)), (X(at, p) + dx, Y(z - h, p))]
+            return [(X(at, p), Y(z + h, at)), (X(at, q), Y(z + h, at)), (X(at, q), Y(z - h, at)), (X(at, p), Y(z - h, at))]
+        im = _mounted(Image.open(C + f).convert('RGB'), .11, ratio); w, h = im.size; k = 8
+        def shape(p): m = Image.new('L', (W * k, H * k)); ImageDraw.Draw(m).polygon([(x * k, y * k) for x, y in p], fill=255); return np.asarray(m.resize((W, H), Image.BOX)).astype(float)[..., None] / 255
+        q = quad(.09); A, B = [], []
+        for (x, y), (s, t) in zip(q, ((0, 0), (w, 0), (w, h), (0, h))): A += [[x, y, 1, 0, 0, 0, -s * x, -s * y], [0, 0, 0, x, y, 1, -t * x, -t * y]]; B += [s, t]
+        big = im.transform((W * 3, H * 3), Image.PERSPECTIVE, [c * j for c, j in zip(np.linalg.solve(np.array(A), np.array(B)), (1 / 3, 1 / 3, 1, 1 / 3, 1 / 3, 1, 1 / 3, 1 / 3))], Image.BICUBIC, fillcolor=(246,) * 3); art = np.asarray(big.resize((W, H), Image.LANCZOS)).astype(float) / 246
+        light = wall / np.array([190., 176., 156.]) * 246; free = np.ones((H, W, 1)) if v == 'living-e' else (np.arange(W)[None, :, None] < 1412) * 1.0
+        if v == 'office-n': yy, xx = np.mgrid[:H, :W]; free = free * np.clip(np.hypot(xx - 1416.5, yy - 248) - 18.6, 0, 1)[..., None]      # (behind the globe)
+        shadow = G(shape(quad(-.05))[..., 0], (1.6, 1.2)); shadow = np.roll(np.roll(shadow, 1, 0), 1, 1)[..., None]; a *= 1 - .22 * shadow * free
+        o, i = shape(quad(0)) * free, shape(q) * free; a[:] = a * (1 - o) + (light * np.array([.27, .17, .115])) * o; a[:] = a * (1 - i) + (light * art).clip(0, 250) * i
 def blank(a, seed):
     """The blank round a point: grow out along rows and columns while it stays about as bright as its neighbourhood."""
     g = a.mean(2); x, y = seed; pads = 3
@@ -210,8 +235,12 @@ def lamp_back(a, raw, t):
 def corner(a, v, t):
     """The bedroom's corners: what runs on from one side into the next (the curtains, the map) is as bright there on both. Everything meets bed-w and bed-n."""
     from scipy.ndimage import gaussian_filter1d as G1
-    for w, mine, r in {'bed-n': [('bed-w', 0, 1)], 'bed-s': [('bed-w', 1, 0)], 'bed-e': [('bed-n', 0, 1)]}.get(v, []):
+    for w, mine, r in {'bed-n': [('bed-w', 0, 1)], 'bed-s': [('bed-w', 1, 0)], 'bed-e': [('bed-n', 0, 1)], 'kitchen-n': [('kitchen-e', 1, 0), ('kitchen-w', 0, 1)], 'kitchen-s': [('kitchen-e', 0, 1), ('kitchen-w', 1, 0)]}.get(v, []):
         b = np.asarray(Image.open(f'{PUB}rooms/{w}-{t}.webp').convert('RGB')).astype(float); e = lambda z, right: G1(np.median(z[:, -7:] if right else z[:, :7], 1), 26, axis=0); k = ((e(b, r) + 6) / (e(a, mine) + 6)).clip(.68, 1.45)
+        if v.startswith('kitchen'):      # (wall and stone each by itself: smoothed over their border, the stone took the wall's gain and turned green)
+            cut = {('kitchen-n', 0): 817, ('kitchen-s', 1): 717}.get((v, mine)); parts = [(0, 1024)] if cut is None else [(0, cut), (cut, 1024)]; k = np.empty((1024, 3))
+            for p, q in parts:
+                E = lambda z, right: G1(np.median(z[p:q, -7:] if right else z[p:q, :7], 1), 40, axis=0); g = ((E(b, r) + 4) / (E(a, mine) + 4)).clip(.5, 1.7); m = g.mean(1, keepdims=True); k[p:q] = m * (1 + (.9 if p else .4) * (g / m - 1))
         x = np.arange(1536); d = 1535 - x if mine else x; f = np.clip(1 - d / (113 if v == 'bed-e' else 170), 0, 1); f = f * f * (3 - 2 * f) if v != 'bed-e' else f ** .8; a *= 1 + (k[:, None] - 1) * f[None, :, None]
     if v in ('bed-s', 'bed-n') and t == 'evening':       # (the sunlit curtain was so bright that the hour's light turned it yellow-green)
         x = np.arange(1536); c = np.clip((x - 1290) / 30, 0, 1) if v == 'bed-s' else np.clip((240 - x) / 30, 0, 1); m = a.max(2); k = np.where(m > 150, (150 + 62 * (1 - np.exp(-(m - 150) / 62))) / np.maximum(m, 1), 1); a *= (1 + (k - 1) * c[None])[..., None]
@@ -235,6 +264,7 @@ if __name__ == '__main__':
         if v == 'living-n': lamp_back(a, bare, n.rsplit('-', 1)[1])
         through(a, v)
         deskwood.lay(a, v, n.rsplit('-', 1)[1])
+        from_afar(a, v)
         raw = a.copy()
         meet(a, v, n.rsplit('-', 1)[1])
         if n == 'office-n-afternoon': globes(a)

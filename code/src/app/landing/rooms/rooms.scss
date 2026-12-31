@@ -5,9 +5,9 @@
 /* (the ROOM only: the world outside its windows has weather of its own, outside.ts) */
 .face > img, .doors { transition: filter 1.2s ease; }
 /* every room stands as bright as the desk's does then (measured: ROOM in air.data.ts), the same in all of them */
-.face > :is(img, .doors, app-plants) { filter: brightness(var(--lit, 1)); }
-.faces.storm .face > :is(img, .doors, app-plants) { filter: brightness(var(--lit, 1)) saturate(0.75); }
-.faces.night.storm .face > :is(img, .doors, app-plants) { filter: none; }
+.face > :is(img, .doors, app-plants, app-globe) { filter: brightness(var(--lit, 1)); }
+.faces.storm .face > :is(img, .doors, app-plants, app-globe) { filter: brightness(var(--lit, 1)) saturate(0.75); }
+.faces.night.storm .face > :is(img, .doors, app-plants, app-globe) { filter: none; }
 /* (the picture is taller than the view, 1536 x 1024 for the 866 rows from 79 on: the rest shows in the corners of a turn) */
 .face { position: absolute; inset: 0; isolation: isolate; }
 /* (the office's pictures sit 35 of 941 rows up, not 86: see `level` in rooms.ts) */
@@ -26,6 +26,7 @@
 .face[data-face='music-s'] b { display: block; -webkit-mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; mask: url(/rooms/music-s-mask.png) 0 0 / 100% 100%; }
 /* (the balcony's picture is cut out: the room's light on the room only; the view behind it has its own, outside.scss) */
 .face[data-face='bed-w'] i { -webkit-mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/bed-w-mask.png) 0 0 / 100% 100%; }
+.face[data-face='kitchen-w'] i { -webkit-mask: url(/rooms/kitchen-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/kitchen-w-mask.png) 0 0 / 100% 100%; }
 .face[data-face='living-w'] i { -webkit-mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; mask: url(/rooms/living-w-mask.png) 0 0 / 100% 100%; }
 /* (the picture's box, as .doors; its class outranks the room's own pictures' dimming) */
 .face > img.flash { opacity: 0; mix-blend-mode: screen; filter: none !important; animation: none; pointer-events: none; }
@@ -65,6 +66,20 @@
 .doors s { position: absolute; top: 2.344%; height: 88.867%; width: 27.6%; background-repeat: no-repeat; transition: transform 1.5s cubic-bezier(0.45, 0.05, 0.25, 1); }
 .doors .l { right: calc(100% - 56.77%); background-size: 11.32% 100%; background-position: 106.38% 0; clip-path: inset(0 -2px 0 0); box-shadow: 2px 0 0 #070605; }   /* (the shadow closes the hairline between the panels) */
 .doors .r { left: 56.77%; background-size: 11.32% 100%; background-position: -6.38% 0; clip-path: inset(0); }
+/* the balcony from the kitchen (rooms.ts): its planes, and the sliding doors' two meeting stiles */
+.far { position: absolute; left: -0.15%; top: -9.122%; width: 100.3%; height: 118.245%; pointer-events: none; -webkit-mask: url(/rooms/kitchen-w-far.png) 0 0 / 100% 100%; mask: url(/rooms/kitchen-w-far.png) 0 0 / 100% 100%; }
+.far .plane { position: absolute; left: 0.15%; top: 7.714%; width: 99.7%; height: 84.57%; transform-origin: 37.28% 42%; }
+.far .rail { transform: scale(0.4651); }
+.far .pots { transform: scale(0.4321); }
+.far .glass-doors { transform: scale(0.3365); }
+/* (px of the picture: 667.5 - 678.5 across; open, each stands behind its outer post) */
+.far .stiles s { position: absolute; left: 43.457%; top: 29.25%; width: 0.374%; height: 28.72%; background: linear-gradient(to right, #1b1613, #3a2f27 70%, #221b17); filter: brightness(var(--lit, 1)); transition: transform 1.5s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.far .stiles s + s { left: 43.81%; background: linear-gradient(to right, #221b17, #30271f 40%, #15110f); }
+.faces.night .far .stiles s { filter: brightness(0.3); }
+.far .stiles.open s { transform: translateX(-2620%); }
+.far .stiles.open s + s { transform: translateX(2620%); }
+.far app-plants { filter: brightness(var(--lit, 1)); }
+.faces.storm .far app-plants { filter: brightness(var(--lit, 1)) saturate(0.75); }
 /* a breath of reflection on the glass, which goes with it */
 .doors s::before { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.05) 44%, rgba(255, 255, 255, 0.015) 56%, rgba(255, 255, 255, 0) 70%); }
 .doors.open .l { transform: translateX(-97.5%); }
@@ -100,6 +115,13 @@
 .thing.shut.shaped:is(:hover, :focus-visible) polygon { stroke-opacity: 0.35; fill: transparent; }
 /* (the doors: only the words, no frame drawn in the open air) */
 .thing.bare:is(:hover, :focus-visible) { box-shadow: none; }
+/* (the globe: the hand takes it; its name goes while it turns, and no light lies on the map) */
+.thing.spin polygon { cursor: grab; touch-action: none; }
+.thing.spin { touch-action: none; }
+.thing.spin:active polygon { cursor: grabbing; }
+.thing.spin:is(:hover, :focus-visible) polygon { fill: transparent; }
+.thing.spin span { top: 106%; }
+.thing.spin.spinning span { opacity: 0 !important; }
 .thing.shut { cursor: default; }
 .thing.shut:not(.shaped):is(:hover, :focus-visible) { box-shadow: 0 0 0 1.5px rgba(242, 201, 120, 0.3); }
 

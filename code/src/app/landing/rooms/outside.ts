@@ -115,6 +115,8 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
           <div class="world">
             <div class="sky">@for (src of skies(); track src) { <img [src]="src" alt="" /> }<app-sky-sprites view="wide" [time]="time()" [starMinutes]="stars()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div>
             <ng-container *ngTemplateOutlet="planes" />
+            <!-- (further south than the plate reaches, seen only from the kitchen through the office's door: the hills and the town go on, its own left end turned over) -->
+            @if (view() === 'balcony') { @for (src of plates(); track src) { <img class="plate past" [src]="src" alt="" /> } }
             @for (src of plates(); track src) { <img class="plate" [src]="src" alt="" /> }
             <app-ocean-flow view="wide" [time]="time()" [storm]="rough() * 0.4" [grey]="weather() === 'storm'" />
             @if (show()) { <canvas #water class="show wet"></canvas><canvas #fire class="show"></canvas> }

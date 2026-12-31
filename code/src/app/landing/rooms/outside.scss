@@ -12,6 +12,7 @@
 .sky img:first-of-type { animation: none; }
 .plate { position: absolute; left: 16.766cqw; top: -5.389cqw; width: 74.251cqw; height: 38.922cqw; animation: come 700ms ease both; }
 .plate:first-of-type { animation: none; }
+.plate.past { left: -57.42cqw; transform: scaleX(-1); clip-path: inset(0 0 0 0); }
 @keyframes come { from { opacity: 0; } }
 
 /* ---- the window beside the desk: the desk's plane past its right edge, turned round the corner ---- */

@@ -14,7 +14,7 @@ GAIN = {'afternoon': (.87, .81, .73), 'evening': (.68, .49, .33)}
 LAMPS = {k: eval(v) for k, v in re.findall(r"'([a-z]+-[nesw])': \{ at: (\[\[.*?\]\]),", open(H + '/../../code/src/app/landing/rooms/rooms.data.ts').read())}
 op = lambda n: np.asarray(Image.open(P + n + '.webp').convert('RGBA')).astype(float)
 def save(a, n): Image.fromarray(a.clip(0, 255).round().astype('uint8')).convert('RGB' if a[..., 3].min() > 254 else 'RGBA').save(P + n + '.webp', 'webp', quality=87, method=6)
-VIEWS = [r + '-' + d for r in ('office', 'living', 'music', 'bed') for d in 'nesw' if r + d != 'officew']
+VIEWS = [r + '-' + d for r in ('office', 'living', 'music', 'bed', 'kitchen') for d in 'nesw' if r + d != 'officew']
 yy, xx = np.mgrid[:1024, :1536]
 for v in (sys.argv[1].split(',') if len(sys.argv) > 1 else VIEWS + ['doors', 'plant-1', 'plant-2']):
     for t, g in GAIN.items():

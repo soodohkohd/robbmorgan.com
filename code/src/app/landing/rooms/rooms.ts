@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, isDevMode, output, signal, untracked } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, computed, effect, inject, input, isDevMode, output, signal, untracked, viewChild } from '@angular/core';
 import { AmbientAudioService } from '../../ambient-audio.service';
 import { Analytics } from '../../analytics.service';
 import type { TimeOfDay } from '../landing';
@@ -9,6 +9,7 @@ import { ROOM } from './air.data';
 import { RailLights } from '../holiday-lights/rail-lights';
 import { ShamrockClings } from '../shamrock-clings/shamrock-clings';
 import { DoorHalloween } from './door-halloween';
+import { Globe, spinning } from './globe';
 import { HouseMap } from './house-map';
 import { Outside } from './outside';
 import { Plants } from './plants';
@@ -37,7 +38,7 @@ export const inOffice = computed(() => look().room === 'office');
 export const mapOpen = signal(false);
 
 /** The views that show the kitchen island's Christmas things (make-trees.py). */
-const XMAS = new Set(['living-e', 'office-n']);
+const XMAS = new Set(['living-e', 'office-n', 'kitchen-w']);
 const TURN_MS = 950, ROUND_MS = 1500, WALK_MS = 1250, JUMP_MS = 650;
 /** The horizon (the eye's own height), in % down each view: the turn swings round it. At the desk the visitor looks a little
  *  DOWN; the office's side views are taken from the very same spot and reach further down than they show, so in a turn
@@ -46,14 +47,14 @@ const level = (l: Look): number => isDesk(l) ? 19300 / 941 : l.room === 'office'
 
 /** Dev only: ?look=living-n */
 function devLook(): Look | null {
-  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music|bed)-([nesw])/.exec(location.search) : null;
+  const m = isDevMode() && typeof location !== 'undefined' ? /[?&]look=(office|living|music|bed|kitchen)-([nesw])/.exec(location.search) : null;
   return m ? { room: m[1] as Room, dir: m[2] as Dir } : null;
 }
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 @Component({
   selector: 'app-rooms',
-  imports: [RailLights, HouseMap, Outside, Plants, RoofGarland, ShamrockClings, DoorHalloween],
+  imports: [RailLights, Globe, HouseMap, Outside, Plants, RoofGarland, ShamrockClings, DoorHalloween],
   template: `
     <div class="above" [style.--strip]="above()"></div>
     <div class="faces" [style.--lit]="lit()" [class.storm]="weather() === 'storm'" [class.night]="time() === 'night'">
@@ -61,12 +62,24 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
         <div class="face" [class.coming]="f.coming" [attr.data-face]="f.id">
           <!-- (the balcony's view lies BEHIND the room's picture, which is cut out; the window beside the desk is laid over its own) -->
           @if (f.id === 'living-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'kitchen-w') { <app-outside view="balcony" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @if (f.id === 'bed-w') { <app-outside view="bed" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @for (src of f.pics; track src) { <img [src]="src" alt="" draggable="false" /> }
           <!-- (the kitchen island's glass trees go out with the lamps; UNDER the dark of the dip) -->
           @if (weather() === 'storm' && f.xmas && (time() === 'evening' || time() === 'night')) { <img class="treeless" [src]="'/rooms/' + f.id + '-xmas-off-' + light() + '.webp'" alt="" /> }
           @if (f.id === 'office-n') { <app-outside view="pane" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
           @if (f.id === 'music-s') { <app-outside view="south" [time]="time()" [weather]="weather()" [stars]="stars()" /> }
+          @if (f.id === 'bed-s') { <app-globe [light]="light()" /> }
+          <!-- the balcony as it is seen from the kitchen: the same live things, each plane of it smaller by its distance (both eyes look west: a scale about one
+               point is exact), cut to what the picture leaves open of it -->
+          @if (f.id === 'kitchen-w') {
+            <div class="far">
+              <div class="plane rail"><app-roof-garland [light]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" /><app-rail-lights /></div>
+              <div class="plane pots"><app-plants [time]="light()" [windy]="weather() === 'wind' || weather() === 'storm'" /></div>
+              <div class="stiles" [class.open]="doorsOpen()"><s></s><s></s></div>
+              <div class="plane glass-doors"><app-door-halloween [open]="doorsOpen()" [time]="light()" /><app-shamrock-clings [doors]="true" [open]="doorsOpen()" [time]="light()" /></div>
+            </div>
+          }
           <!-- the record turns while a song plays: its label, and the marks on the vinyl (the shine on it stays where the light is) -->
           @if (f.id === 'music-e') { <div class="record" [class.on]="music.playing()"><i><svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48.5" /><path d="M-9 -13.6h18M-6 -11.4h12M-5.5 9.8h11M-8 12.2h16M-13 .4h4.6M9 .4h4.2" /><path class="v" d="M21 -9L42 -18M-17 25L-20.5 30M-30 -13L-34.5 -15M8 -33L8.6 -39M30 20L33 22" /></svg></i></div> }
           @if (f.id === 'living-w') {
@@ -85,8 +98,8 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
           @if (weather() === 'storm') { <img class="flash" [src]="'/rooms/flash-' + f.id + (f.xmas ? '-xmas' : '') + '.webp'" alt="" /> }
           @if (!busy()) {
             @for (t of f.things; track t.key) {
-              <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : t.song !== undefined ? ': play' : '')"
-                [style.left.%]="t.box[0]" [style.top.%]="t.box[1]" [style.width.%]="t.box[2]" [style.height.%]="t.box[3]" (click)="use(t)">
+              <button type="button" class="thing" [class.shut]="t.shut" [class.bare]="t.doors" [class.spin]="t.spin" [class.spinning]="t.spin && spinning()" [class.shaped]="t.shape" [attr.data-thing]="t.key" [attr.aria-label]="t.label + (t.doors ? (doorsOpen() ? ': close' : ': open') : t.shut ? ' (closed)' : t.href ? ' (opens in a new tab)' : t.song !== undefined ? ': play' : '')"
+                [style.left.%]="t.box[0]" [style.top.%]="t.box[1]" [style.width.%]="t.box[2]" [style.height.%]="t.box[3]" (pointerdown)="t.spin && globe()?.grab($event)" (click)="use(t, $event)">
                 @if (t.shape) { <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon [attr.points]="t.shape" /></svg> }
                 <span>{{ t.doors ? (doorsOpen() ? 'Close the doors' : 'Open the doors') : t.deck ? (music.playing() ? 'Stop the music' : 'Play') : t.label }}</span>
               </button>
@@ -139,6 +152,8 @@ export class Rooms {
   private hint: ((ms: number) => void) | null = null;
   private radio = inject(AmbientAudioService);
   protected music = inject(RoomMusic);
+  protected globe = viewChild(Globe);
+  protected spinning = spinning;
   protected atDesk = atDesk;
   protected mapOpen = mapOpen;
   protected doorsOpen = doorsOpen;
@@ -177,13 +192,13 @@ export class Rooms {
     effect(() => {
       const l = look(), on = this.radio.playing();
       untracked(() => {
-        this.radio.setDistance(l.room === 'office' ? null : l.room === 'bed' ? { cut: l.dir === 's' ? 700 : 520, level: l.dir === 's' ? 0.09 : 0.06 } : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
-        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'bed' ? (l.dir === 's' ? 0.2 : 0.14) : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
+        this.radio.setDistance(l.room === 'office' ? null : l.room === 'kitchen' ? { cut: 620, level: l.dir === 'w' ? 0.12 : 0.1 } : l.room === 'bed' ? { cut: l.dir === 's' ? 700 : 520, level: l.dir === 's' ? 0.09 : 0.06 } : l.room === 'music' ? (l.dir === 'n' ? { cut: 700, level: 0.125 } : { cut: 480, level: 0.08 }) : { cut: l.dir === 's' ? 1250 : 850, level: l.dir === 's' ? 0.25 : 0.19 });
+        this.music.setLevel(l.room === 'music' ? 1 : l.room === 'kitchen' ? (l.dir === 's' ? 0.36 : 0.28) : l.room === 'bed' ? (l.dir === 's' ? 0.2 : 0.14) : l.room === 'living' ? (l.dir === 's' ? 0.55 : 0.42) : 0.3);
       });
       void on;
     });
     // What is heard from outside: all of it by the open doors, most of it in the rest of that room, a little in the office.
-    effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
+    effect(() => { const l = look(); setOpenAir(!doorsOpen() ? 0 : l.room === 'kitchen' ? 0.45 : l.room !== 'living' ? 0.22 : l.dir === 'w' ? 1 : 0.8); });
     // A PHONE ON ITS SIDE: a swipe turns the head, as the arrows do. As no finger hovers, what can be tapped shows itself for a moment: in
     // each view the first time it is seen, and whenever something that does nothing is tapped.
     effect(stop => {
@@ -405,9 +420,11 @@ export class Rooms {
     } else this.arrive(to);
   }
 
-  protected use(t: Thing): void {
+  protected use(t: Thing, ev?: MouseEvent): void {
     this.analytics.track('room_click', { thing: t.key });
-    if (t.to) void this.walk(t, t.to);
+    if (t.spin) { if (!ev?.detail) this.globe()?.push(); }      // (a hand on it: globe.ts; here the keyboard)
+    else if (t.to && isDesk(t.to)) void this.jump(t.to);        // (the desk is no side of a cube to walk up to)
+    else if (t.to) void this.walk(t, t.to);
     else if (t.doors) { doorsOpen.update(v => !v); this.said.set(doorsOpen() ? 'The doors are open' : 'The doors are closed'); }
     else if (t.song !== undefined) this.music.play(t.song);
     else if (t.deck) { if (this.music.song()) this.music.toggle(); else this.music.play(0); }
