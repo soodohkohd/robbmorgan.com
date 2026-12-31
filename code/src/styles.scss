@@ -599,8 +599,8 @@ app-landing .monitor-blackout {
   height: 100%;
   pointer-events: none;
   container-type: size;
-  /* Six disjoint visible-sky regions defined in <clipPath> in the
-     template. Translate values in .perched-bird keyframes are in
+  /* The two windows' open glass, a <clipPath> in the template (the
+     palms pass in FRONT of the birds by their place in the page). Translate values in .perched-bird keyframes are in
      cqw/cqh = % of scene; SVG polygon coords use objectBoundingBox
      units (0-1) on the same box, so they map 1:1. */
   clip-path: url(#bird-flight-mask);

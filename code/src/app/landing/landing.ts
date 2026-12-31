@@ -1624,6 +1624,7 @@ The monitor should show a typing session now. Hot reload picks it up.
   /** Type-to-open: a plain printable key on the desk opens the terminal. */
   onDocKey(ev: KeyboardEvent): void {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+    if (this.pickerOpen() && ev.key === 'Escape') { this.closePicker(); return; }      // (before the monitor's lock: New Year's Day too)
     if (this.monitorLocked() && !this.terminalOpen()) return;
     if (this.terminalOpen()) {
       // Keys typed in the instant before the terminal has mounted would be
@@ -1634,7 +1635,6 @@ The monitor should show a typing session now. Hot reload picks it up.
       }
       return;
     }
-    if (this.pickerOpen() && ev.key === 'Escape') { this.closePicker(); return; }
     if (this.pickerOpen() || this.debug() || this.opening() || !atDesk() || mapOpen()) return;
     if (ev.key.length !== 1 || ev.key === ' ') return;
     const t = ev.target as HTMLElement | null;
