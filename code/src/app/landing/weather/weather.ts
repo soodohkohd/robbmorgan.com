@@ -25,6 +25,10 @@ import { isDevMode, untracked,
 /** How strongly a strike lights the things in a room: most at night, and for a bolt that is seen; the close one most of all. */
 export const flashOn = (time: string, seen: boolean, near: boolean): number =>
   ({ night: 0.85, evening: 0.75, afternoon: 0.62, morning: 0.55 }[time] ?? 0.6) * (near ? 1.15 : seen ? 1 : 0.6);
+/** A light that is DODGED on (mix-blend-mode: color-dodge) must never be faded by its opacity: Safari works that blend out in whole steps of 1/255, and where a colour that is
+ *  nearly see-through rounds up to its own alpha it divides by nothing. Every flash of lightning ended with the rooms turning blue, then white (found Dec 31 2026). So it stays
+ *  solid and its BRIGHTNESS goes up from black, which dodges nothing, to `full` (1: the layer's own colour, which stands for its old one at its old strength). */
+export const dodgeOn = (beats: readonly (readonly number[])[], full: number): Keyframe[] => beats.map(([offset, o]) => ({ offset, opacity: 1, filter: `brightness(${Math.min(1.6, o * full).toFixed(3)})` }));
 export type Weather = 'clear' | 'rain' | 'storm' | 'fog' | 'wind';
 /** One strike as every window shows it: where (% of the desk scene), the bolt (scene px; empty = inside the clouds), and its flicker. */
 export interface WorldStrike { x: number; y: number; bolt: string[]; dur: number; beats: number[][]; power: number; seen: boolean; near: boolean; ground: boolean; again: boolean; }
@@ -140,7 +144,7 @@ function crawlPaths(zone: BoltZone): { x: number; y: number; paths: string[] } {
 
 import { GlassDrops } from './glass-drops';
 import { armThunder, setRain, setSea, setWind, thunder } from './thunder';
-import { onTick, steady } from '../scene-clock';
+import { deskRests, onTick, steady } from '../scene-clock';
 
 @Component({
   selector: 'app-weather',
@@ -153,8 +157,8 @@ import { onTick, steady } from '../scene-clock';
          a glow), so its glittering path on the water goes: the storm's
          darken clamp, on the water only. Under the wet glass. -->
     @if (part() === 'outside' && rainMounted()) { <div class="moonless sea" aria-hidden="true"></div> }
+    @if (part() === 'outside') { <div class="wet" aria-hidden="true"></div> }
     <div class="wx" aria-hidden="true">
-      <div class="wet"></div>
       <div class="fog">
         <i class="haze"></i>
         <i class="band b1"></i><i class="band b2"></i><i class="band b3"></i><i class="band b4"></i>
@@ -188,8 +192,7 @@ import { onTick, steady } from '../scene-clock';
            the storm sky's own grey over where the hill meets the sky there, melting away above and below. The curtain
            only (the wet mask minus the open glass). Not at night. -->
       <div class="curtain-haze" aria-hidden="true"></div>
-      <div class="desat-all" aria-hidden="true"></div>
-      <div class="hue" aria-hidden="true"></div>
+      <div class="tone" aria-hidden="true"></div>
       <!-- and the ROOM: with that sky outside, less light comes in, so the
            desk side loses some brightness too (and, in the evening, most of
            its sunset orange). Everything that is NOT glass. -->
@@ -271,17 +274,19 @@ import { onTick, steady } from '../scene-clock';
        drops' canvas and the wet-glass blur are the top 54.2% of the view (they were full height: nearly half of every
        frame's drawing and blurring was spent on the desk, where the mask then threw it away). Fewer pixels to draw
        and to blur on every frame, which matters most in Safari. */
-    .wx > canvas, .wx > .wet { bottom: auto; height: ${GLASS_H / H * 100}%; }
+    .wx > canvas, .wx > .fog { bottom: auto; height: ${GLASS_H / H * 100}%; }
 
     /* --- rain: wet glass, grey sky --- */
+    /* (It stands BY ITSELF with a mask of its own: a backdrop filter inside a masked parent is never painted, in any browser. The blur and dimming that used to be
+       written here had never been seen, and are gone.) */
     .wet {
+      position: absolute; left: 0; right: 0; top: 0; height: 54.2%; opacity: 0; transition: opacity 1.2s ease;
+      -webkit-mask: url(/glass/wet-afternoon.png) 0 0 / 100cqw 56.347cqw no-repeat; mask: url(/glass/wet-afternoon.png) 0 0 / 100cqw 56.347cqw no-repeat;
       --tint: 92, 102, 112;
       /* low grey overcast: heaviest in the sky, lighter over the water */
       /* (the stops are for the glass-high layer: the same colours at the same heights of the scene as before) */
       background: linear-gradient(to bottom, rgba(var(--tint), 0.62) 0%, rgba(var(--tint), 0.5) 36.9%,
         rgba(var(--tint), 0.32) 73.8%, rgba(var(--tint), 0.306) 100%);
-      -webkit-backdrop-filter: blur(1.6px) saturate(0.35) brightness(0.78) contrast(0.85);
-      backdrop-filter: blur(1.6px) saturate(0.35) brightness(0.78) contrast(0.85);
     }
     :host([data-time='evening']) .wet { --tint: 88, 78, 84; }
     :host([data-time='night']) .wet { --tint: 12, 16, 26; }
@@ -295,23 +300,15 @@ import { onTick, steady } from '../scene-clock';
     :host([data-wx='rain'][data-time='evening']) .wet { --tint: 156, 122, 96; }
     :host([data-wx='rain'][data-time='night']) .wet { --tint: 6, 8, 13; background: rgba(var(--tint), 0.64); }   /* (Robb: a little darker) */
     :host([data-wx='storm']) .wet, :host([data-wx='storm']) canvas { opacity: 1; }
-    :host([data-wx='storm']) .wet {
-      -webkit-backdrop-filter: blur(2.2px) saturate(0.25) brightness(0.62) contrast(0.85);
-      backdrop-filter: blur(2.2px) saturate(0.25) brightness(0.62) contrast(0.85);
-    }
 
     /* --- fog: marine layer over the ocean (horizon ~ y 190 = 20%) --- */
     .fog {
       --f: 226, 231, 235;
-      -webkit-backdrop-filter: contrast(0.93) saturate(0.9);
-      backdrop-filter: contrast(0.93) saturate(0.9);   /* no blur: it smears the frames into the haze */
     }
     :host([data-time='morning']) .fog { --f: 236, 236, 238; }
     :host([data-time='evening']) .fog { --f: 232, 196, 168; }
     :host([data-time='night']) .fog {
       --f: 62, 72, 92;
-      -webkit-backdrop-filter: contrast(0.8);
-      backdrop-filter: contrast(0.8);
     }
     :host([data-wx='fog']) .fog { opacity: 1; }
     .haze {
@@ -326,22 +323,22 @@ import { onTick, steady } from '../scene-clock';
     }
     .band {
       position: absolute;
-      height: 9%;
+      height: 5.071cqw;
       border-radius: 50%;
       background-color: rgb(var(--f));
       -webkit-mask-image: radial-gradient(closest-side, rgba(0,0,0,0.28), transparent); mask-image: radial-gradient(closest-side, rgba(0,0,0,0.28), transparent);
       filter: blur(6px);
       animation: fog-drift linear infinite alternate;
     }
-    .b1 { left: -10%; width: 70%; top: 15%; animation-duration: 70s; }
-    .b2 { left: 40%; width: 75%; top: 19%; animation-duration: 95s; animation-delay: -30s; }
-    .b3 { left: 10%; width: 60%; top: 25%; height: 7%; animation-duration: 80s; animation-delay: -55s; opacity: 0.8; }
-    .b4 { left: 55%; width: 55%; top: 31%; height: 6%; animation-duration: 110s; animation-delay: -12s; opacity: 0.6; }
+    .b1 { left: -10%; width: 70%; top: 8.452cqw; animation-duration: 70s; }
+    .b2 { left: 40%; width: 75%; top: 10.706cqw; animation-duration: 95s; animation-delay: -30s; }
+    .b3 { left: 10%; width: 60%; top: 14.087cqw; height: 3.944cqw; animation-duration: 80s; animation-delay: -55s; opacity: 0.8; }
+    .b4 { left: 55%; width: 55%; top: 17.468cqw; height: 3.381cqw; animation-duration: 110s; animation-delay: -12s; opacity: 0.6; }
     /* scene px: ridge ~y 135-185, shore / coast ~y 215-300, x 260-520 */
-    .ridge { left: 12%; width: 24%; top: 12.6%; height: 8%; animation-duration: 60s; }
-    .ridge.r2 { left: 19%; width: 16%; top: 15.4%; height: 6%; animation-duration: 75s; animation-delay: -25s; }
-    .shore { left: 11%; width: 26%; top: 22.5%; height: 9%; animation-duration: 65s; animation-delay: -10s; }
-    .shore.s2 { left: 19%; width: 17%; top: 27%; height: 8%; animation-duration: 85s; animation-delay: -40s; }
+    .ridge { left: 12%; width: 24%; top: 7.100cqw; height: 4.508cqw; animation-duration: 60s; }
+    .ridge.r2 { left: 19%; width: 16%; top: 8.677cqw; height: 3.381cqw; animation-duration: 75s; animation-delay: -25s; }
+    .shore { left: 11%; width: 26%; top: 12.678cqw; height: 5.071cqw; animation-duration: 65s; animation-delay: -10s; }
+    .shore.s2 { left: 19%; width: 17%; top: 15.214cqw; height: 4.508cqw; animation-duration: 85s; animation-delay: -40s; }
     .ridge, .shore { -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); mask-image: radial-gradient(closest-side, #000 30%, transparent); filter: blur(4px); }
     .ridge { opacity: 1; }
     .shore { opacity: 0.4; }
@@ -469,8 +466,8 @@ import { onTick, steady } from '../scene-clock';
       background: radial-gradient(closest-side, rgba(var(--mist), 0.6), rgba(var(--mist), 0));
       animation: fog-drift 70s linear infinite alternate;
     }
-    .shore-mist .m1 { left: 13%; width: 20%; top: 17%; height: 8%; }
-    .shore-mist .m2 { left: 17%; width: 16%; top: 23.5%; height: 7%; animation-duration: 95s; animation-delay: -40s; }
+    .shore-mist .m1 { left: 13cqw; width: 20cqw; top: 9.579cqw; height: 4.508cqw; }
+    .shore-mist .m2 { left: 17cqw; width: 16cqw; top: 13.242cqw; height: 3.944cqw; animation-duration: 95s; animation-delay: -40s; }
     @media (prefers-reduced-motion: reduce) { .shore-mist i { animation: none; } }
 
     /* the clouds' colour by hour (Robb): WHITER in the morning, blue-ish
@@ -507,32 +504,15 @@ import { onTick, steady } from '../scene-clock';
        even that its drift could not be seen */
     :host([data-time='evening']) .cl { opacity: 0.4; }   /* (a BASIC dark sky: the decks only faintly; with the contrast raised they showed as pale streaks) */
 
-    /* under a storm the colours outside are muted, not gone (Robb: keep the
-       colour, but the mid-day ocean was "too blue" and the evening had "too
-       much orange"): part of the saturation comes off the whole view, more
-       in the evening, where the dimming also leans cool against the warmth.
-       Not at night (already dark and near-colourless). */
-    .desat-all {
-      position: absolute; inset: 0;
-      -webkit-mask: var(--lglass) 0 0 / 100% 100% no-repeat;
-      mask: var(--lglass) 0 0 / 100% 100% no-repeat;
-      background: #7f7f7f; mix-blend-mode: saturation; opacity: 0.5;
-    }
-    :host([data-time='afternoon']) .desat-all { opacity: 0.7; }
-    :host([data-time='evening']) .desat-all { opacity: 0.72; }
-    :host([data-time='night']) .desat-all { display: none; }
-    /* ... and a HINT of colour goes back over the drained view (Robb: it read
-       as black and white): a soft blue by day, a soft dark orange in the
-       evening, as a colour-only blend, so nothing gets lighter or darker.
-       Subtle on purpose; not at night. */
-    .hue {
-      position: absolute; inset: 0; display: none;
-      -webkit-mask: var(--lglass) 0 0 / 100% 100% no-repeat;
-      mask: var(--lglass) 0 0 / 100% 100% no-repeat;
-      mix-blend-mode: color;
-    }
-    :host([data-time='morning']) .hue, :host([data-time='afternoon']) .hue { display: block; background: rgb(104, 142, 196); opacity: 0.2; }
-    :host([data-time='evening']) .hue { display: block; background: rgb(186, 104, 44); opacity: 0.13; }
+    /* under a storm the colours outside are muted, not gone (Robb: keep the colour, but the mid-day ocean was "too blue" and the evening had "too much orange"), and a HINT
+       of colour goes back over the drained view (it read as black and white): a soft blue by day, a soft dark orange in the evening. Not at night.
+       ONE pass does both: a COLOUR blend keeps the brightness of what is under it and gives it this colour, so a nearly grey one drains, by its opacity, and tints by what it leans. (It was a
+       saturation layer and a colour layer, d and k strong: opacity = 1 - (1 - d)(1 - k), and this colour's lean = the tint's x k / opacity. The same picture, half the work.) */
+    .tone { position: absolute; left: 0; right: 0; top: 0; height: 54.2%; mix-blend-mode: color; -webkit-mask: var(--lglass) 0 0 / 100cqw 56.347cqw no-repeat; mask: var(--lglass) 0 0 / 100cqw 56.347cqw no-repeat; animation: storm-in 1.2s ease both; }
+    :host([data-time='morning']) .tone { background: rgb(117.2, 129.8, 147.8); opacity: 0.600; }
+    :host([data-time='afternoon']) .tone { background: rgb(119.4, 129.4, 143.6); opacity: 0.760; }
+    :host([data-time='evening']) .tone { background: rgb(139.0, 124.9, 114.6); opacity: 0.756; }
+    :host([data-time='night']) .tone { display: none; }
     /* evening: below the horizon the dimming is deeper and cooler (a slightly
        darker ocean, its orange sunset glow taken down) */
     :host([data-time='evening']) .stormsky {
@@ -563,14 +543,14 @@ import { onTick, steady } from '../scene-clock';
     /* clouds (artifacts/make-storm-clouds.py): each tile is one scene wide
        and repeats, so sliding the 200% strip by one tile loops seamlessly */
     .cl {
-      position: absolute; left: 0; top: 0; width: 200%; height: 27%;
+      position: absolute; left: 0; top: 0; width: 200%; height: 15.214cqw;
       background: url(/glass/storm-clouds-1.webp) 0 0 / 50% 100% repeat-x;
       -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
       mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
       animation: cloud-drift 120s linear infinite;
     }
     .c2 {
-      height: 21%; opacity: 0.85;
+      height: 11.833cqw; opacity: 0.85;
       background-image: url(/glass/storm-clouds-2.webp);
       animation-duration: 75s; animation-delay: -31s;                /* the lower, nearer deck moves faster */
     }
@@ -581,16 +561,28 @@ import { onTick, steady } from '../scene-clock';
        had no fade-in and stood there at once (the colour drain first, then the sky a second later); and when the storm
        ended all of them were simply removed. Now every layer comes in on the same 1.2 s, and the storm's layers stay
        mounted 1.25 s after it ends to go out on the same curve (stormMounted). */
-    .desat-all, .hue, .skylift, .moonless { animation: storm-in 1.2s ease both; }
+    .skylift, .moonless { animation: storm-in 1.2s ease both; }
     :host(.rain-leaving) .moonless.sea { animation: storm-out 1.2s ease both; }
     /* a change of TIME under rain, storm or fog: the layers' colours go over with the scene's crossfade, not at once */
-    .wet, .haze, .band, .stormsky, .hue, .skylift, .room-dim, .darksky { transition: opacity 1.2s ease, background-color 700ms ease; }
-    :host(.storm-leaving) :is(.desat, .stormsky, .shore-mist, .desat-all, .hue, .skylift, .moonless, .darksky, .room) { animation: storm-out 1.2s ease both; }
+    .wet, .haze, .band, .stormsky, .skylift, .room-dim, .darksky { transition: opacity 1.2s ease, background-color 700ms ease; }
+    :host(.storm-leaving) :is(.desat, .stormsky, .shore-mist, .tone, .skylift, .moonless, .darksky, .room) { animation: storm-out 1.2s ease both; }
     :host(.storm-leaving) :is(.flash, .bolt) { display: none; }
     @media (prefers-reduced-motion: reduce) { .cl { animation: none; } }
     /* NO cloud or sky movement in a storm, in any scene (Robb, Dec 21): the decks stand still, as a fixed overcast */
     .cl { animation: none !important; transform: translateX(-27%); }
     .c2 { transform: translateX(-11%); }
+
+    /* EVERY LAYER IS ONLY AS LARGE AS WHAT SHOWS OF IT; its mask and gradients keep the scene's measure (100cqw x 56.347cqw). Whole-view layers whose lower half the
+       glass mask threw away were nearly half of a storm's work. */
+    .desat, .skylift, .stormsky, .darksky, .moonless, .shore-mist, .curtain-haze { bottom: auto; -webkit-mask-size: 100cqw 56.347cqw !important; mask-size: 100cqw 56.347cqw !important; background-size: 100cqw 56.347cqw !important; background-repeat: no-repeat !important; }
+    .desat, .skylift { height: 22.1%; }
+    .stormsky { height: 54.2%; }
+    .darksky { height: 31.1%; }
+    .moonless { height: 56.1%; }
+    .shore-mist { right: auto; width: 31.7%; height: 42.1%; }
+    .curtain-haze { right: auto; width: 36%; height: 33.1%; }
+    .flash { bottom: auto; height: 54.2%; -webkit-mask-size: 100cqw 56.347cqw; mask-size: 100cqw 56.347cqw; background-size: 100cqw 56.347cqw; background-repeat: no-repeat; }
+    .haze { -webkit-mask-size: 100cqw 56.347cqw; mask-size: 100cqw 56.347cqw; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 
     /* --- storm: lightning --- */
     :host { --lglass: url(/glass/wet-afternoon.png); --bglass: url(/glass/mask-afternoon.png); }
@@ -609,7 +601,7 @@ import { onTick, steady } from '../scene-clock';
       mix-blend-mode: screen;
     }
     .dodge {
-      background: radial-gradient(ellipse 62% 54% at var(--fx) var(--fy), rgb(150, 165, 205), rgb(64, 74, 104) 60%, #000 100%);
+      background: radial-gradient(ellipse 62% 54% at var(--fx) var(--fy), rgb(118, 134, 181), rgb(43, 50, 75) 60%, #000 100%);      /* (dodgeOn) */
       mix-blend-mode: color-dodge;
     }
     :host([data-time='night']) .glow { filter: brightness(1.15); }
@@ -631,7 +623,7 @@ import { onTick, steady } from '../scene-clock';
       filter: drop-shadow(0 0 2px rgba(190, 210, 255, 0.9)) drop-shadow(0 0 7px rgba(150, 180, 255, 0.6));
     }
     .bolt path { fill: none; stroke: #f4f7ff; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-    :host([data-part='glass']) .wet, :host([data-part='glass']) .fog { display: none; }
+    :host([data-part='glass']) .fog { display: none; }
     :host([data-part='outside']) canvas { display: none; }
     @media (prefers-reduced-motion: reduce) { .band { animation: none; } }
   `,
@@ -722,7 +714,7 @@ export class WeatherFx {
       if (raining && !this.halt) {
         this.glassDrops.wet(k === 'storm');
         this.last = performance.now();
-        this.halt = onTick(t => this.frame(t), steady(60));
+        this.halt = onTick(t => this.frame(t), steady(60), deskRests(this.canvas().nativeElement));
       }
       if (!raining && this.halt) { this.halt(); this.halt = undefined; this.glassDrops.dry(); this.streaks = []; this.clear(); }
     });
@@ -836,7 +828,7 @@ export class WeatherFx {
     // wait for the new position / bolt to render before lighting it
     requestAnimationFrame(() => requestAnimationFrame(() => {
       this.glow()?.nativeElement.animate(beats, { duration: dur, easing: 'linear' });
-      this.dodge()?.nativeElement.animate(beats.map(b => ({ ...b, opacity: Number(b['opacity']) * 0.6 })), { duration: dur, easing: 'linear' });
+      this.dodge()?.nativeElement.animate(dodgeOn(beats.map(b => [b['offset'] as number, Number(b['opacity'])]), 1), { duration: dur, easing: 'linear' });
       // the trees and the land lit for a moment: clearest at night, slight by day
       const land = this.time() === 'night' ? 0.45 : this.time() === 'evening' ? 0.3 : 0.25;
       // how fully the brightened view / room shows at the peak (a bolt lights more than sheet lightning)
@@ -926,11 +918,11 @@ export class WeatherFx {
     ctx.lineCap = 'round';
     ctx.lineWidth = 0.8;
     ctx.strokeStyle = night ? 'rgba(170,185,210,0.5)' : 'rgba(225,232,240,0.9)';
-    for (const s of this.streaks) {
-      ctx.globalAlpha = s.a * k;
+    // (drawn in six strengths, all the streaks of one in ONE stroke: one by one they were hundreds of orders to the browser a frame)
+    for (let q = 0; q < 6; q++) {
+      ctx.globalAlpha = (0.09 + 0.02 * q) * k;
       ctx.beginPath();
-      ctx.moveTo(s.x, s.y);
-      ctx.lineTo(s.x - s.len * slant, s.y - s.len);
+      for (const s of this.streaks) if (Math.min(5, Math.floor((s.a - 0.08) / 0.02)) === q) { ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.len * slant, s.y - s.len); }
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

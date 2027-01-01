@@ -3,7 +3,7 @@
 interface Drop { x: number; y: number; r: number; vy: number; sliding: boolean; wob: number; lastTrail: number; bottom: number; }
 interface Dot { x: number; y: number; r: number; }
 /** The wet streak a running drop leaves behind: one segment per frame, fading out. */
-interface Trail { x1: number; y1: number; x2: number; y2: number; w: number; age: number; }
+interface Trail { x1: number; y1: number; x2: number; y2: number; w: number; age: number; baked?: boolean; }
 export type Pane = readonly [number, number, number, number];
 const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
@@ -86,30 +86,31 @@ export class GlassDrops {
   /** `k`: how much light there is for them to catch (night 0.55). */
   draw(ctx: CanvasRenderingContext2D, storm: boolean, k: number): void {
     const slant = storm ? 0.42 : 0.06;
-    // beads on the glass: a dark rim and a bright lower lip (refraction)
-    for (const p of this.dots) {
-      ctx.fillStyle = `rgba(20,28,36,${0.3 * k})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y - p.r * 0.25, p.r, 0, 6.283); ctx.fill();
-      ctx.fillStyle = `rgba(235,242,250,${0.45 * k})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y + p.r * 0.2, p.r * 0.6, 0, 6.283); ctx.fill();
+    // THE STILL WATER (beads, and the streaks that only fade) is a picture of its own, made anew a dozen times a second and laid down whole: they were up to
+    // ten thousand separate strokes on EVERY frame, most of what rain cost the processor. Streaks younger than the picture are drawn live.
+    const c = ctx.canvas, now = performance.now();
+    if (!this.still) this.still = document.createElement('canvas');
+    if (now - this.stillAt > 80 || this.still.width !== c.width || this.still.height !== c.height || this.stillK !== k) {
+      this.stillAt = now; this.stillK = k;
+      if (this.still.width !== c.width || this.still.height !== c.height) { this.still.width = c.width; this.still.height = c.height; }
+      const g = this.still.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(ctx.getTransform());
+      // beads on the glass: a dark rim and a bright lower lip (refraction)
+      for (const [fill, dy, kr] of [[`rgba(20,28,36,${0.3 * k})`, -0.25, 1], [`rgba(235,242,250,${0.45 * k})`, 0.2, 0.6]] as const) {
+        g.fillStyle = fill; g.beginPath();
+        for (const p of this.dots) { const x = p.x, y = p.y + p.r * dy, r = p.r * kr; g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.283); }
+        g.fill();
+      }
+      for (const t of this.trails) t.baked = true;
+      this.streaks(g, this.trails, k);
     }
-    // wet trails: clear water. The rivulet doesn't tint the glass, only its
-    // two edges catch the light (bright on one side, a darker refraction on
-    // the other) with the view showing through the middle; drying over ~7 s
-    ctx.lineCap = 'butt';
-    ctx.lineWidth = 0.5;
-    for (const t of this.trails) {
-      const f = (1 - t.age / 4) * k;
-      const h = t.w / 2;
-      ctx.strokeStyle = `rgba(245,250,255,${0.1 * f})`;
-      ctx.beginPath(); ctx.moveTo(t.x1 + h, t.y1); ctx.lineTo(t.x2 + h, t.y2); ctx.stroke();
-      ctx.strokeStyle = `rgba(15,22,30,${0.05 * f})`;
-      ctx.beginPath(); ctx.moveTo(t.x1 - h, t.y1); ctx.lineTo(t.x2 - h, t.y2); ctx.stroke();
-    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.still, 0, 0); ctx.restore();
+    const fresh: Trail[] = []; for (let i = this.trails.length - 1; i >= 0 && !this.trails[i].baked; i--) fresh.push(this.trails[i]);
+    if (fresh.length) this.streaks(ctx, fresh, k);
 
     // the bigger drops: round beads at rest, TEARDROPS once they run
     for (const d of this.drops) {
       const r = d.r;
+      if (!d.sliding) { const q = this.resting(k), w = r * 2.5; ctx.drawImage(q, d.x - w / 2, d.y - w / 2, w, w); continue; }      // (all alike but for their size)
       const tail = d.sliding ? Math.min(2.6, 1.3 + d.vy / 90) : 1;     // longer when faster
       const g = ctx.createRadialGradient(d.x, d.y + r * 0.3, r * 0.1, d.x, d.y, r * 1.05);
       g.addColorStop(0, `rgba(240,246,252,${0.4 * k})`);
@@ -143,5 +144,36 @@ export class GlassDrops {
       ctx.fillStyle = `rgba(255,255,255,${0.6 * k})`;
       ctx.beginPath(); ctx.arc(d.x - r * 0.35, d.y - r * 0.35, Math.max(0.5, r * 0.2), 0, 6.283); ctx.fill();
     }
+  }
+
+  private still?: HTMLCanvasElement;
+  private stillAt = 0;
+  private stillK = 0;
+  private rest?: { k: number; c: HTMLCanvasElement };
+  /** Wet trails: clear water. The rivulet doesn't tint the glass, only its two edges catch the light (bright on one side, a darker refraction on
+   *  the other) with the view showing through the middle; drying over ~4 s (in sixteen steps, each one stroke). */
+  private streaks(g: CanvasRenderingContext2D, trails: readonly Trail[], k: number): void {
+    g.lineCap = 'butt'; g.lineWidth = 0.5;
+    const by: Trail[][] = Array.from({ length: 16 }, () => []);
+    for (const t of trails) by[Math.min(15, Math.max(0, Math.floor(t.age * 4)))].push(t);
+    by.forEach((list, q) => {
+      if (!list.length) return;
+      const f = (1 - (q + 0.5) / 16) * k;
+      for (const [col, s] of [[`rgba(245,250,255,${0.1 * f})`, 0.5], [`rgba(15,22,30,${0.05 * f})`, -0.5]] as const) {
+        g.strokeStyle = col; g.beginPath(); for (const t of list) { g.moveTo(t.x1 + t.w * s, t.y1); g.lineTo(t.x2 + t.w * s, t.y2); } g.stroke();
+      }
+    });
+  }
+  /** A drop at rest, drawn once (r = 1 is 20 px of it): dark rim on top, bright lip at the bottom (it refracts the sky), one glint. */
+  private resting(k: number): HTMLCanvasElement {
+    if (this.rest?.k === k) return this.rest.c;
+    const c = document.createElement('canvas'); c.width = c.height = 50; const g = c.getContext('2d')!; g.translate(25, 25); g.scale(20, 20);
+    const l = g.createRadialGradient(0, 0.3, 0.1, 0, 0, 1.05);
+    l.addColorStop(0, `rgba(240,246,252,${0.4 * k})`); l.addColorStop(0.55, `rgba(190,205,220,${0.12 * k})`); l.addColorStop(0.85, `rgba(15,22,30,${0.34 * k})`); l.addColorStop(1, 'rgba(15,22,30,0.05)');
+    g.fillStyle = l; g.beginPath(); g.arc(0, 0, 1, 0, 6.283); g.fill();
+    g.strokeStyle = `rgba(15,22,30,${0.25 * k})`; g.lineWidth = 0.18; g.stroke();
+    g.strokeStyle = `rgba(245,250,255,${0.45 * k})`; g.lineWidth = 0.22; g.beginPath(); g.arc(0, 0, 0.78, 0.35, Math.PI - 0.35); g.stroke();
+    g.fillStyle = `rgba(255,255,255,${0.6 * k})`; g.beginPath(); g.arc(-0.35, -0.35, 0.2, 0, 6.283); g.fill();
+    this.rest = { k, c }; return c;
   }
 }

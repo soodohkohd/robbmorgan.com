@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
 import { SEA_T0, SWELL_S } from '../open-air';
-import { easeStep, onTick, steady } from '../scene-clock';
+import { deskRests, easeStep, onTick, steady } from '../scene-clock';
+import { sizeOf } from '../view-size';
 
 /** The layer's box in scene px (x0, y0, x1, y1) and the horizon row: must
  *  match BOX / HORIZON in artifacts/make-ocean-flow.py. */
@@ -517,7 +518,7 @@ export class OceanFlow {
     const c = this.cv().nativeElement, gl = this.gl;
     if (!gl) return;
     const k = Math.min(devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(c.clientWidth * k)), h = Math.max(1, Math.round(c.clientHeight * k));
+    const w = Math.max(1, Math.round(sizeOf(c).w * k)), h = Math.max(1, Math.round(sizeOf(c).h * k));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); this.draw(); }
   }
 
@@ -555,7 +556,7 @@ export class OceanFlow {
   private start(): void {
     if (this.halt || !this.ready() || document.hidden) return;
     // (the water moves a few px a second, a fraction of a pixel per frame: 30 a second is plenty)
-    this.halt = onTick(() => this.draw(), steady(30));
+    this.halt = onTick(() => this.draw(), steady(30), deskRests(this.cv().nativeElement));
   }
 
   private stop(): void { this.halt?.(); this.halt = undefined; }

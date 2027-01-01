@@ -3,7 +3,7 @@ import { AmbientAudioService } from '../../ambient-audio.service';
 import { Analytics } from '../../analytics.service';
 import type { TimeOfDay } from '../landing';
 import { seasonalShown } from '../../seasonal';
-import { flashOn, type Weather, type WorldStrike } from '../weather/weather';
+import { dodgeOn, flashOn, type Weather, type WorldStrike } from '../weather/weather';
 import { doorsOpen, setOpenAir } from '../open-air';
 import { ROOM } from './air.data';
 import { RailLights } from '../holiday-lights/rail-lights';
@@ -17,6 +17,7 @@ import { Plants } from './plants';
 import { RoofGarland } from './roof-garland';
 import { RoomMusic } from './room-music';
 import { knock } from '../knock';
+import { wakeLayers } from '../scene-clock';
 import { cards, isTap, phoneWide } from '../screen';
 import { LAMPS, VIEWS, onGlass, isDesk, same, turned, type Look, type Room, type Dir, type Thing } from './rooms.data';
 
@@ -194,7 +195,8 @@ export class Rooms {
 
   constructor() {
     // While looking elsewhere the desk is not drawn (its clocks run on, so nothing falls out of step).
-    effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); });
+    effect(() => { const hide = !atDesk() && !this.coming().some(isDesk); this.desk()?.classList.toggle('looked-away', hide); wakeLayers(hide); });
+    inject(DestroyRef).onDestroy(() => wakeLayers(false));
     // (The bedroom is the furthest from both: softer still than the living room. Robb.)
     // The radio stands in the office: from the living room it is music through an open door (clearest facing that door), and
     // in the music room, with a wall between, hardly there at all (Robb: even less), a little more facing the doorway. The songs of the music room the other way round.
@@ -250,7 +252,7 @@ export class Rooms {
       this.host.querySelectorAll<HTMLElement>('.face').forEach(f => {
         const on = (sel: string, k: number) => f.querySelector(sel)?.animate(s.beats.map(([offset, o]) => ({ offset, opacity: Math.min(1, o * k) })), { duration: s.dur });
         const k = flashOn(this.time(), s.seen, s.near);
-        on('.flash', k); on('.strike', k * 0.16);
+        on('.flash', k); f.querySelector('.strike')?.animate(dodgeOn(s.beats, k), { duration: s.dur });
         // (the two plants on the balcony are drawn over the room's picture: their leaves flare with it)
         const p = f.querySelector('app-plants'); if (p) { const own = getComputedStyle(p).filter, was = own === 'none' ? '' : own; p.animate(s.beats.map(([offset, o]) => ({ offset, filter: `${was} brightness(${(1 + 0.7 * o * k).toFixed(3)})` })), { duration: s.dur }); }
       });

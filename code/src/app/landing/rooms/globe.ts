@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
+import { sizeOf } from '../view-size';
 
 /* THE GLOBE in the bedroom spins (Robb): drag or swipe across it and it goes with the hand; let go and it runs on and slowly coasts to a stop; a
  * click gives it a push. Only the MAP turns: the light on the ball, its shade, the brass and the wooden ring in front stay where they are. The picture's own
@@ -111,7 +112,7 @@ export class Globe {
     if (this.gone) return; this.raf = speed || fading ? requestAnimationFrame(t => this.tick(t)) : 0; if (!this.raf && !this.held) spinning.set(false);
   }
   private draw(dt = 0): void {
-    const gl = this.gl; if (!gl || this.gone) return; const c = this.canvas().nativeElement, k = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k); if (!w) return;
+    const gl = this.gl; if (!gl || this.gone) return; const c = this.canvas().nativeElement, k = Math.min(devicePixelRatio || 1, 2), w = Math.round(sizeOf(c).w * k), h = Math.round(sizeOf(c).h * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
     const m = this.swapAt ? Math.min(1, (performance.now() - this.swapAt) / 700) : 1;
     gl.uniform1f(this.u['lon'], lon); gl.uniform1f(this.u['blur'], this.held ? 0 : speed * dt * 0.6); gl.uniform1f(this.u['mix_'], m * m * (3 - 2 * m)); gl.uniform2f(this.u['px'], 2048 / (w * BALL[2] / BOX[2] * 2), 0);

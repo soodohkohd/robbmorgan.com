@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import { seasonalShown } from '../../seasonal';
 import { onTick, steady } from '../scene-clock';
 import { blow } from './plants';
+import { sizeOf } from '../view-size';
 
 /* THE GARLANDS ON THE BALCONY'S ROOF (Robb, Dec 31 2026: out of the office, along the outside of the roof): the July 4th bunting
  * (tag july-4-bunting) and Thanksgiving's autumn leaves (tag thanksgiving-garland). Pictures lit for each hour from
@@ -93,7 +94,7 @@ export class RoofGarland {
 
   private draw(): void {
     const c = this.c()?.nativeElement, g = c?.getContext('2d'); if (!c || !g || !this.is) return;
-    const k = c.clientWidth * Math.min(devicePixelRatio || 1, 2) / BOX[2], w = Math.round(BOX[2] * k), h = Math.round(BOX[3] * k); if (!w) return;
+    const k = sizeOf(c).w * Math.min(devicePixelRatio || 1, 2) / BOX[2], w = Math.round(BOX[2] * k), h = Math.round(BOX[3] * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h);
     const base = () => g.setTransform(k, 0, 0, k, -BOX[0] * k, -BOX[1] * k), paint = this.kind() === 'bunting' ? this.bunting : this.leaves;

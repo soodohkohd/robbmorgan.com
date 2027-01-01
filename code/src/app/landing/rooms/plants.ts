@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
 import { onTick, steady } from '../scene-clock';
 import { PLANTS } from './plants.data';
+import { sizeOf } from '../view-size';
 
 /* The two potted plants out on the balcony (Robb: wind and storm must move them, other days a little).
  *
@@ -151,7 +152,7 @@ export class Plants {
   private draw(): void {
     const gl = this.gl, c = this.canvas().nativeElement;
     if (!gl || !this.shown) return;
-    const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k);
+    const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(sizeOf(c).w * k), h = Math.round(sizeOf(c).h * k);
     if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);

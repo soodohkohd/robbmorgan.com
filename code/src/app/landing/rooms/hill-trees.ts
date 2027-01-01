@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
 import { onTick, steady } from '../scene-clock';
 import { blow } from './plants';
+import { sizeOf } from '../view-size';
 
 /* THE PALM AND THE BIG EUCALYPTUS outside the music room's window (Robb: "shouldn't the palm (left) and the tree (right) have
  * movement? normal and wind/storm?"). The room's picture has the hillside without them; they are drawn here, their own pixels of the
@@ -139,7 +140,7 @@ export class HillTrees {
 
   private draw(): void {
     const gl = this.gl, c = this.canvas().nativeElement; if (!gl || !this.is) return;
-    const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k); if (!w) return;
+    const k = Math.min(devicePixelRatio || 1, 2), w = Math.round(sizeOf(c).w * k), h = Math.round(sizeOf(c).h * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.was!); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.is);

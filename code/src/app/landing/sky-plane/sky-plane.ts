@@ -113,14 +113,6 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
           <polygon points="0.3413,0 0.8287,0 0.8287,0.1190 0.3413,0.1190" />
           <polygon points="0.8557,0 1,0 1,0.1488 0.8557,0.1488" />
         </clipPath>
-        <!-- Seen through the sheer curtain: a gentle weave ripple + softening.
-             Applied to the moving .flight only (not the whole area), so the
-             filtered raster is cached and just translated. -->
-        <filter id="sky-plane-sheer" x="-10%" y="-200%" width="120%" height="500%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.015 0.22" numOctaves="1" seed="7" />
-          <feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G" />
-          <feGaussianBlur stdDeviation="1.3" />
-        </filter>
       </defs>
     </svg>
     }
@@ -164,14 +156,14 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       position: absolute;
       inset: 0;
       pointer-events: none;
-      transition: opacity 1.2s ease;
+      transition: opacity 1.2s ease, visibility 0s;
       /* per-time look */
       --trail: 255, 255, 255;
       --trail-a: 0.75;
       --plane: #3b4250;
     }
     /* a storm: no planes to be seen (Robb, Dec 22 2026; like the birds, the dove and the sailboat). The flights keep their timetable. */
-    .sky-plane-area[data-storm='1'] { opacity: 0; }
+    .sky-plane-area[data-storm='1'] { opacity: 0; visibility: hidden; transition: opacity 1.2s ease, visibility 0s 1.2s; }
     /* evening: contrail lit by the low sun — warm gold, a touch softer */
     .sky-plane-area[data-time='evening'] { --trail: 255, 206, 138; --trail-a: 0.6; --plane: #2c2a33; }
     .sky-plane-area[data-time='night']   { --trail: 196, 206, 230; --trail-a: 0.09; --plane: transparent; }
@@ -197,7 +189,9 @@ const rand = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
       mask-image: linear-gradient(to right, #000 17.9%, transparent 18.4%);
     }
     .is-curtain .flight {
-      filter: url(#sky-plane-sheer);
+      /* (the fabric's softening only. An SVG turbulence + displacement filter added a ripple of a pixel to a plane 17 px long: in Safari it was
+         worked out on the processor, on every frame of every flight, seen or not) */
+      filter: blur(1.5px);
       opacity: 0.65;
     }
     /* Behind the fabric the trail should barely register (the jet is the

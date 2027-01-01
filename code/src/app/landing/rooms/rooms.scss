@@ -40,7 +40,7 @@
 /* the glass trees with their lights out: shown only while the power dips */
 .face > img.treeless { opacity: 0; animation: none; }
 .strike, .dark { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.strike { background: linear-gradient(to bottom, rgb(150, 168, 214), rgb(96, 112, 158)); mix-blend-mode: color-dodge; }
+.strike { background: linear-gradient(to bottom, rgb(47, 60, 116), rgb(22, 28, 53)); mix-blend-mode: color-dodge; /* (dodgeOn in weather.ts: never by its opacity) */ }
 .dark { background: rgb(4, 4, 8); }
 /* the turntable's record, lying in the picture's perspective (rooms.ts): 33 turns a minute */
 .record { position: absolute; left: 50.9%; top: 76.83%; width: 14.5cqw; aspect-ratio: 1; translate: -50% -50%; scale: 1 0.348; pointer-events: none; }

@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, isDevMode, DestroyRef, ElementRef, afterNextRender, effect, inject, input, signal, viewChild } from '@angular/core';
 import { followScene, layerReady, mountLayer, onSceneMix, sceneShare, unmountLayer } from '../scene-fade';
-import { onTick, steady } from '../scene-clock';
+import { deskRests, onTick, steady, wakeLayers } from '../scene-clock';
+import { sizeOf } from '../view-size';
 
 const W = 1670, H = 200, CQW = 100 / 1670;
 /** 'tall' (the balcony's rail, no roof over it): this much more sky above the desk's 200 rows (sky/high-<time>.webp, coast/build.py). */
 const UP = 206, LEFT = 520;
+/** The curtain's part of the sky, and a bell curve of 1.67 px (5 scene px at a third of the size). */
+const CUR_W = 304, BELL = (b => b.map(v => v / b.reduce((p, q) => p + q)))([-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => Math.exp(-i * i / (2 * 1.67 ** 2))));
 /** How far the sky goes on past the scene's right edge for the window beside the desk. */
 const VW = 2090;
 /** The music room's window (view 'south'): how far behind the desk's its clouds are, and how much larger they are drawn. */
@@ -603,6 +606,16 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
   MASKS.set(name, c);
 }
 
+/** A cloud's picture softened by `r` of its own px, made ONCE for each step of softness: a canvas `filter` is worked out on the PROCESSOR in Safari, and it was
+ *  asked for cloud by cloud, fifteen times a second. */
+const SOFT = new Map<string, HTMLCanvasElement>();
+function softened(im: HTMLImageElement, r: number): HTMLCanvasElement | HTMLImageElement {
+  const q = Math.round(r * 2) / 2; if (!q || !im.naturalWidth) return im;
+  const key = im.src + q; let c = SOFT.get(key);
+  if (!c) { c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d')!; g.filter = `blur(${q}px)`; g.drawImage(im, 0, 0); if (SOFT.size > 60) SOFT.clear(); SOFT.set(key, c); }
+  return c;
+}
+
 @Component({
   selector: 'app-sky-sprites',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -636,21 +649,10 @@ function maskCanvas(name: string, img: HTMLImageElement): void {
       -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat;
       /* (an ALPHA mask: an iPhone does not apply a luminance one to a WebGL canvas, and the clouds lay over the monitor) */
     }
-    /* The far banks seen THROUGH the sheer curtain (Robb: they are behind the curtains too): the same
-       clouds, softened by the fabric and at the strength the glass mask gives the view behind it (32%).
-       Mask: the glass mask, minus the open sky the main canvas already draws, left of the frame only. */
-    .cur {
-      position: absolute; inset: 0; filter: blur(0.3cqw);
-      /* (the fabric only: its leaning edge, a touch inside it; not below the ridge. Lightens the fabric
-         (screen), so the weave's threads stay; at the glass mask's 32% the cloud could not be seen at all) */
-      clip-path: polygon(0 0, 18.2% 0, 16% 100%, 0 100%);
-      mix-blend-mode: screen; opacity: 0.38;
-      -webkit-mask-image: linear-gradient(to bottom, #000 48%, transparent 80%), linear-gradient(#000, #000), var(--m);
-      mask-image: linear-gradient(to bottom, #000 48%, transparent 80%), linear-gradient(#000, #000), var(--m);
-      -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-      -webkit-mask-composite: source-in, source-out; mask-composite: intersect, subtract;
-    }
+    /* The far banks seen THROUGH the sheer curtain (Robb: they are behind the curtains too): the same clouds, softened by the fabric and at the strength the glass mask
+       gives the view behind it. Lightens the fabric (screen), so the weave's threads stay. It is drawn small, softened and cut to the fabric already (veil, below): as the
+       whole sky behind a CSS blur and three masks it was the dearest thing on the desk in Safari, which did all of that on the processor. */
+    .cur { position: absolute; left: 0; top: 0; width: ${CUR_W / 16.7}cqw; height: 100%; mix-blend-mode: screen; opacity: 0.38; }
     :host(.free) .wg { -webkit-mask: none; mask: none; }
     @media (prefers-reduced-motion: reduce) { :host { display: none; } }
   `,
@@ -829,6 +831,8 @@ export class SkySprites {
   maskUrl(): string { return `url(/sky/cut-${SKIES[this.time()]?.mask ?? this.time()}.png)`; }
   private halt?: () => void;
   private load = 0;
+  private unseen = false;
+  private turnOf = 0;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -843,6 +847,10 @@ export class SkySprites {
     });
     effect(() => { const t = this.time(); if (this.sprites.length) this.fetch(t); });
     effect(() => { const t = this.next(); if (t && this.sprites.length) this.prepare(t); });
+    effect(stop => {
+      if (!this.hidden()) { this.unseen = false; wakeLayers(); return; }
+      const t = setTimeout(() => { this.unseen = true; }, 1300); stop(() => clearTimeout(t));      // (it fades out first)
+    });
   }
 
   private told(time: string): void { if (this.view() === 'desk') layerReady('sky', time); }
@@ -894,7 +902,7 @@ export class SkySprites {
     //  in the middle and right windows after switching to day. Found Dec 21.)
     if (this.loadedFor !== this.time()) return;
     const SPRITES = SETS[sky.sprite ?? 'cloud'].slice(0, sky.use ?? 99), ALL = SPRITES.map((_, n) => n);
-    const vw = this.vw(), south = this.view() === 'south', ox = this.off0, beyond = this.view() === 'beyond' || ox > 0 || south, k = Math.min(devicePixelRatio || 1, 2) * (south ? SOUTH_K : 1) * c.clientWidth / vw;
+    const vw = this.vw(), south = this.view() === 'south', ox = this.off0, beyond = this.view() === 'beyond' || ox > 0 || south, k = Math.min(devicePixelRatio || 1, 2) * (south ? SOUTH_K : 1) * sizeOf(c).w / vw;
     const w = Math.max(1, Math.round(vw * k)), up = this.up, h = Math.max(1, Math.round((H + up) * k));
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = c.getContext('2d')!;
@@ -976,13 +984,13 @@ export class SkySprites {
       }
       g.globalAlpha = 1;
     }
-    g.filter = `blur(${(sky.soft * k).toFixed(2)}px)`;
+    g.filter = 'none';
     // far decks first, so the nearer clouds pass in front of them
     let cover = 0;
     const paint = (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => sky.decks.map((deck, i) => ({ deck, i })).filter(e => (MOVING_CLOUDS || sky.moving || e.deck.abs === 0) && !(this.bankOn && e.deck.at != null) && (!only || only(e.deck))).sort((a, b) => a.deck.speed - b.deck.speed).forEach(({ deck, i }) => {
       if (move) own[i] += deck.abs != null ? sec * deck.abs : dt * deck.speed * (sky.moving ? TEST_SPEED : 1);
       const dsoft = sky.soft + (deck.soft ?? 0);
-      g.filter = `blur(${(dsoft * k).toFixed(2)}px)`;
+      g.filter = 'none';                                           // (a soft sky's pictures are softened once: `soft`)
       if (deck.clipX != null) { g.save(); g.beginPath(); g.rect(0, 0, deck.clipX, H); g.clip(); }
       // (a SOFTENED billowing bank, Robb: the whole layer is drawn on a canvas of its own and laid down once through a blur.
       //  Blurring each of its ~100 parts separately would cost far too much.)
@@ -1229,11 +1237,12 @@ export class SkySprites {
             return;
           }
           g.globalAlpha = Math.min(1, al);
-          if (flip) { g.save(); g.translate(x2 + w2, y2); g.scale(-1, 1); g.drawImage(src[k2], 0, 0, w2, h2); g.restore(); }
+          const pic = dsoft > 0.01 ? softened(src[k2], dsoft * src[k2].naturalWidth / w2) : src[k2];
+          if (flip) { g.save(); g.translate(x2 + w2, y2); g.scale(-1, 1); g.drawImage(pic, 0, 0, w2, h2); g.restore(); }
           else if (deck.tilt) {
             // (tilted about a point on its foot 62% along: the front end comes down AND the back, at the curtain, goes up)
-            g.save(); g.translate(x2 + w2 * 0.62, y2 + h2); g.rotate(deck.tilt); g.drawImage(src[k2], -w2 * 0.62, -h2, w2, h2); g.restore();
-          } else g.drawImage(src[k2], x2, y2, w2, h2);
+            g.save(); g.translate(x2 + w2 * 0.62, y2 + h2); g.rotate(deck.tilt); g.drawImage(pic, -w2 * 0.62, -h2, w2, h2); g.restore();
+          } else g.drawImage(pic, x2, y2, w2, h2);
         };
         // ... and for the soft, wispy kinds it turns into ANOTHER shape of its kind on the way (a slow dissolve from one
         // to the other: fine for thin cloud, where two half-shapes just read as one changing wisp)
@@ -1305,13 +1314,9 @@ export class SkySprites {
     }
     this.drawWisps(sky, ts);
     {
-      // the far banks once more, for the view through the curtain (.cur)
-      const cc = this.cur().nativeElement; if (this.view() !== 'desk') return;
-      if (cc.width !== w || cc.height !== h) { cc.width = w; cc.height = h; }
-      const cg = cc.getContext('2d')!;
-      cg.setTransform(1, 0, 0, 1, 0, 0); cg.clearRect(0, 0, w, h);
-      if (this.bankOn) { cg.globalAlpha = 1; cg.drawImage(this.wg().nativeElement, 0, 0, w, h); }
-      else if (!oc && sky.decks.some(dk => dk.clipX != null)) { cg.setTransform(k, 0, 0, k, 0, 0); cg.globalAlpha = 1; paint(cg, this.sprites, false, dk => dk.clipX != null); }
+      // the far banks once more, for the view through the curtain (.cur): every fourth time, they go a pixel a second
+      if (this.view() !== 'desk') return;
+      if (this.turnOf++ % 4 === 0) this.veil(oc, sky, paint);
     }
     if (sky.moon && this.view() === 'desk' && Math.abs(cover - this.cover) > 0.02) {
       // told to the scene: the moon's path on the water dims with it (night-sky.ts .moon-shade)
@@ -1324,7 +1329,6 @@ export class SkySprites {
       if (off.width !== w || off.height !== h) { off.width = w; off.height = h; }
       const o = off.getContext('2d')!;
       o.setTransform(k, 0, 0, k, 0, up * k); o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.clearRect(0, -up, W, H + up);
-      o.filter = `blur(${(sky.soft * k).toFixed(2)}px)`;
       paint(o, this.lit, false);
       o.filter = 'none'; o.globalAlpha = 1; o.globalCompositeOperation = 'destination-in';
       const [mx, my, mr] = sky.moon, gr = o.createRadialGradient(mx, my, 0, mx, my, mr);
@@ -1344,9 +1348,37 @@ export class SkySprites {
     }
   }
 
+  private veilMask?: { of: HTMLCanvasElement | undefined; c: HTMLCanvasElement };
+  private veilTmp?: HTMLCanvasElement;
+  /** The clouds behind the curtain, a third of the scene's size: laid down softened (a bell curve of 5 scene px, across and then down, as sums of shifted copies), then
+   *  cut to the fabric (left of its leaning edge, not the open sky, not below the ridge). */
+  private veil(oc: boolean, sky: (typeof SKIES)[string], paint: (g: CanvasRenderingContext2D, sprites: HTMLImageElement[], move: boolean, only?: (dk: Deck) => boolean) => void): void {
+    const cc = this.cur().nativeElement, S = 1 / 3, w = Math.round(CUR_W * S), h = Math.round(H * S); if (cc.width !== w || cc.height !== h) { cc.width = w; cc.height = h; }
+    const g = cc.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+    if (this.bankOn) g.drawImage(this.wg().nativeElement, 0, 0, CUR_W * this.wg().nativeElement.width / this.vw(), this.wg().nativeElement.height, 0, 0, w, h);
+    else if (!oc && sky.decks.some(dk => dk.clipX != null)) { g.setTransform(S, 0, 0, S, 0, 0); paint(g, this.sprites, false, dk => dk.clipX != null); g.setTransform(1, 0, 0, 1, 0, 0); }
+    else return;
+    const t = (this.veilTmp ??= document.createElement('canvas')); if (t.width !== w || t.height !== h) { t.width = w; t.height = h; } const x = t.getContext('2d')!;
+    const sum = (to: CanvasRenderingContext2D, from: HTMLCanvasElement, across: boolean) => {
+      to.globalCompositeOperation = 'source-over'; to.globalAlpha = 1; to.clearRect(0, 0, w, h); to.globalCompositeOperation = 'lighter';
+      BELL.forEach((a, i) => { to.globalAlpha = a; to.drawImage(from, across ? i - 4 : 0, across ? 0 : i - 4); });
+    };
+    sum(x, cc, true); sum(g, t, false);
+    const own = MASKS.get(this.shownMask);
+    if (this.veilMask?.of !== own) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const m = c.getContext('2d')!, l = m.createLinearGradient(0, 0, 0, h); l.addColorStop(0.48, '#000'); l.addColorStop(0.8, 'transparent');
+      m.fillStyle = l; m.beginPath(); m.moveTo(0, 0); m.lineTo(w, 0); m.lineTo(0.16 * W * S, h); m.lineTo(0, h); m.fill();
+      if (own) { m.globalCompositeOperation = 'destination-out'; m.drawImage(own, 0, 0, own.width * CUR_W / W, own.height, 0, 0, w, h); }
+      this.veilMask = { of: own, c };
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(this.veilMask!.c, 0, 0); g.globalCompositeOperation = 'source-over';
+  }
+
   private start(): void {
     if (this.halt || !this.ready() || document.hidden) return;
-    this.halt = onTick(() => this.draw(), steady(15));
+    // (and NOT while it cannot be seen: in a storm or fog it was drawn, blurred and all, behind them. Robb's iPad grew hot)
+    const rests = deskRests(this.hostEl.nativeElement);
+    this.halt = onTick(() => this.draw(), steady(15), () => rests() || this.unseen);
   }
   private stop(): void { this.halt?.(); this.halt = undefined; }
 }

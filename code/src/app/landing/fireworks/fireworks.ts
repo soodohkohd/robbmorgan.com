@@ -5,6 +5,7 @@ import {
 import { onOpenAir, openAir } from '../open-air';
 import { SEASONAL, seasonPick, seasonalShown } from '../../seasonal';
 import { fireworksNow, readSun } from '../sun';
+import { sizeOf } from '../view-size';
 
 /**
  * Seasonal FIREWORKS over the night ocean: New Year's Eve (tag
@@ -339,6 +340,8 @@ export class Fireworks {
   private raf = 0;
   private last = 0;
   private wasWide = false;
+  private stage?: Element | null;
+  private stageWidth(el: Element): number { const s = (this.stage ??= el.closest('.stage')); return s ? sizeOf(s).w : 0; }
   /** The desk's own canvases stand where their picture is, whichever piece of the sky is on them (seen as one comes back to the desk). */
   private lay(wide: boolean): void {
     this.wasWide = wide;
@@ -517,7 +520,7 @@ export class Fireworks {
     const wide = windows > 0; if (wide !== this.wasWide) this.lay(wide);
     const dpr = Math.min(2, devicePixelRatio || 1);
     // (while the visitor looks elsewhere the desk is not laid out: its canvas keeps the size it had, or gets the view's)
-    const box = wide ? WIDE : MAIN, view = (el.closest('.stage')?.clientWidth ?? 0) * box[2] / 1670, cw = el.clientWidth || view;
+    const box = wide ? WIDE : MAIN, view = this.stageWidth(el) * box[2] / 1670, cw = sizeOf(el).w || view;
     const w = Math.round(cw * dpr), h = Math.round(cw * box[3] / box[2] * dpr);
     if (el.width !== w || el.height !== h) { el.width = w; el.height = h; }
     const ctx = el.getContext('2d');

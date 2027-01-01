@@ -12,7 +12,9 @@ import { HillTrees } from './hill-trees';
 import { SkyPlane } from '../sky-plane/sky-plane';
 import { SkySprites } from '../sky-sprites/sky-sprites';
 import { GlassDrops } from '../weather/glass-drops';
-import type { Weather, WorldStrike } from '../weather/weather';
+import { Streaks } from '../weather/streaks';
+import { dodgeOn, type Weather, type WorldStrike } from '../weather/weather';
+import { sizeOf } from '../view-size';
 
 /* THE WORLD OUTSIDE, seen from another window than the desk's (Robb: "it all needs to line up").
  *
@@ -312,7 +314,7 @@ export class Outside {
     const effectRain = () => { if (this.weather() === 'rain' || this.weather() === 'storm') halt ??= this.pour(); else { halt?.(); halt = undefined; } };
     let first = true;
     effect(() => { this.weather(); if (first) { first = false; return; } effectRain(); });
-    gone.onDestroy(() => halt?.());
+    gone.onDestroy(() => { halt?.(); this.falling?.end(); });
   }
 
   private flash(s: WorldStrike): void {
@@ -324,14 +326,15 @@ export class Outside {
     const k = pane ? (s.x > 60 ? 0.9 : 0.55) : 1, frames = (g: number): Keyframe[] => s.beats.map(([offset, o]) => ({ offset, opacity: Math.min(1, o * g) })), t = { duration: s.dur };
     requestAnimationFrame(() => requestAnimationFrame(() => {
       this.glow().nativeElement.animate(frames(s.power * k * (this.time() === 'night' ? 0.62 : 0.85)), t);      // (a bolt must stay the brightest thing in the sky)
-      this.lit().nativeElement.animate(frames((this.time() === 'night' ? 0.3 : this.time() === 'evening' ? 0.34 : 0.26) * k * (s.seen ? 1 : 0.8)), t);
+      this.lit().nativeElement.animate(dodgeOn(s.beats, (this.time() === 'night' ? 0.3 : this.time() === 'evening' ? 0.34 : 0.26) * k * (s.seen ? 1 : 0.8) / 0.3), t);
       if (s.seen && !pane) this.bolt().nativeElement.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.05 }, { opacity: 0.35, offset: 0.2 }, { opacity: s.again ? 0.9 : 0, offset: 0.33 }, { opacity: 0, offset: 0.5 }, { opacity: 0, offset: 1 }], t);
     }));
   }
 
+  private falling?: Streaks;
   private drip(dt: number): void {
-    const c = this.drops()?.nativeElement, g = c?.getContext('2d'); if (!c || !g || !c.clientWidth) return;
-    const k = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(c.clientWidth * k), h = Math.round(c.clientHeight * k), storm = this.weather() === 'storm';
+    const c = this.drops()?.nativeElement, g = c?.getContext('2d'); if (!c || !g || !sizeOf(c).w) return;
+    const k = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(sizeOf(c).w * k), h = Math.round(sizeOf(c).h * k), storm = this.weather() === 'storm';
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     this.beads.step(dt, storm); const [W, H] = this.glassBox(); g.setTransform(w / W, 0, 0, h / H, 0, 0); g.clearRect(0, 0, W, H); this.beads.draw(g, storm, this.time() === 'night' ? 0.55 : 1);
   }
@@ -340,33 +343,28 @@ export class Outside {
    *  THROUGH (white lines looked fake, Robb): fine grey streaks a little lighter than the air behind them, soft at both ends,
    *  in depth: many faint short ones far off, falling slowly across the view, a few long quick ones close by. */
   private pour(): () => void {
-    const c = this.rain().nativeElement, g = c.getContext('2d'); if (!g) return () => undefined;
+    const c = this.rain().nativeElement, falling = (this.falling ??= new Streaks(c));
     const drops = Array.from({ length: 620 }, (_, i) => { const z = i < 560 ? 0.3 + 0.4 * Math.random() : 0.75 + 0.35 * Math.random(); return { x: Math.random() * 1.3 - 0.25, y: Math.random() * 1.2 - 0.1, z, a: 0.6 + 0.4 * Math.random() }; }).sort((a, b) => a.z - b.z);
     const TONE: Record<string, string> = { morning: '196,204,212', afternoon: '176,190,204', evening: '182,168,158', night: '122,138,166' };
-    const streak = document.createElement('canvas'); streak.width = 4; streak.height = 64; let tone = '';
-    const paint = (rgb: string) => {
-      const x = streak.getContext('2d')!; x.clearRect(0, 0, 4, 64);
-      const l = x.createLinearGradient(0, 0, 0, 64); l.addColorStop(0, `rgba(${rgb},0)`); l.addColorStop(0.7, `rgba(${rgb},1)`); l.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = l; x.fillRect(1, 0, 2, 64);
-    };
     let last = performance.now();
     this.beads.dry(); this.beads.wet(this.weather() === 'storm');
     const stop = onTick(now => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       this.drip(dt);
-      const w = Math.round(c.clientWidth), h = Math.round(c.clientHeight); if (!w) return;
+      const w = Math.round(sizeOf(c).w), h = Math.round(sizeOf(c).h); if (!w) return;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const storm = this.weather() === 'storm', slant = storm ? 0.42 : 0.06, turn = Math.atan(slant), rgb = TONE[this.time()];
-      if (rgb !== tone) paint(tone = rgb);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+      const sx = Math.sin(turn), sy = Math.cos(turn);
       drops.forEach((d, i) => {
         const v = (storm ? 2.15 : 1.3) * (0.35 + 0.8 * d.z); d.y += v * dt; d.x += v * dt * slant * h / w;
         if (d.y > 1.08) { d.y = -0.1; d.x = Math.random() * 1.3 - 0.25; }
         if (!storm && i % 2) return;
         // (as long as it falls in the blink of an eye: the quicker, the longer)
         const len = h * v * (storm ? 0.03 : 0.026), a = d.a * (storm ? 0.3 : 0.36) * (0.45 + 0.55 * d.z);
-        g.globalAlpha = a; g.setTransform(1, 0, 0, 1, d.x * w, d.y * h); g.rotate(-turn); g.drawImage(streak, -1, 0, 1.1 + 1.1 * d.z, len);
+        falling.add(d.x * w, d.y * h, d.x * w + sx * len, d.y * h + sy * len, 0.55 + 0.55 * d.z, a);
       });
+      falling.draw(rgb);
     }, steady(60));
-    return () => { this.beads.dry(); stop(); g.clearRect(0, 0, c.width, c.height); };
+    return () => { this.beads.dry(); stop(); falling.draw('0,0,0'); };
   }
 }

@@ -102,7 +102,6 @@
 .palm-breeze-layer {
   position: absolute;
   background-repeat: no-repeat;
-  background-size: 100cqw auto;
   pointer-events: none;
   transform-origin: 50% 100%; /* trunk base — frond tips travel most */
   animation: palm-sway 7s ease-in-out infinite alternate;
@@ -123,11 +122,8 @@
   top: 0.1%;
   width: 10.0%;
   height: 17.9%;
-  background-position: -62.5cqw -0.06cqw;
   --sway: 2.4deg;
   animation-duration: 6s;
-  -webkit-mask: url(#palm1-mask);
-  mask: url(#palm1-mask);
 }
 
 /* palm2 — middle crown. Slower + offset phase so it desyncs from p1. */
@@ -136,12 +132,9 @@
   top: 1.4%;
   width: 9.0%;
   height: 18.1%;
-  background-position: -72.3cqw -0.79cqw;
   --sway: 2.0deg;
   animation-duration: 7.2s;
   animation-delay: -2.6s;
-  -webkit-mask: url(#palm2-mask);
-  mask: url(#palm2-mask);
 }
 
 /* palm3 — rightmost crown, split by the window seal into 3a (left of
@@ -162,8 +155,6 @@
   width: 4.34%;  /* runs UNDER the mullion (texture: palm3a-<time>.webp) */
   height: 15.4%;
   transform-origin: 110.6% 94.8%; /* shared palm3 pivot ~84%/25% */
-  -webkit-mask: url(#palm3a-mask);
-  mask: url(#palm3a-mask);
 }
 .palm-breeze-3b {
   left: 83.463%;   /* starts well UNDER the mullion, so a gust never pulls it clear of the post (texture: palm3b-<time>.webp) */
@@ -171,8 +162,6 @@
   width: 4.337%;
   height: 13.4%;
   transform-origin: 12.4% 115.7%; /* shared palm3 pivot */
-  -webkit-mask: url(#palm3b-mask);
-  mask: url(#palm3b-mask);
 }
 
 /* palm4 — small distant crown lower-right. */
@@ -181,15 +170,9 @@
   top: 32.2%;
   width: 4.6%;
   height: 7.9%;
-  background-position: -69.3cqw -18.14cqw;
   --sway: 1.8deg;
   animation-duration: 6.6s;
   animation-delay: -1.3s;
-  clip-path: polygon(
-    56.5% 0.0%, 82.6% 7.6%, 100.0% 31.6%, 100.0% 57.0%, 95.7% 81.0%,
-    73.9% 100.0%, 54.3% 98.7%, 34.8% 96.2%, 10.9% 81.0%, 0.0% 53.2%,
-    4.3% 24.1%, 28.3% 1.3%
-  );
 }
 
 /* palm5 — smallest distant crown, just below + right of palm4. */
@@ -198,14 +181,9 @@
   top: 38.0%;
   width: 3.0%;
   height: 6.1%;
-  background-position: -75.4cqw -21.41cqw;
   --sway: 1.6deg;
   animation-duration: 5.9s;
   animation-delay: -3.4s;
-  clip-path: polygon(
-    50.0% 0.0%, 80.0% 9.8%, 96.7% 31.1%, 100.0% 63.9%, 80.0% 78.7%,
-    56.7% 100.0%, 26.7% 98.4%, 3.3% 80.3%, 0.0% 54.1%, 6.7% 16.4%
-  );
 }
 
 /* ---------- Beach surf ----------
@@ -348,7 +326,9 @@
   pointer-events: none;
   opacity: 0;
   overflow: visible;
-  transition: opacity var(--dur-quick) var(--ease-soft);
+  /* (NOT THERE until it shows: unseen, its glow was worked out anew with every letter typed on the monitor under it, in Safari on the processor) */
+  visibility: hidden;
+  transition: opacity var(--dur-quick) var(--ease-soft), visibility 0s var(--dur-quick);
 }
 
 .hotspot-outline polygon,
@@ -359,6 +339,8 @@
 .hotspot:hover + .hotspot-outline,
 .hotspot:focus-visible + .hotspot-outline {
   opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 /* Where each hotspot is, and its shape, come from its outline in landing.ts

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, comp
 import { seasonalShown } from '../../seasonal';
 import { onTick, steady } from '../scene-clock';
 import { COLORS, DIM_LEVEL, DIM_MS, HALLOWEEN } from './holiday-lights';
+import { sizeOf } from '../view-size';
 
 /* The monitor's Christmas lights along the BALCONY'S RAILING (Robb; tag christmas-lights, and at Halloween halloween-lights in orange and purple): the same bulbs, colours and random
  * twinkle, hung in small uneven swags under the rail's top bar, behind the door frames. Coordinates: px of the living-w picture.
@@ -70,9 +71,9 @@ export class RailLights {
       const level = BULBS.map(() => 1), goal = BULBS.map(() => 1), until = BULBS.map(() => 0), rand = ([lo, hi]: readonly number[]) => lo + Math.random() * (hi - lo);
       this.draw(c, g, level, colors);
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      let width = c.clientWidth;
+      let width = sizeOf(c).w;
       stop(onTick(now => {
-        let moved = c.clientWidth !== width; width = c.clientWidth;
+        let moved = sizeOf(c).w !== width; width = sizeOf(c).w;
         for (let i = 0; i < level.length; i++) {
           if (until[i] && now >= until[i]) { until[i] = 0; goal[i] = 1; }
           else if (!until[i] && Math.random() < 0.0125) { until[i] = now + rand(DIM_MS); goal[i] = rand(DIM_LEVEL); }
@@ -85,7 +86,7 @@ export class RailLights {
 
   private draw(c: HTMLCanvasElement, g: CanvasRenderingContext2D, level: readonly number[], colors: readonly string[]): void {
     const B = this.box(), from = this.from();
-    const k = c.clientWidth * Math.min(devicePixelRatio || 1, 2) / B[2], w = Math.round(B[2] * k), h = Math.round(B[3] * k); if (!w) return;
+    const k = sizeOf(c).w * Math.min(devicePixelRatio || 1, 2) / B[2], w = Math.round(B[2] * k), h = Math.round(B[3] * k); if (!w) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -B[0] * k, -B[1] * k);
     g.strokeStyle = '#142014'; g.lineWidth = 1.1; g.lineJoin = 'round'; g.beginPath(); let on = false; WIRE.forEach(([x, y]) => { const p = seen(from, x, y); if (!p) { on = false; return; } if (on) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); on = true; }); if (from === 'w') g.lineWidth = 5; else if (from !== 'living') g.lineWidth = 2.4; g.stroke();
