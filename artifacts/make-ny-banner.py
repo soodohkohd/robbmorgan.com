@@ -3,7 +3,7 @@
 YEAR" letter banner from the photo Robb supplied
 (artifacts/new-year/banner-source.png), cut out of its white background
 with a soft difference key (exact edge transparency, white un-mixed). Written at its source resolution,
-cropped to the banner: code/public/new-year/banner.png.
+cropped to the banner: artifacts/retired/ny-banner/banner.png.
 Placement lives in code/src/app/landing/ny-banner/ny-banner.ts.
 Usage: /usr/bin/python3 artifacts/make-ny-banner.py
 """
@@ -13,7 +13,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'artifacts', 'new-year', 'banner-source.png')
-OUT = os.path.join(ROOT, 'code', 'public', 'new-year', 'banner.png')
+OUT = os.path.join(ROOT, 'artifacts', 'retired', 'ny-banner', 'banner.png')
 
 im = Image.open(SRC).convert('RGB')
 a = np.asarray(im).astype(np.float32)

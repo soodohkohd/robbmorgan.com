@@ -6,7 +6,6 @@
   --parchment-card:   #ece1c4;
   --walnut:           #2a1d14;
   --walnut-deep:      #150c08;
-  --walnut-light:     #6b4a35;
   --brass:            #b08850;
   --brass-soft:       #d4b387;
   --ink:              #1a1410;
@@ -16,8 +15,6 @@
   --sans:   ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
   --mono:   ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --shadow-rest:  0 1px 2px rgba(38, 24, 18, 0.18), 0 4px 10px rgba(38, 24, 18, 0.10);
-  --shadow-lift:  0 6px 12px rgba(38, 24, 18, 0.22), 0 18px 38px rgba(38, 24, 18, 0.18);
 
   --ease-soft:    cubic-bezier(0.2, 0.7, 0.2, 1);
   --dur-quick:    180ms;
@@ -549,39 +546,6 @@ app-landing .monitor-blackout {
 
 .message-notification-image.is-visible {
   opacity: 1;
-}
-
-.message-notification-icon {
-  width: 0.55cqi;
-  height: 0.55cqi;
-  border-radius: 25%;
-  flex-shrink: 0;
-}
-
-.message-notification-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.message-notification-title {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  font-size: 0.38cqi;
-  font-weight: 700;
-  color: #000;
-  line-height: 1.1;
-}
-
-.message-notification-body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  font-size: 0.32cqi;
-  color: #4a4a4a;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ============================================================
@@ -2560,26 +2524,6 @@ app-landing .scene.windy .trunk-3 { animation-delay: -7.2s !important; }
    stronger windy sway and in the branches reaching further.) */
 
 
-/* ============================================================
-   LANDING — palm clean plate
-   Offloaded from landing.scss (budget). The scene with the swaying
-   crowns and the three tall trunks painted out (scene px 1030-1530 x 0-440), laid over the scene
-   image and under the .palm-breeze-* copies so the original palms never
-   ghost beside a swaying copy. Hidden during a scene swap like them.
-   ============================================================ */
-app-landing .palm-plate {
-  position: absolute;
-  left: calc(1030 / 1670 * 100%);
-  top: 0;
-  width: calc(500 / 1670 * 100%);
-  height: calc(440 / 941 * 100%);
-  background-size: 100% 100%;
-  pointer-events: none;
-  transition: opacity 350ms var(--ease-soft);
-}
-@supports (-moz-appearance: none) { app-landing .scene.scene-swapping .palm-plate { opacity: 0; transition: none; } }
-@media (prefers-reduced-motion: reduce) { app-landing .palm-plate { display: none; } }
-
 /* The painting's top border (a dark line in the evening scene): a static
    2 px strip over the crowns, so palm 1's swaying copy never tilts it. */
 app-landing .top-edge-patch {
@@ -2643,7 +2587,6 @@ app-landing .scene.windy .palm-breeze-3b, app-landing .scene.windy .palm-breeze-
    ============================================================ */
 app-landing .scene .palm-breeze-layer .branch,
 app-landing .scene .palm-trunk,
-app-landing .scene .palm-plate,
 app-landing .scene .monitor-patch,
 app-landing .scene .mullion-patch,
 app-landing .scene .top-edge-patch {
@@ -2655,8 +2598,6 @@ app-landing .scene .top-edge-patch {
    and for 700 ms more when it stops being active), and only the UPPER slot fades over it, in or out. */
 app-landing .scene .scene-image:not([aria-hidden]) { transition: opacity 0s linear 700ms; }
 app-landing .scene .scene-image:not([aria-hidden]).is-active { transition: none; }
-/* ... and the surf: drawn by <app-beach-wave> on its own clock, it is never hidden for a swap (it cross-fades itself) */
-app-landing .scene .beach-wave.live { opacity: 1 !important; }
 
 /* ============================================================
    WEATHER — lightning in the room
@@ -2722,23 +2663,10 @@ app-landing .tod-grade i {
 app-landing .tod-mul { mix-blend-mode: multiply; }
 app-landing .tod-dodge { mix-blend-mode: color-dodge; }
 
-/* The palm clean plate, one per scene-image slot (landing.html): each fades exactly as its slot's scene image does
-   (same class, same 700 ms, same curve; the LOWER one never fades, it is there at once and for 700 ms more, as the
-   lower scene image), so plate and picture are the same blend all through a change of scene. */
-app-landing .scene .palm-plate.slot-a { opacity: 0; transition: opacity 0s linear 700ms; }
-app-landing .scene .palm-plate.slot-a.is-active { opacity: 1; transition: none; }
-app-landing .scene .palm-plate.slot-b { opacity: 0; transition: opacity 700ms var(--ease-soft); }
-app-landing .scene .palm-plate.slot-b.is-active { opacity: 1; }
-
-/* The background has NO palm crowns or tall trunks of its own any more (baked out, artifacts/make-baked-scene.py):
-   the palm layers must always be there. Under reduced motion they stand still instead of being hidden, and Firefox
-   no longer hides them for a change of scene. */
+/* The background has NO palm crowns or tall trunks of its own (baked out, artifacts/make-baked-scene.py): the palm
+   layers must always be there. Under reduced motion they stand still. */
 @media (prefers-reduced-motion: reduce) {
-  app-landing .scene .palm-breeze-layer { display: block !important; animation: none !important; }
-  app-landing .scene .palm-breeze-layer .branch { animation: none !important; }
-}
-@supports (-moz-appearance: none) {
-  app-landing .scene.scene-swapping .palm-breeze-layer { opacity: 1 !important; }
+  app-landing .scene .palm-breeze-layer, app-landing .scene .palm-breeze-layer .branch { animation: none !important; }
 }
 
 /* ============================================================

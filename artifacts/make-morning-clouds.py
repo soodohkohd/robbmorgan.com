@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The morning sky's clouds: code/public/sky/cloud-w-<n>.png (Robb's brief, Dec 21 2026, from a reference picture
+"""The morning sky's clouds: artifacts/working/sky/cloud-w-<n>.png (Robb's brief, Dec 21 2026, from a reference picture
 he showed: thin WISPS high up, small soft PUFFS low over the horizon).
 
  0-7  wisps (cirrus): made here. A wisp is soft and has no outline to get wrong, which is why these can be made in
@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKY = os.path.join(ROOT, 'code', 'public', 'sky')
+SKY = os.path.join(ROOT, 'artifacts', 'working', 'sky')   # (the page uses ONLY cloud-w, -we and -wy 8, 9, 10: copy those nine to code/public/sky/)
 
 def noise(rng, h, w, cy, cx):
     g = rng.random((h // cy + 3, w // cx + 3))

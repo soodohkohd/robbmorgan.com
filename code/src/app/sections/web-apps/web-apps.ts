@@ -6,7 +6,6 @@ import { SectionShell } from '../section-shell/section-shell';
 import { TabItem, TabNav } from '../tab-nav/tab-nav';
 import { AGENT_ANATOMY_INTRO, AGENT_ANATOMY_TABS } from './agent-anatomy.content';
 import { CATCH_FIRE_INTRO, CATCH_FIRE_TABS } from './catch-fire.content';
-import { LOOM_INTRO, LOOM_TABS } from './loom.content';
 
 interface Topic {
   slug: string;
@@ -20,10 +19,6 @@ interface Topic {
   bodyHtml?: string;
   /** Current project (work in progress): its tab gets an "In progress" tag. */
   wip?: boolean;
-  /** Kept in the source but not rendered — no pill, unreachable. Used to
-   *  retire a topic whose content has gone stale without deleting the write-up,
-   *  so it can come back by dropping this flag. */
-  hidden?: boolean;
 }
 
 /** A sub-tab inside a topic that's deep enough to split into its own
@@ -59,15 +54,6 @@ export class WebApps implements AfterViewInit {
       // bodyHtml omitted — this topic renders the Catch Fire sub-tabs instead.
     },
     {
-      slug: 'loom',
-      label: 'Loom',
-      title: 'Loom: Defeating Model Staleness Without Retraining',
-      hidden: true, // Robb, 2026-12-30: Catch Fire took its place
-      wip: true,
-      intro: LOOM_INTRO,
-      // bodyHtml omitted — this topic renders the Loom sub-tabs instead.
-    },
-    {
       slug: 'agent-anatomy',
       label: 'Agent Anatomy',
       title: 'Anatomy of an AI Agent',
@@ -89,14 +75,6 @@ export class WebApps implements AfterViewInit {
       // bodyHtml omitted — this topic renders the EPIC sub-tabs instead.
     },
     {
-      slug: 'angular-packages',
-      label: 'Angular Packages',
-      hidden: true, // retired 2026-08-22 — package list is out of date
-      intro:
-        'A small Angular component library published on npm — drop-in pieces I built for grids, forms, layout, and other UI primitives I use across my own apps.',
-      bodyHtml: this.angularPackagesHtml(),
-    },
-    {
       slug: 'rocket',
       label: 'Rocket Game',
       intro:
@@ -105,11 +83,8 @@ export class WebApps implements AfterViewInit {
     },
   ];
 
-  /** The topics that actually get a pill. Hidden ones stay in `topics` so
-   *  their content (and the method that builds it) is still referenced. */
-  readonly visibleTopics: readonly Topic[] = this.topics.filter(t => !t.hidden);
   readonly tabItems: readonly TabItem[] =
-    this.visibleTopics.map(t => ({ slug: t.slug, label: t.label, wip: t.wip }));
+    this.topics.map(t => ({ slug: t.slug, label: t.label, wip: t.wip }));
 
   /** Sub-tabs shown only when the EPIC Pipeline topic is selected. */
   readonly epicTabs: readonly SubTab[] = [
@@ -134,10 +109,6 @@ export class WebApps implements AfterViewInit {
    *  in agent-anatomy.content.ts — see the note at the top of that file. */
   readonly agentTabs: readonly SubTab[] = AGENT_ANATOMY_TABS;
 
-  /** Sub-tabs shown only when the Loom topic is selected. Bodies live in
-   *  loom.content.ts, which mirrors the project's DESIGN.md + RESULTS.md. */
-  readonly loomTabs: readonly SubTab[] = LOOM_TABS;
-
   /** Sub-tabs shown only when the Catch Fire topic is selected (catch-fire.content.ts). */
   readonly fireTabs: readonly SubTab[] = CATCH_FIRE_TABS;
 
@@ -145,7 +116,6 @@ export class WebApps implements AfterViewInit {
   selectedEpicSlug = signal<string>(this.epicTabs[0].slug);
   selectedNineSlug = signal<string>(this.nineTabs[0].slug);
   selectedAgentSlug = signal<string>(this.agentTabs[0].slug);
-  selectedLoomSlug = signal<string>(this.loomTabs[0].slug);
   selectedFireSlug = signal<string>(this.fireTabs[0].slug);
 
   selectedTopic = computed<Topic>(
@@ -164,10 +134,6 @@ export class WebApps implements AfterViewInit {
     () => this.agentTabs.find(t => t.slug === this.selectedAgentSlug()) ?? this.agentTabs[0],
   );
 
-  selectedLoomTab = computed<SubTab>(
-    () => this.loomTabs.find(t => t.slug === this.selectedLoomSlug()) ?? this.loomTabs[0],
-  );
-
   selectedFireTab = computed<SubTab>(
     () => this.fireTabs.find(t => t.slug === this.selectedFireSlug()) ?? this.fireTabs[0],
   );
@@ -177,13 +143,12 @@ export class WebApps implements AfterViewInit {
    * gets a way forward without going back up to the tab strip. Only the
    * sub-tabs move; the top-level pills stay a deliberate choice.
    *
-   * Five topics own their own selection signal, but only one renders at a
+   * Four topics own their own selection signal, but only one renders at a
    * time, so these resolve "whichever group is live" and the template binds
    * a single nav. */
   private activeSubTabs = computed<readonly SubTab[] | null>(() => {
     switch (this.selectedSlug()) {
       case 'catch-fire':    return this.fireTabs;
-      case 'loom':          return this.loomTabs;
       case 'agent-anatomy': return this.agentTabs;
       case 'nine':          return this.nineTabs;
       case 'epic-pipeline': return this.epicTabs;
@@ -195,7 +160,6 @@ export class WebApps implements AfterViewInit {
   private activeSubSlug = computed<string | null>(() => {
     switch (this.selectedSlug()) {
       case 'catch-fire':    return this.selectedFireSlug();
-      case 'loom':          return this.selectedLoomSlug();
       case 'agent-anatomy': return this.selectedAgentSlug();
       case 'nine':          return this.selectedNineSlug();
       case 'epic-pipeline': return this.selectedEpicSlug();
@@ -235,10 +199,8 @@ export class WebApps implements AfterViewInit {
   constructor() {
     const params = this.route.snapshot.queryParamMap;
 
-    // Validate against visibleTopics, not topics — a hidden topic shouldn't be
-    // reachable by guessing its slug.
     const topic = params.get('topic');
-    if (topic && this.visibleTopics.some(t => t.slug === topic)) {
+    if (topic && this.topics.some(t => t.slug === topic)) {
       this.selectedSlug.set(topic);
     }
 
@@ -246,7 +208,6 @@ export class WebApps implements AfterViewInit {
     if (section && this.activeSubTabs()?.some(t => t.slug === section)) {
       switch (this.selectedSlug()) {
         case 'catch-fire':    this.selectedFireSlug.set(section); break;
-        case 'loom':          this.selectedLoomSlug.set(section); break;
         case 'agent-anatomy': this.selectedAgentSlug.set(section); break;
         case 'nine':          this.selectedNineSlug.set(section); break;
         case 'epic-pipeline': this.selectedEpicSlug.set(section); break;
@@ -304,7 +265,6 @@ export class WebApps implements AfterViewInit {
     this.selectedEpicSlug.set(this.epicTabs[0].slug);
     this.selectedNineSlug.set(this.nineTabs[0].slug);
     this.selectedAgentSlug.set(this.agentTabs[0].slug);
-    this.selectedLoomSlug.set(this.loomTabs[0].slug);
     this.selectedFireSlug.set(this.fireTabs[0].slug);
     this.selectedSlug.set(slug);
     this.scrollAfterSelect();
@@ -330,12 +290,6 @@ export class WebApps implements AfterViewInit {
     this.scrollAfterSelect();
   }
 
-  /** Sub-tab click inside the Loom topic. Same landing as the others. */
-  selectLoom(slug: string): void {
-    this.selectedLoomSlug.set(slug);
-    this.scrollAfterSelect();
-  }
-
   /** Sub-tab click inside the Catch Fire topic. Same landing as the others. */
   selectFire(slug: string): void {
     this.selectedFireSlug.set(slug);
@@ -351,7 +305,6 @@ export class WebApps implements AfterViewInit {
   selectSubTab(slug: string, scrollToBottom = false): void {
     switch (this.selectedSlug()) {
       case 'catch-fire':    this.selectedFireSlug.set(slug); break;
-      case 'loom':          this.selectedLoomSlug.set(slug); break;
       case 'agent-anatomy': this.selectedAgentSlug.set(slug); break;
       case 'nine':          this.selectedNineSlug.set(slug); break;
       case 'epic-pipeline': this.selectedEpicSlug.set(slug); break;
@@ -1428,39 +1381,6 @@ python scripts/convert_ornith_to_mlx.py \\
 
       <h2>Configuration Without Code</h2>
       <p>NINE is tunable from a Settings panel, not by editing source. Live (no restart): reasoning and tool defaults, auto-memory, temperature, the system prompt and persona. Restart-required: model, port, workspace. Precedence is explicit and layered — <strong>code defaults &lt; <code>settings.json</code> &lt; CLI flags</strong> — so the most specific source always wins.</p>
-    `;
-  }
-
-  /* ---------- Angular Packages content ---------- */
-  private angularPackagesHtml(): string {
-    const packages: { name: string; description: string }[] = [
-      { name: 'sdk-datagrid',     description: 'Customizable Angular data grid with sorting, filtering, manipulation, and built-in charts for visualization.' },
-      { name: 'sdk-textbox',      description: 'Simple Angular textbox with input-time formatting and validation.' },
-      { name: 'sdk-loading',      description: 'Loading overlay component that masks other components while async work is in flight.' },
-      { name: 'sdk-select',       description: 'Lightweight Angular select / option dropdown.' },
-      { name: 'sdk-message',      description: 'Toast-style message component for displaying transient feedback.' },
-      { name: 'sdk-tabs',         description: 'Tab component for organizing content and layout.' },
-      { name: 'sdk-google-map',   description: 'Embedded Google Map component with a clean Angular API.' },
-      { name: 'sdk-viewer',       description: 'Viewer for structured text (JSON, arrays) with copy-to-clipboard.' },
-      { name: 'sdk-window',       description: 'Resizable and movable modal window.' },
-      { name: 'sdk-core-library', description: 'Shared utilities used by the other sdk-* packages.' },
-    ];
-    const items = packages.map(p => `
-      <li class="package">
-        <h3 class="package-name">
-          <a href="https://www.npmjs.com/package/${p.name}" target="_blank" rel="noopener noreferrer">
-            ${p.name}
-            <span class="package-arrow" aria-hidden="true">↗</span>
-          </a>
-        </h3>
-        <p class="package-desc">${p.description}</p>
-      </li>
-    `).join('');
-    return `
-      <p>Browse the full set on
-        <a href="https://www.npmjs.com/search?q=soodohkohd" target="_blank" rel="noopener noreferrer">npm</a>,
-        or open a package below.</p>
-      <ul class="package-list">${items}</ul>
     `;
   }
 }

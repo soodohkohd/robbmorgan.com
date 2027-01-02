@@ -2,9 +2,9 @@
 /* THE DESK'S PALMS, CUT ONCE (landing/palms.ts says why): every branch and trunk piece as its own small picture, one sheet per time of day.
  *   node artifacts/make-palm-atlas.cjs      -> code/public/palms/<time>.webp, code/src/app/landing/palm-atlas.data.ts
  * The browser cuts them, with the masks the page itself used to lay over them live: the branch's wedge, the fronds, the crown's outline (DEFS), the trunk's own bark
- * (ocean/front.png). Drawn at SCALE x scene px, cropped to what is there (the same crop at all four times: they dissolve into one another), packed by make-palm-atlas.py. */
+ * (ocean/front.png; the uncut pictures are in artifacts/working/). Drawn at SCALE x scene px, cropped to what is there (the same crop at all four times: they dissolve into one another), packed by make-palm-atlas.py. */
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
-const ROOT = path.join(__dirname, '..'), CODE = ROOT + '/code', PUB = CODE + '/public', OUT = __dirname + '/apartment/renders/palm-pieces', SCALE = 2, TIMES = ['morning', 'afternoon', 'evening', 'night'];
+const ROOT = path.join(__dirname, '..'), CODE = ROOT + '/code', PUB = CODE + '/public', WORK = __dirname + '/working', OUT = __dirname + '/apartment/renders/palm-pieces', SCALE = 2, TIMES = ['morning', 'afternoon', 'evening', 'night'];
 const { chromium } = require(CODE + '/node_modules/playwright'), esbuild = require(CODE + '/node_modules/esbuild');
 const DEFS = `<svg width="0" height="0" style="position:absolute"><defs>
         <filter id="palm1-feather" primitiveUnits="objectBoundingBox"
@@ -75,7 +75,7 @@ const DEFS = `<svg width="0" height="0" style="position:absolute"><defs>
   const b = await chromium.launch(), type = { '.webp': 'image/webp', '.png': 'image/png' }, where = [];
   await Promise.all(TIMES.map(async t => {
     const p = await b.newPage({ viewport: { width: 1670, height: 500 }, deviceScaleFactor: SCALE });
-    await p.route('**/*', r => { const u = new URL(r.request().url()).pathname; return u === '/' ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;background:transparent">${DEFS}<div id="a"></div>` }) : r.fulfill({ contentType: type[path.extname(u)], body: fs.readFileSync(PUB + u) }); });
+    await p.route('**/*', r => { const u = new URL(r.request().url()).pathname; return u === '/' ? r.fulfill({ contentType: 'text/html', body: `<!doctype html><body style="margin:0;background:transparent">${DEFS}<div id="a"></div>` }) : r.fulfill({ contentType: type[path.extname(u)], body: fs.readFileSync(fs.existsSync(WORK + u) ? WORK + u : PUB + u) }); });
     await p.goto('http://palms.local/');
     for (const { name, box: [x, y, w, h], html } of pieces(t)) {
       // (one px clear all round: what is cut off here would be a straight edge when it turns)

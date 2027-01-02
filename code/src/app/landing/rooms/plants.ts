@@ -158,7 +158,7 @@ export class Plants {
     gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST);
     gl.uniform1f(this.u['fade'], this.fade * this.fade * (3 - 2 * this.fade));
     this.plants.forEach((p, i) => {
-      const out: number[] = [], [fx, fy] = p.foot;
+      const out: number[] = [], [, fy] = p.foot;
       // where the bowed stem carries a point, and how far it is turned there
       const up = (y: number) => Math.max(0, (fy - y) / p.tall), shift = (y: number) => p.bow * p.tall * Math.pow(up(y), 1.7), lean = (y: number) => p.bow * 1.7 * Math.pow(up(y), 0.7);
       const quad = (v: number[][], uv: number[][], light: number) => { for (const q of [0, 1, 2, 1, 3, 2]) out.push(v[q][0], v[q][1], uv[q][0], uv[q][1], light); };

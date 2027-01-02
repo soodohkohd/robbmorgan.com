@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Frond masks for the landing's .palm-frond-cover layers (one per time of day),
-written to code/public/sky-plane/fronds-<time>.png.
+written to artifacts/working/sky-plane/fronds-<time>.png.
 
 The sky plane flies ABOVE the swaying .palm-breeze-* crowns (their crown masks
 are rough outlines that include sky, so flying under them hid the jet in open
@@ -24,7 +24,7 @@ import os, sys
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'code', 'public', 'sky-plane')
+OUT = os.path.join(ROOT, 'artifacts', 'working', 'sky-plane')
 W, H = 1670, 941
 BAND_H = 246                 # the sky-plane flight band is y < 140, but the fronds are keyed all the way down the crowns (to just above the horizon): the covers are also what gives the palms their green back in a mid-day storm (styles.scss), and an opaque block there coloured the sky too
 PALM_X = (1020, 1480)        # palm crowns live in this span

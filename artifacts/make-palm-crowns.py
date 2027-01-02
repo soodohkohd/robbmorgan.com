@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """The crowns of the tall palms lifted off their sky, one file per
-time of day: code/public/palm-crowns-<time>.webp (full-scene size, transparent
+time of day: artifacts/working/palm-crowns-<time>.webp (full-scene size, transparent
 everywhere else, so it takes the same background offsets as desk-palms); and
 palm 3's two halves, palm3a-<time>.webp / palm3b-<time>.webp.
 
@@ -23,7 +23,7 @@ from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'code', 'public')
-OUT = sys.argv[1] if len(sys.argv) > 1 else PUB
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'artifacts', 'working')
 W, H = 1670, 941
 X0, X1, Y1 = 1030, 1480, 246      # the crowns' boxes (palm 3's, by the window post, ends y 243)
 POST = (1381, 1432)               # the window post: neither sky nor frond

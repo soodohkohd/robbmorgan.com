@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Keep the sky layer OFF the window frames: code/public/sky/mask-morning.png and mask-evening.png, in place.
+"""Keep the sky layer OFF the window frames: artifacts/working/sky/mask-morning.png and mask-evening.png, in place.
 
 The sky masks (make-sky-clouds.py) end in a soft ramp a few px wide that runs a little INTO the dark frames, in
 straight upright pieces, while the frames lean. So the sky layer (the empty sky, and any cloud passing) was painted
@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKY = os.path.join(ROOT, 'code', 'public', 'sky')
+SKY = os.path.join(ROOT, 'artifacts', 'working', 'sky')
 def post_fill(out):
     """The right window's POST (scene x ~1374-1432) is covered by a still copy of itself, .mullion-patch, drawn above the
     sky. So under it the sky layer simply carries on: the mask is filled right across the post, row by row, with the

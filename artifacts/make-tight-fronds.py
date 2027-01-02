@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""No pale halo round the palm fronds where a cloud passes behind them: code/public/sky-plane/fronds-<morning|evening>.png, in place.
+"""No pale halo round the palm fronds where a cloud passes behind them: artifacts/working/sky-plane/fronds-<morning|evening>.png, in place.
 
 The frond masks (make-palm-frond-covers.py) are SOFT: a frond's blurry edge is partly see-through. Those edge pixels
 are half frond, half the photo's own (cloudless) sky, so over a darker cloud drifting behind the palm they showed as a
@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for t in ('morning', 'evening'):
-    p = os.path.join(ROOT, 'code', 'public', 'sky-plane', f'fronds-{t}.png')
+    p = os.path.join(ROOT, 'artifacts', 'working', 'sky-plane', f'fronds-{t}.png')
     im = np.asarray(Image.open(p).convert('RGBA')).copy()
     a = im[:250, 1010:1490, 3].astype(float) / 255
     q = np.clip((a - 0.4) / 0.45, 0, 1)

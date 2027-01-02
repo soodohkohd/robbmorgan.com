@@ -32,6 +32,35 @@ def joined(a, v):
     dy = np.zeros((1024, 1536)); r = np.arange(1024.)
     for right, far, p in JOIN.get(v, []): here, there = zip(*p); d = np.interp(r, there, here) - r; x = np.arange(1536.); w = np.clip(1 - (1535 - x if right else x) / far, 0, 1); dy += d[:, None] * w[None]
     return a if not dy.any() else np.dstack([nd.map_coordinates(a[..., c], (yy + dy, xx), order=3, mode='nearest') for c in range(3)]).clip(0, 255)
+# ---- THE OFFICE THROUGH ITS DOOR (Robb: what one saw there was wrong): its desk is the walnut one with the monitor and the books on it. They are cut from the
+# desk's own photograph and stand where they stand there, worked out from the two cameras (feet; finish.py has the same for the other doorways).
+def _sc(*p): return [(560 + (x - 490) * 1.099, 120 + y * 1.0997) for x, y in p]
+THINGS = [(3.4, _sc((490, 6), (966, 6), (967, 350), (958, 353), (957, 367), (848, 369), (847, 353), (772, 353), (798, 415), (645, 418), (668, 353), (490, 350))),      # the monitor, its stand, the note
+    (2.77, _sc((1072, 291), (1317, 318), (1313, 352), (1314, 440), (1290, 497), (985, 459), (985, 416), (999, 405), (1000, 366), (1012, 322))), (2.93, _sc((1345, 328), (1400, 322), (1468, 328), (1499, 362), (1494, 430), (1466, 446), (1440, 470), (1365, 466), (1345, 440)))]
+def office_door(a, al, t, k=4):
+    """a, al: the picture and what of it is solid."""
+    sc, no = (np.asarray(Image.open(P + n).convert('RGB')).astype(float) for n in (f'../desk-palms-{t}.webp', f'office-n-{t}.webp'))
+    def lay(img, m): return a * (1 - m[..., None]) + img * m[..., None], np.maximum(al, m)
+    def stretch(z, x0, y0, x1, y1): o = np.zeros((1024, 1536, 3)); o[y0:y1, x0:x1] = np.asarray(Image.fromarray(z.round().astype('uint8')).resize((x1 - x0, y1 - y0), Image.LANCZOS)).astype(float); return o
+    open_ = poly([(165, 300), (241.6, 300), (241.6, 640), (165, 640)]); panel = no[900:1020, 318:374]; top = sc[585:668, 1003:1070]
+    # (the old picture's pale desk edge over the window's sill, and the coloured fringe where its painted sky met the door's left post)
+    al = al * (1 - poly([(165.5, 480), (241.6, 480), (241.6, 506), (165.5, 506)])); r = slice(339, 515); a = a.copy(); a[r, 162:168] = a[r, 159:162].mean(1, keepdims=True); al = al.copy(); al[r, 162:168] = np.clip(165.2 - np.arange(162, 168), 0, 1)
+    a, al = lay(np.ones((1024, 1536, 3)) * panel.mean((0, 1)) * .34, open_ * poly([(165, 515), (208.5, 515), (208.5, 591), (165, 591)]))                 # the knee hole
+    a, al = lay(stretch(panel, 200, 512, 242, 600), open_ * poly([(203.5, 515), (208.3, 515), (242, 510), (242, 585), (208.3, 597), (203.5, 592)]))        # the end board
+    a, al = lay(stretch(top, 165, 503, 242, 517) * (1.35 - .35 * np.clip((yy - 505) / 9, 0, 1))[..., None], open_ * poly([(165, 505.7), (242, 505.7), (242, 510.6), (208.3, 515.2), (165, 515.2)]))
+    a, al = lay(np.ones((1024, 1536, 3)) * panel.mean((0, 1)) * .8, open_ * poly([(165, 515), (208.3, 515), (242, 510.4), (242, 512.6), (208.3, 517.6), (165, 517.6)]))      # the top's edge
+    a, al = lay(np.ones((1024, 1536, 3)) * panel.mean((0, 1)) * .4, open_ * poly([(165, 494), (176, 494), (176, 506), (165, 506)]))      # (in the monitor's shade: a scrap of bright surf showed there)
+    for d, outline in THINGS:
+        D = 25.8 - (4.7 - d); g = (np.arange(1536 * k) + .5) / k, (np.arange(1024 * k) + .5) / k; X, Y = np.meshgrid(g[0][150 * k:250 * k], g[1][430 * k:530 * k])
+        sx = 835 + (24.5 - (768 - X) / 768 * D - 5.2) / d * 835; sy = 193 - (4.6 - (Y - 442) / 768 * D - 4.08) / d * 835
+        m = Image.new('L', (1670, 941)); ImageDraw.Draw(m).polygon(outline, fill=255); m = np.asarray(m).astype(float) / 255; s = D / d * 835 / 768 / 2.6; soft = np.dstack([G(sc[..., c] * m, s) for c in range(3)] + [G(m, .6)]); w = G(m, s)
+        im = np.dstack([nd.map_coordinates(soft[..., c] / np.maximum(w, 1e-3), (sy - .5, sx - .5), order=1) for c in range(3)]); mm = nd.map_coordinates(soft[..., 3], (sy - .5, sx - .5), order=1, cval=0)
+        box = lambda z: z.reshape(100, k, 100, k, -1).mean((1, 3)); mm_ = box(mm)[..., 0]; im = box(im * mm[..., None]) / np.maximum(mm_, 1e-3)[..., None]; I, M = np.zeros((1024, 1536, 3)), np.zeros((1024, 1536)); I[430:530, 150:250] = im; M[430:530, 150:250] = mm_; a, al = lay(I, M * open_)
+    return a, al
+def doorview():
+    """rooms/door-<t>.webp: the coast seen through that window (outside.ts `.plate.door`): the cove, a piece of the whole coast (coast/build.py), from 200 scene px further along than
+    the true line of sight, which shows nothing but the hillside: so the office looks out on the sea from here as well."""
+    for t in T: c = Image.open(f'{P}coast-{t}.webp').convert('RGBA'); f = c.width / 1711.5; c.crop((round((375 + 20.3) * f), 0, round((475 + 20.3) * f), c.height)).save(f'{P}door-{t}.webp', 'webp', quality=90, method=6)
 if __name__ == '__main__':
     for v in 'nes':
         for t in T: Image.fromarray(joined(op(f'{v}-{t}.png'), v).round().astype('uint8')).save(f'{A}views/kitchen-{v}-{t}.png')
@@ -54,8 +83,9 @@ if __name__ == '__main__':
         r = np.asarray(Image.open(f'{P}living-n-{t}.webp').convert('RGB')); x0, y0, x1, y1 = 1130, 150, 1334, 334; cx, cy, k = LAMP; w, h = round((x1 - x0) * k), round((y1 - y0) * k)      # (the living room's own lamp, as in finish.py pendant)
         m = Image.new('L', ((x1 - x0) * 4, (y1 - y0) * 4)); ImageDraw.Draw(m).polygon([((x - x0) * 4, (y - y0) * 4) for x, y in F.SHADE], fill=255); m = np.asarray(m.resize((w, h), Image.LANCZOS)).astype(float)[..., None] / 255; c = np.asarray(Image.fromarray(r[y0:y1, x0:x1]).resize((w, h), Image.LANCZOS)).astype(float); X, Y = round(cx - (1231.4 - x0) * k), round(cy - (251.4 - y0) * k)
         a[Y:Y + h, X:X + w] = a[Y:Y + h, X:X + w] * (1 - m) + c * m
+        a, al_ = office_door(a, al, t)
         assert np.isfinite(a).all(), t      # (never write a black picture over a good one)
-        Image.fromarray(np.dstack([a, al * 255]).clip(0, 255).round().astype('uint8'), 'RGBA').save(f'{P}kitchen-w-{t}.webp', 'webp', quality=88, method=6)
+        Image.fromarray(np.dstack([a, al_ * 255]).clip(0, 255).round().astype('uint8'), 'RGBA').save(f'{P}kitchen-w-{t}.webp', 'webp', quality=88, method=6)
         print(t, 'post', day[400:500, 669:677].mean((0, 1)).round() if t == 'afternoon' else op(f'w-{t}.png')[400:500, 669:677].mean((0, 1)).round(), flush=True)
     def mask(z, n, s=1): i = Image.new('RGBA', (1536, 1024), (255, 255, 255, 0)); i.putalpha(Image.fromarray((z * 255).clip(0, 255).round().astype('uint8'))); i.resize((1536 // s, 1024 // s), Image.LANCZOS).save(P + n, optimize=True)
-    mask(al, 'kitchen-w-mask.png', 2); mask(far, 'kitchen-w-far.png')
+    doorview(); mask(al_, 'kitchen-w-mask.png', 2); mask(far, 'kitchen-w-far.png')

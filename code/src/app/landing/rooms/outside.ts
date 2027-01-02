@@ -33,7 +33,6 @@ import { sizeOf } from '../view-size';
  *  pane     the window beside the desk looks north: it shows the piece of the world PAST the desk's right edge, turned
  *           round the corner, exactly as the desk swings away in a turn. A boat leaving the desk's right edge comes in there. */
 const PX = 1 / 16.7;                                     // scene px -> cqw
-const PLATE = { x: 280, y: -90, w: 1240, h: 650 };       // rooms/out-<time>.webp (artifacts/apartment/make-outside.py)
 /** How much further left near things stand from the balcony, px: 15.8 ft of wall over their distance. */
 const PALM_SHIFT = -122, BIRD_SHIFT = -130;
 /** ... and from the bedroom, 33.3 ft along it. */
@@ -122,7 +121,7 @@ function trunkBulbs(piece: number, seed: number): Bulb[][] {
             <div class="sky">@if (whole()) { <img class="overhead" [src]="'/sky/high-' + time() + '.webp'" alt="" /> }@for (src of skies(); track src) { <img [src]="src" alt="" /> }<app-sky-sprites [view]="view() === 'rail' ? 'tall' : 'wide'" [time]="time()" [starMinutes]="stars()" [hidden]="weather() === 'fog' || weather() === 'storm'" [speed]="weather() === 'wind' ? 4 : 1" [overcast]="weather() === 'rain'" /></div>
             <ng-container *ngTemplateOutlet="planes" />
             <!-- (further south than the plate reaches, seen only from the kitchen through the office's door: the hills and the town go on, its own left end turned over) -->
-            @if (view() === 'balcony') { @for (src of plates(); track src) { <img class="plate past" [src]="src" alt="" /> } }
+            @if (view() === 'balcony') { @for (src of plates(); track src) { <img class="plate door" [src]="src.replace('/out-', '/door-')" alt="" /> } }
             @for (src of plates(); track src) { <img class="plate" [src]="src" alt="" /> }
             @if (whole()) { <img class="plate all" [src]="'/rooms/coast-' + time() + '.webp'" alt="" /> }
             <app-ocean-flow [view]="view() === 'rail' ? 'rail' : 'wide'" [time]="time()" [storm]="rough() * 0.4" [grey]="weather() === 'storm'" />

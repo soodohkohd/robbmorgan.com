@@ -25,7 +25,7 @@ from PIL import Image, ImageFilter, ImageDraw
 import numpy as np
 
 SRC = 'code/public/desk-scene-night.webp'
-OUT = 'code/src/app/landing/night-stars/night-stars.data.ts'
+OUT = 'artifacts/retired/night-stars/night-stars.data.ts'
 PREVIEW = '/tmp/night-stars-preview.png'
 
 # Window sky regions, scene-% (x0, x1, y0, y1).

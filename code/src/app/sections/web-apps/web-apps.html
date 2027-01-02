@@ -35,16 +35,6 @@
         (pick)="selectFire($event)"
       />
       <div class="topic-body" [innerHTML]="selectedFireTab().bodyHtml"></div>
-    } @else if (selectedSlug() === 'loom') {
-      <!-- Loom sub-tabs (question / probe / results / failure split / store / integrity / limits) -->
-      <app-tab-nav
-        variant="sub"
-        ariaLabel="Loom topics"
-        [items]="loomTabs"
-        [selected]="selectedLoomSlug()"
-        (pick)="selectLoom($event)"
-      />
-      <div class="topic-body" [innerHTML]="selectedLoomTab().bodyHtml"></div>
     } @else if (selectedSlug() === 'epic-pipeline') {
       <!-- EPIC component sub-tabs (pipeline / web / api / modules) -->
       <app-tab-nav

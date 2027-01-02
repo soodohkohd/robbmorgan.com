@@ -216,7 +216,7 @@ def main():
     foam_w = np.clip(gblur(foam_w, 1.0), 0, 1)
     out_dir = os.path.join(ROOT, 'code', 'public', 'ocean')
     os.makedirs(out_dir, exist_ok=True)
-    # ocean/front.png (whole scene, alpha): the front matte.
+    # artifacts/working/ocean/front.png (whole scene, alpha): the front matte.
     # The two small palms' crown layers and the trunk segments are rough
     # cut-outs of the scene that carry a rim of STILL water round the palm;
     # the moving surf stopped dead at that rim (hard-edged blocks of foam
@@ -227,7 +227,7 @@ def main():
     front.paste(notw, (x0, y0))
     fa = np.asarray(front).copy(); fa[:HORIZON + 2] = 255
     fimg = Image.new('RGBA', (1670, 941), (255, 255, 255, 0)); fimg.putalpha(Image.fromarray(fa))
-    fimg.save(os.path.join(out_dir, 'front.png'), optimize=True)
+    fimg.save(os.path.join(ROOT, 'artifacts', 'working', 'ocean', 'front.png'), optimize=True)
     for t in ('morning', 'afternoon', 'evening', 'night'):
         a = np.asarray(Image.open(os.path.join(ROOT, 'code', 'public', f'desk-scene-{t}.webp')).convert('RGB').crop(BOX)).astype(np.float64)
         tex = build_tex(a)

@@ -46,18 +46,6 @@
         </div>
       }
 
-      @if (selectedApp().video) {
-        <video
-          class="app-video"
-          [src]="selectedApp().video!.src"
-          [attr.poster]="selectedApp().video!.poster ?? null"
-          controls
-          preload="metadata"
-          playsinline
-          controlslist="nodownload"
-        ></video>
-      }
-
       <div class="app-body" [innerHTML]="selectedApp().bodyHtml"></div>
 
       @if (selectedApp().screenshots?.length) {

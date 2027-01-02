@@ -55,15 +55,11 @@ const DOWN_Y = 730;   // head top ~26 px below the desk edge: fully hidden
 /** Flying: anchor = the body. Touchdown + the drop behind the desk. */
 /** Body is this far left of the head when it touches down. */
 const LAND_DX = -6;
-const LAND = { y: 470 };
 /** Touchdown ends here: body low enough that even raised wingtips are
  *  below the desk edge (~507). Reached SLOWLY (see visit): a fast plunge
  *  looked like it fell, and fading it out looked like it dissolved. */
 const SETTLE_Y = 658;   // the flying head (~113 px above the body at 1.2x) ends exactly where the
                         // sitting head starts (y ~545, just below the sill): one swaps for the other
-/** Take-off starts with the body here (the standing bird's body, behind the desk edge). */
-const LIFT_Y = 500;
-
 const FIRST_MS: [number, number] = [10_000, 21_000];
 const AGAIN_MS: [number, number] = [60_000, 180_000];
 const STAY_MS = 90_000;

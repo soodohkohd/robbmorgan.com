@@ -219,7 +219,7 @@ def palms():
     pts = [(1276.5, 186), (1272, 220), (1265.5, 260), (1261, 300), (1257, 340), (1255, 360), (1254, 380), (1252, 410), (1251, 432)]; ys = np.arange(150, 426); cx = np.interp(ys, [p[1] for p in pts], [p[0] for p in pts])
     cx[ys < 186] = 1276.5 + (186 - ys[ys < 186]) * .13
     for t in T:
-        c = np.asarray(Image.open(f'{P}palm-crowns-{t}.webp').convert('RGBA').crop((1200, 6, 1360, 192))).copy(); yy, xx = np.mgrid[:186, :160]
+        c = np.asarray(Image.open(f'{H}/../working/palm-crowns-{t}.webp').convert('RGBA').crop((1200, 6, 1360, 192))).copy(); yy, xx = np.mgrid[:186, :160]
         # ONE crown and nothing else: only what hangs together with its middle (scraps of the next palm floated beside it. Robb)
         keep = (c[..., 3] > 45) & ~((xx > 146) & (yy > 112)); seen = np.zeros_like(keep); seen[96:106, 72:82] = keep[96:106, 72:82]
         while True:

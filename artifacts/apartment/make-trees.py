@@ -109,7 +109,7 @@ def kitchens():
     for t in ('morning', 'afternoon', 'evening', 'night', 'dull-afternoon', 'dull-evening'):
         a = np.asarray(Image.open(f'{P}kitchen-w-{t}.webp').convert('RGBA')).astype(float); sv = lambda q, n: Image.fromarray(q.clip(0, 255).round().astype('uint8'), 'RGBA').save(f'{P}{n}.webp', 'webp', quality=90, method=6)
         z, solid = kitchen(a, GLOW.get(t, 0)); sv(z, f'kitchen-w-xmas-{t}')
-        if t in ('evening', 'night', 'dull-evening'): sv(kitchen(a, 0)[0], f'kitchen-w-xmas-off-{t}')
+        if t in ('night', 'dull-evening'): sv(kitchen(a, 0)[0], f'kitchen-w-xmas-off-{t}')
         print('kitchen-w', t, flush=True)
     Image.fromarray((solid * 255).clip(0, 255).astype('uint8')).save(f'{H}/renders/xmas-kitchen-w.png')
 # ---- and from the BALCONY, in through the open doors (balcony-e): the same plan, twice as far off
@@ -132,7 +132,7 @@ def balcony(base, glow):
 def balconies():
     for t in ('morning', 'afternoon', 'evening', 'night', 'dull-afternoon', 'dull-evening'):
         a = np.asarray(Image.open(f'{P}balcony-e-{t}.webp').convert('RGB')).astype(float); z, solid = balcony(a, GLOW.get(t, 0)); save(z, f'balcony-e-xmas-{t}')
-        if t in ('evening', 'night', 'dull-evening'): save(balcony(a, 0)[0], f'balcony-e-xmas-off-{t}')
+        if t in ('night', 'dull-evening'): save(balcony(a, 0)[0], f'balcony-e-xmas-off-{t}')
     Image.fromarray((solid * 255).clip(0, 255).astype('uint8')).save(f'{H}/renders/xmas-balcony-e.png'); print('balcony-e')
 if __name__ == '__main__' and sys.argv[1:] == ['balcony']: balconies(); sys.exit()
 if __name__ == '__main__' and sys.argv[1:] == ['kitchen']: kitchens(); sys.exit()

@@ -67,21 +67,6 @@ export const SEASONAL = {
     theme: 'new-year',
     mode: 'auto',
   },
-  'new-year-tinsel': {
-    label: 'Gold and silver tinsel garland draped along the top of the desk monitor (landing/tinsel)',
-    theme: 'new-year',
-    mode: 'off',      // the letter banner took its place on the monitor top
-  },
-  'new-year-banner': {
-    label: 'Gold "HAPPY NEW YEAR" letter banner across the top of the middle window (landing/ny-banner)',
-    theme: 'new-year',
-    mode: 'off',
-  },
-  'new-year-balloons': {
-    label: 'A foil balloon bouquet tied to the succulent, swaying gently (landing/ny-balloons)',
-    theme: 'new-year',
-    mode: 'off',
-  },
   'new-year-countdown': {
     label: 'The monitor clock counts down to midnight; at 23:59:50 on Dec 31 the screen counts 10..0, then shows Happy / New Year / <year> (landing.ts nyClock, nyScreen)',
     theme: 'new-year',
@@ -211,7 +196,7 @@ export const seasonPick = signal<SeasonTheme | 'none' | null>(
  *  date. Reactive (reads seasonPick): call it inside a computed / template. */
 export function seasonalShown(tag: SeasonalTag): boolean {
   const pick = seasonPick();
-  if (SEASONAL[tag].mode === 'off') return false;          // switched off: never, picker or not
+  if ((SEASONAL[tag].mode as SeasonalMode) === 'off') return false;          // switched off: never, picker or not
   if (pick === null) return seasonalActive(tag);
   return pick !== 'none' && SEASONAL[tag].theme === pick;
 }

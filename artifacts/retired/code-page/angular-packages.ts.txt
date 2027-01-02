@@ -1,0 +1,44 @@
+// The Code page's old "Angular Packages" topic (retired 2026-08-22, out of date): its entry in `topics`, then the method that built it.
+
+    {
+      slug: 'angular-packages',
+      label: 'Angular Packages',
+      hidden: true, // retired 2026-08-22 — package list is out of date
+      intro:
+        'A small Angular component library published on npm — drop-in pieces I built for grids, forms, layout, and other UI primitives I use across my own apps.',
+      bodyHtml: this.angularPackagesHtml(),
+    },
+
+  /* ---------- Angular Packages content ---------- */
+  private angularPackagesHtml(): string {
+    const packages: { name: string; description: string }[] = [
+      { name: 'sdk-datagrid',     description: 'Customizable Angular data grid with sorting, filtering, manipulation, and built-in charts for visualization.' },
+      { name: 'sdk-textbox',      description: 'Simple Angular textbox with input-time formatting and validation.' },
+      { name: 'sdk-loading',      description: 'Loading overlay component that masks other components while async work is in flight.' },
+      { name: 'sdk-select',       description: 'Lightweight Angular select / option dropdown.' },
+      { name: 'sdk-message',      description: 'Toast-style message component for displaying transient feedback.' },
+      { name: 'sdk-tabs',         description: 'Tab component for organizing content and layout.' },
+      { name: 'sdk-google-map',   description: 'Embedded Google Map component with a clean Angular API.' },
+      { name: 'sdk-viewer',       description: 'Viewer for structured text (JSON, arrays) with copy-to-clipboard.' },
+      { name: 'sdk-window',       description: 'Resizable and movable modal window.' },
+      { name: 'sdk-core-library', description: 'Shared utilities used by the other sdk-* packages.' },
+    ];
+    const items = packages.map(p => `
+      <li class="package">
+        <h3 class="package-name">
+          <a href="https://www.npmjs.com/package/${p.name}" target="_blank" rel="noopener noreferrer">
+            ${p.name}
+            <span class="package-arrow" aria-hidden="true">↗</span>
+          </a>
+        </h3>
+        <p class="package-desc">${p.description}</p>
+      </li>
+    `).join('');
+    return `
+      <p>Browse the full set on
+        <a href="https://www.npmjs.com/search?q=soodohkohd" target="_blank" rel="noopener noreferrer">npm</a>,
+        or open a package below.</p>
+      <ul class="package-list">${items}</ul>
+    `;
+  }
+}

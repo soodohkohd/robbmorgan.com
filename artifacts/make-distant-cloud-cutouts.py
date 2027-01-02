@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""The mid-day sky's two DISTANT clouds: code/public/sky/cloud-a-6.png (left window) and cloud-a-7.png (right).
+"""The mid-day sky's two DISTANT clouds: artifacts/working/sky/cloud-a-6.png (left window) and cloud-a-7.png (right).
 
 Source: artifacts/sky/midday-distant-clouds-source.png, the picture of the desk scene Robb made with distant
 cumulus in it and told me to use (Dec 21 2026; "use those"). Clouds built in code, as surfaces and then as lit
@@ -92,7 +92,7 @@ def main():
                 if len(comp) < 150:
                     for cy, cx in comp: a[max(0, cy - 3):cy + 4, max(0, cx - 3):cx + 4] = 0
         im = Image.fromarray(np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8), 'RGBA').resize((w * 3, h * 3), Image.LANCZOS)
-        im.save(os.path.join(ROOT, 'code', 'public', 'sky', name + '.png'), optimize=True)
+        im.save(os.path.join(ROOT, 'artifacts', 'working', 'sky', name + '.png'), optimize=True)
         if name == 'cloud-a-8':
             # ... and its DEPTH FIELD, sky/cloud-a-8-field.png: how deep inside the cloud a pixel is (0 outside, ~0.5 at the
             # outline, 1 well inside), from a wide blur of its alpha. The moving mid-day bank (sky-sprites.ts, BANK) eats
@@ -100,7 +100,7 @@ def main():
             # threshold dissolves; where it is high, the cloud stands whole. That is its morphing.
             from PIL import ImageFilter
             fld = im.split()[3].filter(ImageFilter.GaussianBlur(28)).resize((im.width // 2, im.height // 2), Image.LANCZOS)
-            fld.save(os.path.join(ROOT, 'code', 'public', 'sky', 'cloud-a-8-field.png'), optimize=True)
+            fld.save(os.path.join(ROOT, 'artifacts', 'working', 'sky', 'cloud-a-8-field.png'), optimize=True)
         print(name, [w, h])
         g = np.linspace(0, 1, 380)[:, None, None]
         bg = Image.fromarray(np.broadcast_to(np.array([128.0, 176, 230]) * (1 - g) + np.array([198.0, 216, 236]) * g, (380, 540, 3)).astype(np.uint8))

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""code/public/sky/mask-afternoon-low.png: the mid-day sky mask carried down to the skyline.
+"""artifacts/working/sky/mask-afternoon-low.png: the mid-day sky mask carried down to the skyline.
 
 The drifting sky's mask (sky/mask-afternoon.png, make-sky-clouds.py) stops ~15 px above the sea horizon and
 the ridge. The mid-day DISTANT clouds stand on the horizon (Robb: lower them to meet it), so mid-day uses this
@@ -20,7 +20,7 @@ for x in range(MONITOR[0]):
     ref = np.median(lum[128:140, x]); below = np.nonzero(lum[140:215, x] < ref - 25)[0]
     ridge[x] = 140 + (below[0] if len(below) else 52)
 ridge[:MONITOR[0]] = [int(np.median(ridge[max(0, x - 3):x + 4])) for x in range(MONITOR[0])]
-m = np.asarray(Image.open(os.path.join(PUB, 'sky', 'mask-afternoon.png')).convert('L')).astype(np.float64) / 255
+m = np.asarray(Image.open(os.path.join(ROOT, 'artifacts', 'working', 'sky', 'mask-afternoon.png')).convert('L')).astype(np.float64) / 255
 out = m.copy()
 for x in range(m.shape[1]):
     # (not within 7 px of a frame / curtain edge: those edges lean, so a column that is sky at y 100 is frame lower
@@ -58,5 +58,5 @@ for y in range(128, 167):
 #  a cloud standing there. A dip is lifted to the lower of its two neighbours.)
 for x in range(270, 330):
     out[:, x] = np.maximum(out[:, x], np.minimum(out[:, x - 1], out[:, x + 1]))
-Image.fromarray((out * 255).round().astype(np.uint8)).save(os.path.join(PUB, 'sky', 'mask-afternoon-low.png'), optimize=True)
+Image.fromarray((out * 255).round().astype(np.uint8)).save(os.path.join(ROOT, 'artifacts', 'working', 'sky', 'mask-afternoon-low.png'), optimize=True)
 print('ok')

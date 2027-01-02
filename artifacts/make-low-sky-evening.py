@@ -25,9 +25,9 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKY = os.path.join(ROOT, 'code', 'public', 'sky')
-m = np.asarray(Image.open(os.path.join(SKY, 'mask-evening.png')).convert('L')).astype(np.float64)
-low = np.asarray(Image.open(os.path.join(SKY, 'mask-afternoon-low.png')).convert('L')).astype(np.float64)
+SKY = os.path.join(ROOT, 'code', 'public', 'sky'); WORK = os.path.join(ROOT, 'artifacts', 'working')
+m = np.asarray(Image.open(os.path.join(WORK, 'sky', 'mask-evening.png')).convert('L')).astype(np.float64)
+low = np.asarray(Image.open(os.path.join(WORK, 'sky', 'mask-afternoon-low.png')).convert('L')).astype(np.float64)
 out = m.copy()
 out[120:] = np.maximum(m[120:], low[120:])
 print('strip rows:', int((out > m + 1).any(1).sum()))
@@ -42,7 +42,7 @@ if '--paint' in sys.argv:
         lum = scene[:200] @ np.array([0.3, 0.59, 0.11])
         S0 = np.median(lum[m > 230])                                              # this scene's own sky brightness
         sky = np.clip((lum - 0.35 * S0) / (0.25 * S0), 0, 1) if t != 'night' else np.clip((lum - 22) / 8, 0, 1)
-        F = np.asarray(Image.open(os.path.join(PUB, 'sky-plane', f'fronds-{t}.png')).convert('RGBA'))[:200, :, 3].astype(float) / 255
+        F = np.asarray(Image.open(os.path.join(WORK, 'sky-plane', f'fronds-{t}.png')).convert('RGBA'))[:200, :, 3].astype(float) / 255
         F[:, :1020] = 0; F[:, 1480:] = 0                                          # (the matte only means something over the palms)
         k = (extra_m * sky * (1 - F))[..., None]
         scene[:200] = scene[:200] * (1 - k) + base * k

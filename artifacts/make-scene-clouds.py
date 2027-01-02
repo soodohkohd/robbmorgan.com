@@ -20,7 +20,7 @@ which is what earlier tries guessed wrong: boxes, blue patches). A half-clear
 edge pixel keeps its share of the sky it was photographed against, and the
 sprite is drawn over nearly the same sky, so it sits in it as it did.
 
-Writes code/public/sky/<set>-<n>.png and prints the sizes for SETS.
+Writes artifacts/working/sky/<set>-<n>.png and prints the sizes for SETS.
 
 --cloudless <time> ALSO writes the served scene, code/public/desk-scene-<time>.webp,
 as a copy of the original with its clouds taken out (Robb: the main background
@@ -39,7 +39,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PUB = os.path.join(ROOT, 'code', 'public')
+PUB = os.path.join(ROOT, 'code', 'public'); WORK = os.path.join(ROOT, 'artifacts', 'working')
 # set name, scene, [(x0, y0, x1, y1), (fade l, t, r, b)]
 SCENES = {
     # morning: very few clouds in the picture, one long soft bank low in the left window (the wisp above it is too faint to lift: it came out as a box)
@@ -85,7 +85,7 @@ UNMIX = ('afternoon',)
 def matte(t):
     # (always from the ORIGINAL in artifacts/, never edited: the served copy of a scene may have its clouds taken out)
     C = np.asarray(Image.open(os.path.join(ROOT, 'artifacts', f'background-{t}.png')).convert('RGB').crop((0, 0, 1670, 200))).astype(float)
-    m = np.asarray(Image.open(os.path.join(PUB, 'sky', f'mask-{t}.png')).convert('L')).astype(float) / 255 > 0.5
+    m = np.asarray(Image.open(os.path.join(WORK, 'sky', f'mask-{t}.png')).convert('L')).astype(float) / 255 > 0.5
     lum = C @ np.array([0.3, 0.59, 0.11])
     dark = gf((lum < np.percentile(lum[m], 12) * 0.62).astype(float), 3, 3) > 0.05
     sky = m & ~dark
@@ -124,8 +124,8 @@ def cloudless(t, out=None):
         # sky mask, with the fronds and trunks kept by the frond matte the palm
         # covers use. So a scene swap shows no clouds, then the moving ones.
         base = np.asarray(Image.open(os.path.join(PUB, 'sky', f'base-{t}.png')).convert('RGB').resize((1670, 200), Image.BICUBIC)).astype(float)
-        m = np.asarray(Image.open(os.path.join(PUB, 'sky', f'mask-{"evening" if t == "night" else t}.png')).convert('L')).astype(float) / 255
-        F = np.asarray(Image.open(os.path.join(PUB, 'sky-plane', f'fronds-{t}.png')).convert('RGBA'))[:200, :, 3].astype(float) / 255
+        m = np.asarray(Image.open(os.path.join(WORK, 'sky', f'mask-{"evening" if t == "night" else t}.png')).convert('L')).astype(float) / 255
+        F = np.asarray(Image.open(os.path.join(WORK, 'sky-plane', f'fronds-{t}.png')).convert('RGBA'))[:200, :, 3].astype(float) / 255
         F[:, :1020] = 0; F[:, 1480:] = 0                           # (the matte only means something over the palms)
         # (never over the window frames: the mask's soft edge runs a little into them, and painting sky there
         #  blurred the frame's edge and stepped its line. Dark pixels within 8 px of the mask's end are left as they are)
@@ -174,7 +174,7 @@ def cloudless(t, out=None):
             Image.fromarray(np.clip(plate, 0, 255).round().astype(np.uint8)).save(pp, 'webp', quality=88, method=6)
         return print('cloudless', t, '->', out or f'code/public/desk-scene-{t}.webp')
     C, A, B = matte(t)
-    m = np.asarray(Image.open(os.path.join(PUB, 'sky', f'mask-{t}.png')).convert('L')).astype(float) / 255
+    m = np.asarray(Image.open(os.path.join(WORK, 'sky', f'mask-{t}.png')).convert('L')).astype(float) / 255
     a = np.clip(gf(A, 3, 3) * 2.6, 0, 1); a = a * a * (3 - 2 * a)
     box = np.zeros_like(a)
     for x0, y0, x1, y1 in REMOVE[t]:
@@ -210,7 +210,7 @@ def main():
                 a0 = np.clip(A[y0:y1, x0:x1], 0.15, 1)[..., None]
                 col = np.clip((col - B[y0:y1, x0:x1] * (1 - a0)) / a0, col, 255)
             rgba = np.dstack([col, al * 255]).round().astype(np.uint8)
-            Image.fromarray(rgba).save(os.path.join(PUB, 'sky', f'{name}-{i}.png'), optimize=True)
+            Image.fromarray(rgba).save(os.path.join(WORK, 'sky', f'{name}-{i}.png'), optimize=True)
             sizes.append([x1 - x0, y1 - y0])
             if px + (x1 - x0) < 1670:      # preview: each sprite somewhere else on the clear sky
                 yy0 = min(y0 + 6, 130 - (y1 - y0))

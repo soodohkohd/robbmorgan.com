@@ -304,8 +304,8 @@ let stormNow = 0;
 @Component({
   selector: 'app-ocean-flow',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<canvas #cv aria-hidden="true"></canvas><canvas #old class="old" aria-hidden="true"></canvas><canvas #gap class="old gap" aria-hidden="true"></canvas>`,
-  host: { '[class.cove]': "view() === 'cove'", '[class.on]': 'ready() && !hidden() && !waiting()', '[style.left.cqw]': 'sea().box[0] * CQW', '[style.top.cqw]': 'sea().box[1] * CQW', '[style.width.cqw]': '(sea().box[2] - sea().box[0]) * CQW', '[style.height.cqw]': '(sea().box[3] - sea().box[1]) * CQW' },
+  template: `<canvas #cv aria-hidden="true"></canvas><canvas #old class="old" aria-hidden="true"></canvas>`,
+  host: { '[class.cove]': "view() === 'cove'", '[class.on]': 'ready() && !waiting()', '[style.left.cqw]': 'sea().box[0] * CQW', '[style.top.cqw]': 'sea().box[1] * CQW', '[style.width.cqw]': '(sea().box[2] - sea().box[0]) * CQW', '[style.height.cqw]': '(sea().box[3] - sea().box[1]) * CQW' },
   styles: `
     :host {
       position: absolute;
@@ -326,8 +326,6 @@ let stormNow = 0;
     .old { position: absolute; inset: 0; opacity: 0; }
     :host(.cove) { isolation: isolate; }
     :host(.cove) .old { mix-blend-mode: plus-lighter; }
-    /* (soft-edged: the cut-out's own outline is stepped, and sharp it showed as a block while it came in) */
-    .gap { filter: blur(0.55cqw); }
     @media (prefers-reduced-motion: reduce) { :host { display: none; } }
   `,
 })
@@ -335,8 +333,6 @@ export class OceanFlow {
   readonly time = input.required<string>();
   /** The time of day that is coming next (Landing names it before it changes the scene): got ready out of sight. */
   readonly next = input('');
-  /** True while the scene is cross-fading to another time of day. */
-  readonly hidden = input(false);
   /** How rough the sea is, 0..1 (storm 1, a windy day 0.55): bigger swells, breaking further out, more white water. */
   readonly storm = input(0);
   /** A real storm (not just wind): the evening's and night's white water goes paler, to show through the storm's dim grey view. */
@@ -350,7 +346,6 @@ export class OceanFlow {
 
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly old = viewChild.required<ElementRef<HTMLCanvasElement>>('old');
-  private readonly gap = viewChild.required<ElementRef<HTMLCanvasElement>>('gap');
   private gl: WebGLRenderingContext | null = null;
   private uT: WebGLUniformLocation | null = null;
   private uFoam: WebGLUniformLocation | null = null;
@@ -362,7 +357,6 @@ export class OceanFlow {
   private halt?: () => void;
   private drawnAt = 0;
   private load = 0;
-  private unmask = 0;
   private unfollow?: () => void;
   private uStorm: WebGLUniformLocation | null = null;
   private uSpr: WebGLUniformLocation | null = null;

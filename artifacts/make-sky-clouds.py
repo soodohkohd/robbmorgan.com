@@ -296,7 +296,7 @@ def main():
         wf = np.clip(blur(np.asarray(Image.fromarray((fast * 255).astype(np.uint8)).resize((3 * W, SKY_H), Image.BILINEAR)).astype(np.float64) / 255, 3, 3), 0, 1)[..., None]
         print(t, 'clouds:', n_, 'fast share of cloud:', round(float((ls * wf[..., 0]).sum() / max(ls.sum(), 1)), 2))
         both = np.concatenate([strip * wf, strip * (1 - wf)], 0)      # fast layer on top, slow layer under it (= sky-clouds.ts)
-        Image.fromarray(np.clip(128 + both, 0, 255).astype(np.uint8)).resize((4096, 2 * SKY_H), Image.LANCZOS).save(os.path.join(out, f'detail-{t}.webp'), 'webp', quality=92, method=6)
+        Image.fromarray(np.clip(128 + both, 0, 255).astype(np.uint8)).resize((4096, 2 * SKY_H), Image.LANCZOS).save(os.path.join(ROOT, 'artifacts', 'retired', 'sky-clouds', f'detail-{t}.webp'), 'webp', quality=92, method=6)
         Image.fromarray(base.clip(0, 255).astype(np.uint8)).resize((W // BS, SKY_H // BS), Image.LANCZOS).save(os.path.join(out, f'base-{t}.png'), optimize=True)
         m = (glass & (yy < skyline(xx))).astype(np.float64)
         # The glass mask stops several px SHORT of the curtain (it was traced
@@ -321,7 +321,7 @@ def main():
         # (TIGHT: 1 px in, ~4 px soft. Eased in over 12 px it left a strip of the still photo beside the curtain, and bits of the photo's own cloud sat in it as white knobs)
         cur = np.clip(blur(shrink(hard, 1).astype(np.float64), 1.6, 1.6) * 2 - 1, 0, 1)
         m = np.where(xx < 345, np.minimum(m, cur), m)
-        Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'mask-{t}.png'), optimize=True)
+        Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(ROOT, 'artifacts', 'working', 'sky', f'mask-{t}.png'), optimize=True)
         print(t, [os.path.getsize(os.path.join(out, f'{n}-{t}.{e}')) for n, e in (('detail', 'webp'), ('base', 'png'), ('mask', 'png'))])
         if prev:
             for s_ in (0, 420):

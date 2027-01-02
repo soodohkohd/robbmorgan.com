@@ -4,7 +4,7 @@ drifting sky (code/src/app/landing/sky-sprites/). The clouds above the
 monitor are the only ones in the picture seen nearly whole; each is matted
 off its sky (alpha = how far the pixel is from the clear-sky colour of its
 row toward white), so it keeps its real shape and soft edge.
-Writes code/public/sky/cloud-<n>.png; prints the sizes for sky-sprites.ts.
+Writes artifacts/working/sky/cloud-<n>.png; prints the sizes for sky-sprites.ts.
 usage: make-cloud-sprites.py [--preview FILE]"""
 import os, sys
 from PIL import Image
@@ -38,7 +38,7 @@ def main():
     al = np.clip((lum - lb - 4) / np.maximum(248 - lb, 12), 0, 1)
     col = np.clip((a - base * (1 - al[..., None])) / np.maximum(al[..., None], 0.06), 150, 255)
     sm = lambda v: (lambda t: t * t * (3 - 2 * t))(np.clip(v, 0, 1))
-    od = os.path.join(ROOT, 'code', 'public', 'sky'); sizes = []
+    od = os.path.join(ROOT, 'artifacts', 'working', 'sky'); sizes = []
     for i, ((x0, y0, x1, y1), (fl, ft, fr, fb)) in enumerate(BOXES):
         X0, X1 = x0 - REG[0], x1 - REG[0]
         yy, xx = np.mgrid[y0:y1, X0:X1]
@@ -90,7 +90,7 @@ def main():
     nb += (np.exp(-(rr / 26.0) ** 2) * 70 + np.exp(-(rr / 70.0) ** 2) * 26 + np.exp(-(rr / 170.0) ** 2) * 9)[..., None] * np.array([0.9, 0.97, 1.08])
     disc = sm((MOON[2] + 2.5 - rr) / 3.0)[..., None]
     nb = nb * (1 - disc) + na * disc
-    Image.fromarray(nb.clip(0, 255).astype(np.uint8)).save(os.path.join(od, 'base-night.png'), optimize=True)
+    Image.fromarray(nb.clip(0, 255).astype(np.uint8)).save(os.path.join(ROOT, 'code', 'public', 'sky', 'base-night.png'), optimize=True)
     if '--preview' in sys.argv:
         pv = Image.new('RGB', (1300, 170), (150, 185, 222)); x = 12
         for i in range(len(sizes)):

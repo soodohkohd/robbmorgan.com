@@ -12,7 +12,8 @@
 .sky img:first-of-type { animation: none; }
 .plate { position: absolute; left: 16.766cqw; top: -5.389cqw; width: 74.251cqw; height: 38.922cqw; animation: come 700ms ease both; }
 .plate:first-of-type { animation: none; }
-.plate.past { left: -57.42cqw; transform: scaleX(-1); clip-path: inset(0 0 0 0); }
+/* (from the kitchen: what the office's window shows through its door, kitchen-room/build.py doorview) */
+.plate.door { left: 10.479cqw; top: -5.405cqw; width: 5.988cqw; height: 49.694cqw; }
 @keyframes come { from { opacity: 0; } }
 
 /* ---- standing at the balcony's rail: the whole coast, and no roof: 206 rows more of the sky, in its true height (elsewhere it is drawn taller: here the

@@ -4,7 +4,7 @@ photo Robb supplied (artifacts/new-year/balloons-source.png), cut out of its
 white background: the background is the near-white region connected to the
 image border (so the white centre balloon, the silver highlights and the
 ribbons inside the bouquet stay), feathered, white un-mixed from the edge.
-Output: code/public/new-year/balloons.png (cropped).
+Output: artifacts/retired/ny-balloons/balloons.png (cropped).
 Usage: /usr/bin/python3 artifacts/make-ny-balloons.py
 """
 import os
@@ -13,7 +13,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'artifacts', 'new-year', 'balloons-source.png')
-OUT = os.path.join(ROOT, 'code', 'public', 'new-year', 'balloons.png')
+OUT = os.path.join(ROOT, 'artifacts', 'retired', 'ny-balloons', 'balloons.png')
 
 a = np.asarray(Image.open(SRC).convert('RGB')).astype(np.float32)
 near = (a.min(2) >= 246).astype(np.uint8) * 255
@@ -128,5 +128,5 @@ lm = Image.fromarray(lm).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.
 for t in ('morning', 'afternoon', 'evening', 'night'):
     sc = Image.open(os.path.join(PUB, f'desk-scene-{t}.webp')).convert('RGB').crop(LEAF_BOX)
     sc.putalpha(lm)
-    sc.save(os.path.join(PUB, 'new-year', f'succulent-{t}.png'), optimize=True)
+    sc.save(os.path.join(os.path.dirname(OUT), f'succulent-{t}.png'), optimize=True)
 print('succulent-<time>.png', LEAF_BOX)

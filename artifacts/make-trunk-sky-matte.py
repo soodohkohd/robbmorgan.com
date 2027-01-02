@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""code/public/ocean/front.png: take the SKY out of palm 1's trunk pieces above the horizon.
+"""artifacts/working/ocean/front.png: take the SKY out of palm 1's trunk pieces above the horizon.
 
 The trunk segments (.palm-trunk) are pieces of the scene +-10 px round the trunk's centreline, masked by front.png.
 Above the horizon that mask was solid, so each piece carried a strip of still sky on both sides of the trunk; the
@@ -15,7 +15,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BOX = (1092, 156, 1152, 193)      # x0, y0, x1, y1 scene px: palm 1's trunk from under its skirt down to the horizon
 src = Image.open(os.path.join(ROOT, 'artifacts', 'background-afternoon.png')).convert('RGB')
-p = os.path.join(ROOT, 'code', 'public', 'ocean', 'front.png')
+p = os.path.join(ROOT, 'artifacts', 'working', 'ocean', 'front.png')
 m = Image.open(p).convert('RGBA')
 if src.size != m.size:
     src = src.resize(m.size, Image.LANCZOS)
